@@ -127,8 +127,9 @@ ARM conventions:
 
 - Use the Microsoft Learn MCP tools (`microsoft_docs_search`, `microsoft_docs_fetch`,
   `microsoft_code_sample_search`) or fetch `https://learn.microsoft.com/...` directly.
-- Prices: Retail Prices API at `prices.azure.com` (no auth). `docs.vllm.ai`, `recipes.vllm.ai`,
-  `huggingface.co` and most of `github.com` are blocked from the sandbox; fetch them from a VM if needed.
+- Prices: Retail Prices API at `prices.azure.com` (no auth). `docs.vllm.ai`, `recipes.vllm.ai` and most of
+  `github.com` are blocked from the sandbox; fetch them from a VM if needed. Model cards and the Hub API are
+  readable at `huggingface.co` (see below).
 
 ## Network access
 
@@ -140,13 +141,14 @@ denials.
 | -------------------------------------- | ----------------------------------------------- |
 | `management.azure.com`                 | allowed, Bearer token injected                  |
 | `learn.microsoft.com`                  | allowed                                         |
-| `github.com` / `api.github.com`        | this repo, plus release asset downloads          |
+| `github.com` / `api.github.com`        | this repo, plus release asset downloads (`github.com` and `release-assets.githubusercontent.com` are in the environment's allowed hosts since 2026-12-22, for the setup script's Bicep download) |
 | `login.microsoftonline.com`            | blocked                                         |
 | `graph.microsoft.com`                  | blocked                                         |
 | `azure.microsoft.com`, `prices.azure.com` | allowed                                      |
 | `aka.ms`                               | blocked                                         |
 | `raw.githubusercontent.com`            | blocked                                         |
-| `huggingface.co`, `cdn-lfs.huggingface.co` | blocked                                     |
+| `huggingface.co`                       | allowed since 2026-12-22 (environment setting): model cards, `api/models`, small files under `raw/main/`; anonymous requests get HTTP 429 at times, retry after ~20 s |
+| `cdn-lfs.huggingface.co`               | blocked (weights: the VMs download them)        |
 | `ollama.com`                           | blocked                                         |
 | `docs.vllm.ai`, `recipes.vllm.ai`, `hub.docker.com` | blocked                            |
 | `pypi.org`, `files.pythonhosted.org`   | blocked (`x-deny-reason: host_not_allowed`)     |
