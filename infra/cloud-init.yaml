@@ -1,5 +1,5 @@
 #cloud-config
-# Benchmark VM bootstrap. __IDLE_HOURS__ and __IDLE_ACTION__ are substituted by main.bicep.
+# Benchmark VM bootstrap. main.bicep substitutes the double-underscore placeholders.
 # Logs: /var/log/azslm-setup.log; completion marker: /var/lib/azslm/setup-done.
 package_update: true
 packages:
@@ -131,13 +131,14 @@ write_files:
     permissions: '0755'
     content: |
       #!/bin/bash
-      # One-time setup: Python venv with the Hugging Face CLI, and llama.cpp built natively
-      # (GGML_NATIVE=ON compiles the AMX kernels on AMX hosts).
+      # One-time setup: Python venv with the Hugging Face CLI, and (unless turned off) llama.cpp built
+      # natively (GGML_NATIVE=ON compiles the AMX kernels on AMX hosts).
       set -euxo pipefail
       echo "data volume: $(findmnt -no SOURCE,FSTYPE /mnt/data || echo 'none: /mnt/data is on the OS disk')"
       mkdir -p /var/lib/azslm /mnt/data/models /mnt/data/results
       python3 -m venv /opt/azslm/venv
       /opt/azslm/venv/bin/pip install -q -U pip 'huggingface_hub[hf_xet]'
+      build='__BUILD_LLAMA_CPP__'; [ "${build,,}" = true ] || exit 0
       git clone --depth 1 https://github.com/ggml-org/llama.cpp.git /opt/llama.cpp
       cd /opt/llama.cpp
       git log -1 --format='%H %cI' > /var/lib/azslm/llama.cpp.version

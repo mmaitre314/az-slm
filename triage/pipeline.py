@@ -1,0 +1,231 @@
+#!/usr/bin/env python3
+"""Runs the triage steps on the VM: clean, Prompt Shields, read (Qwen), check, judge (Qwen), sort.
+
+  python3 pipeline.py --input advisories.json --work DIR [--queue DIR] [--states triage,draft] [--repo OWNER/REPO]
+                      [--versions versions.json] [--no-shield] [--effort low]
+
+The queue directory is shared with model.py. Results: DIR/report.html, report.csv, clean.json, rows.json. The output of this
+script holds only counts, because it ends up in logs that an AI assistant reads.
+--versions maps advisory IDs to picklescan versions, to check old advisories against the version they were about.
+"""
+import argparse
+import collections
+import concurrent.futures as cf
+import hashlib
+import json
+import os
+import re
+import sys
+import time
+
+import azure_io
+import check
+import clean
+import prompts
+import report
+
+
+def say(text):
+    print(f"{time.strftime('%H:%M:%S')} {text}", flush=True)
+
+
+def load(path, states):
+    """All advisories in a file made by `gh api --paginate` (one JSON array, or one per page)."""
+    with open(path, encoding="utf-8-sig") as f:
+        s = f.read()
+    dec, pos, rows = json.JSONDecoder(), 0, []
+    while pos < len(s):
+        if s[pos].isspace():
+            pos += 1
+            continue
+        d, pos = dec.raw_decode(s, pos)
+        for x in d if isinstance(d, list) else [d]:
+            rows += x if isinstance(x, list) else [x]
+    unique = {r.get("ghsa_id"): r for r in rows if not states or r.get("state") in states}
+    return list(unique.values())
+
+
+MODEL_TIMEOUT = 3600  # seconds to wait for one batch
+
+
+def ask(queue, name, schema, items, effort, max_tokens):
+    """Hand prompts to model.py and wait. Returns {id: parsed answer or None} and the run's numbers."""
+    if not items:
+        return {}, {}
+    req, ans = f"{queue}/{name}.request.json", f"{queue}/{name}.answer.json"
+    if os.path.exists(ans):
+        os.remove(ans)
+    with open(req + ".tmp", "w") as f:
+        json.dump({"schema": schema, "effort": effort, "max_tokens": max_tokens, "items": items}, f)
+    os.replace(req + ".tmp", req)
+    t = time.time()
+    while not os.path.exists(ans):
+        if time.time() - t > MODEL_TIMEOUT or os.path.exists(f"{queue}/failed"):
+            raise SystemExit(f"no answer from the model for {name}")
+        time.sleep(0.5)
+    with open(ans) as f:
+        d = json.load(f)
+    os.remove(req)
+    got = {i["id"]: (prompts.parse(i["text"], schema) if i["finish"] == "stop" else None) for i in d["items"]}
+    refused = {i["id"] for i in d["items"] if i["finish"] == "control_tokens"}
+    say(f"{name}: {len(items)} prompts, {sum(v is None for v in got.values())} without a usable answer, {d['tokens_in']} tokens in, {d['tokens_out']} out, {d['seconds']} s")
+    return got, {"seconds": d["seconds"], "tokens_in": d["tokens_in"], "tokens_out": d["tokens_out"], "n": len(items), "refused": sorted(refused)}
+
+
+def ask_twice(queue, name, schema, items, effort, max_tokens):
+    """Items without a usable answer get a second try without thinking."""
+    got, stats = ask(queue, name, schema, items, effort, max_tokens)
+    again = [i for i in items if got.get(i["id"]) is None and i["id"] not in stats.get("refused", [])]
+    if again and effort != "off":
+        more, s2 = ask(queue, name + "-again", schema, again, "off", 700)
+        got.update(more)
+        for k in ("seconds", "tokens_in", "tokens_out"):
+            stats[k] += s2[k]
+    return got, stats
+
+
+def shield_all(rows, cache_path):
+    """Prompt Shields on overlapping pieces of each report. Answers are cached by content, because the free tier is limited."""
+    cache = {}
+    if os.path.exists(cache_path):
+        with open(cache_path) as f:
+            cache = json.load(f)
+    pieces = {r["id"]: clean.windows(r["shield_text"]) for r in rows}
+    key = {p: hashlib.sha256(p.encode()).hexdigest() for ps in pieces.values() for p in ps}
+    todo = [p for p in key if key[p] not in cache]
+    batches = [todo[i:i + azure_io.MAX_DOCS] for i in range(0, len(todo), azure_io.MAX_DOCS)]
+    calls = 0
+    with cf.ThreadPoolExecutor(3) as ex:
+        for batch, result in zip(batches, ex.map(azure_io.shield, batches)):
+            calls += 1
+            cache.update({key[p]: bool(v) for p, v in zip(batch, result)})
+    with open(cache_path, "w") as f:
+        json.dump(cache, f)
+    say(f"Prompt Shields: {len(key)} pieces, {calls} requests")
+    return {i: [cache[key[p]] for p in ps] for i, ps in pieces.items()}
+
+
+def look_up(wanted, cache):
+    """Source code for each (module, name, package, created); one thread per package."""
+    if not wanted:
+        return {}
+    src = check.Sources(cache)
+    groups = collections.defaultdict(list)
+    for u in sorted(wanted):
+        groups[u[2] if u[2] not in ("", "python") else u[0].split(".")[0]].append(u)
+
+    def work(group):
+        out = {}
+        for u in group:
+            try:
+                out[u] = src.find(*u)
+            except Exception as e:  # never print what was being looked up
+                out[u] = {"status": "lookup_failed", "where": type(e).__name__, "source": None, "facts": {}}
+        return out
+    with cf.ThreadPoolExecutor(8) as ex:
+        return {u: hit for part in ex.map(work, groups.values()) for u, hit in part.items()}
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--input", required=True)
+    ap.add_argument("--work", required=True)
+    ap.add_argument("--queue", help="directory shared with model.py; default: WORK/queue")
+    ap.add_argument("--cache", default="/mnt/data/triage/cache")
+    ap.add_argument("--states", default="", help="comma-separated; default: all")
+    ap.add_argument("--repo", default="mmaitre314/picklescan")
+    ap.add_argument("--versions")
+    ap.add_argument("--effort", default="low", choices=["low", "off"])
+    ap.add_argument("--no-shield", action="store_true")
+    a = ap.parse_args()
+    queue = a.queue or f"{a.work}/queue"
+    os.makedirs(queue, exist_ok=True)
+    os.makedirs(a.cache, exist_ok=True)
+    t0, stats = time.time(), {}
+
+    raw = load(a.input, set(filter(None, a.states.split(","))))
+    rows = [clean.clean(r) for r in raw]
+    say(f"cleaned {len(rows)} advisories: {dict(collections.Counter(f for r in rows for f in r['flags'])) or 'no flags'}")
+    if not rows:
+        raise SystemExit("nothing to do")
+
+    if not a.no_shield:
+        hits = shield_all(rows, f"{a.cache}/shield.json")
+        for r in rows:
+            r["shield_hits"] = sum(hits[r["id"]])
+            if r["shield_hits"]:
+                r["flags"].append("prompt_shield")
+
+    # read
+    got, stats["read"] = ask_twice(queue, "read", prompts.READ_SCHEMA, [prompts.read_request(r) for r in rows], a.effort, 1400)
+    for r in rows:
+        d = got.get(r["id"])
+        r["read_ok"] = d is not None
+        r.update(d or {"explanation": "(no usable answer from the model)", "claim": None, "functions": [], "package": "", **{k: False for k in prompts.RISKS}})
+        r["flags"] += [k for k in prompts.RISKS if r[k]]
+        if r["id"] in stats["read"]["refused"]:
+            r["flags"].append("refused")
+
+    # check: find each function's source without running anything, then ask picklescan about the names
+    dropped = 0
+    for r in rows:  # a name that isn't in the report was made up by the model
+        real = [f for f in r["functions"] if re.search(rf"\b{re.escape(f['name'].split('.')[-1])}\b", r["text"])]
+        dropped += len(r["functions"]) - len(real)
+        r["functions"] = real
+    found = look_up({(f["module"], f["name"], r["package"], (r.get("created") or "")[:19]) for r in rows for f in r["functions"]}, f"{a.cache}/sources")
+    say(f"looked up {len(found)} functions; dropped {dropped} names that aren't in the report")
+    versions = {}
+    if a.versions:
+        with open(a.versions) as f:
+            versions = json.load(f)
+    latest = check.picklescan_versions()[-1]
+    by_version = collections.defaultdict(list)
+    for r in rows:
+        for f in r["functions"]:
+            hit = found[(f["module"], f["name"], r["package"], (r.get("created") or "")[:19])]
+            if hit.get("split"):
+                f["module"], f["name"] = hit["split"]
+            f.update(status=hit["status"], where=hit["where"], effect=None, chosen_by_caller=None, why=None, _source=hit["source"])
+            if check.young(hit["facts"], r.get("created")) and "young_package" not in r["flags"]:
+                r["flags"].append("young_package")
+            by_version[versions.get(r["id"], latest)].append(f)
+    for v, fs in by_version.items():
+        verdicts = check.scan([(f["module"], f["name"]) for f in fs], check.picklescan_release(v, a.cache))
+        for f, verdict in zip(fs, verdicts):
+            f["verdict"] = verdict
+    fs = [f for r in rows for f in r["functions"]]
+    say(f"functions: {dict(collections.Counter(f['status'] for f in fs))}; picklescan: {dict(collections.Counter(f['verdict'] for f in fs))}")
+
+    # judge: from the source code, not from the report. One question per function that isn't caught yet
+    need = {(f["module"], f["name"], f["where"]): f for f in fs if f["verdict"] != "dangerous" and f["_source"]}
+    ids = {k: f"f{i}" for i, k in enumerate(sorted(need))}
+    got, stats["judge"] = ask_twice(queue, "judge", prompts.JUDGE_SCHEMA,
+                                    [prompts.judge_request(ids[k], f"{k[0]}.{k[1]}", k[2], clean.defuse(need[k]["_source"])) for k in sorted(need)], a.effort, 1200)
+    for f in fs:
+        d = got.get(ids.get((f["module"], f["name"], f["where"])))
+        if d and f["verdict"] != "dangerous":
+            f.update(effect=d["effect"], chosen_by_caller=d["chosen_by_caller"], why=d["explanation"])
+        f.pop("_source")
+
+    report.sort(rows)
+    for r in rows:
+        r.pop("shield_text")
+    report.write_all(rows, a.work, a.repo, "of each advisory's time" if versions else latest)
+    with open(f"{a.work}/rows.json", "w") as f:
+        json.dump({"stats": stats, "rows": rows}, f)
+    say("buckets: " + ", ".join(f"{b} {n}" for b, n in collections.Counter(r["bucket"] for r in rows).most_common()))
+    say("flags: " + (", ".join(f"{b} {n}" for b, n in collections.Counter(x for r in rows for x in r["flags"]).most_common()) or "none"))
+    say(f"done in {time.time() - t0:.0f} s")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception as e:  # a traceback could quote a report
+        tb, where = e.__traceback__, []
+        while tb:
+            where.append(f"{os.path.basename(tb.tb_frame.f_code.co_filename)}:{tb.tb_lineno}")
+            tb = tb.tb_next
+        sys.exit(f"failed: {type(e).__name__} at {' > '.join(where)}")

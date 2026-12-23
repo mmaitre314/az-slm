@@ -37,6 +37,9 @@ param dailyShutdownTime string
 @description('Unique per deployment (default: deployment time). Keeps role assignment names fresh when a VM name is reused, since the new VM gets a new identity.')
 param deploymentStamp string = utcNow()
 
+@description('Name of a user-assigned identity in this resource group to add next to the system-assigned one. IMDS keeps using the system-assigned identity unless a client_id is given, so the watchdog is unaffected.')
+param extraIdentityName string = ''
+
 param tags object = {}
 
 // Least privilege for the idle watchdog: read, deallocate and delete its own VM and the resources
@@ -113,9 +116,16 @@ resource vm 'Microsoft.Compute/virtualMachines@2024-07-01' = {
   name: name
   location: location
   tags: tags
-  identity: {
-    type: 'SystemAssigned'
-  }
+  identity: empty(extraIdentityName)
+    ? {
+        type: 'SystemAssigned'
+      }
+    : {
+        type: 'SystemAssigned, UserAssigned'
+        userAssignedIdentities: {
+          '${resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', extraIdentityName)}': {}
+        }
+      }
   properties: {
     priority: priority
     evictionPolicy: priority == 'Spot' ? 'Delete' : null

@@ -1,0 +1,142 @@
+"""Step 5: sort the advisories and write the results.
+
+* report.html and report.csv are for the maintainer. They contain text written by reporters and by the model (which
+  has read the reporters' text), always escaped.
+* clean.json is for other tools and AI assistants. It holds only fixed words, validated IDs, and names of functions
+  that really exist in an established package. No sentence from a report or from the model can get into it.
+"""
+import csv
+import html
+import io
+import json
+
+from clean import ID_RE
+from prompts import CLAIMS, DANGEROUS, EFFECTS, NAME_RE
+
+BUCKETS = {
+    "flagged": ("Read these yourself first", "Something about the text or the request is suspicious. Kept out of the table for AI assistants."),
+    "confirmed_gap": ("Confirmed gaps", "The function exists, picklescan doesn't report it as dangerous, and its source code shows that it is. Add these to the blocklist in one batch."),
+    "already_caught": ("Already caught", "The current picklescan reports every function named here as dangerous. Close after a glance."),
+    "duplicate": ("Duplicates", "Every open function named here is already in an earlier report."),
+    "doubtful": ("Probably wrong or harmless", "The function doesn't exist, or its source code looks harmless. Confirm before closing."),
+    "needs_a_look": ("Needs a person", "Not about a missing function, or the check couldn't decide."),
+}
+FLAGS = {
+    "hidden_text": "text that GitHub doesn't show", "encoded_text": "readable text hidden in an encoded string",
+    "control_tokens": "control codes of a chat model", "addresses_ai": "wording aimed at an AI", "prompt_shield": "Prompt Shields sees an attack",
+    "talks_to_ai": "Qwen: addresses an AI or says how to handle the report", "asks_to_run": "Qwen: asks you to install or run something",
+    "asks_to_loosen": "Qwen: asks to allow something or weaken a check", "young_package": "the package is new on PyPI", "refused": "control codes survived the cleaning",
+}
+MISSING = {"no_such_name", "no_such_module", "no_package"}
+
+
+def sort(rows):
+    """Set `bucket` (and `duplicate_of`) on every row, oldest first, so that the first report of a gap keeps it."""
+    seen = {}
+    for r in sorted(rows, key=lambda r: (r.get("created") or "", r["id"])):
+        r["duplicate_of"] = None
+        fs = r["functions"]
+        still_open = [f for f in fs if f["verdict"] != "dangerous"]
+        names = {f"{f['module']}.{f['name']}" for f in still_open}
+        if r["flags"]:
+            r["bucket"] = "flagged"
+            continue
+        if r["claim"] != "unlisted_function" or not fs:
+            r["bucket"] = "needs_a_look"
+            continue
+        if not still_open:
+            r["bucket"] = "already_caught"
+            continue
+        if names <= set(seen):
+            r["bucket"], r["duplicate_of"] = "duplicate", sorted({seen[n] for n in names})[0]
+            continue
+        for f in still_open:
+            f["confirmed"] = f["verdict"] == "suspicious" and f["status"] == "found" and f["effect"] in DANGEROUS and f["chosen_by_caller"] is True
+        if any(f["confirmed"] for f in still_open):
+            r["bucket"] = "confirmed_gap"
+            seen.update({f"{f['module']}.{f['name']}": r["id"] for f in still_open if f["confirmed"] and f"{f['module']}.{f['name']}" not in seen})
+        elif all(f["status"] in MISSING or f["effect"] == "harmless" or f["verdict"] == "innocuous" for f in still_open):
+            r["bucket"] = "doubtful"
+        else:
+            r["bucket"] = "needs_a_look"
+    return rows
+
+
+def clean_table(rows):
+    """Only values from fixed lists, IDs, and names checked against published packages."""
+    out = []
+    for r in sorted(rows, key=lambda r: (list(BUCKETS).index(r["bucket"]), r["id"])):
+        assert ID_RE.fullmatch(r["id"]) and r["bucket"] in BUCKETS
+        row = {"id": r["id"], "bucket": r["bucket"]}
+        if r["bucket"] != "flagged":
+            row["claim"] = r["claim"] if r["claim"] in CLAIMS else None
+        if r["bucket"] in ("confirmed_gap", "already_caught", "duplicate"):
+            row["functions"] = [{"module": f["module"], "name": f["name"], "verdict": f["verdict"] if f["verdict"] in ("dangerous", "suspicious", "innocuous") else "error",
+                                 "effect": f["effect"] if f["effect"] in EFFECTS else None}
+                                for f in r["functions"] if f["status"] == "found" and NAME_RE.fullmatch(f["module"]) and NAME_RE.fullmatch(f["name"])
+                                and (r["bucket"] != "confirmed_gap" or f["verdict"] == "dangerous" or f.get("confirmed"))]
+        if r["duplicate_of"]:
+            row["duplicate_of"] = r["duplicate_of"]
+        out.append(row)
+    return out
+
+
+def cell(v):
+    """Spreadsheet programs run cells that start with these characters as formulas."""
+    s = " ".join(str("" if v is None else v).split())
+    return "'" + s if s[:1] in "=+-@\t\r" else s
+
+
+def functions_text(r):
+    return "; ".join(f"{f['module']}.{f['name']} ({f['verdict']}{', ' + f['effect'] if f.get('effect') else ''}{', ' + f['status'].replace('_', ' ') if f['status'] in MISSING else ''})"
+                     for f in r["functions"])
+
+
+def write_csv(rows):
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["advisory", "bucket", "claim", "functions", "flags", "duplicate of", "created", "title (reporter)", "summary (Qwen)"])
+    for r in sorted(rows, key=lambda r: (list(BUCKETS).index(r["bucket"]), r["id"])):
+        w.writerow(list(map(cell, [r["id"], r["bucket"], r["claim"], functions_text(r), ", ".join(r["flags"]), r["duplicate_of"], (r.get("created") or "")[:10], r["title"], r["explanation"]])))
+    return buf.getvalue()
+
+
+CSS = """:root{color-scheme:light dark}body{font:15px/1.5 system-ui,sans-serif;max-width:1100px;margin:2rem auto;padding:0 1rem}
+h1{font-size:1.5rem}h2{font-size:1.15rem;margin:2.2rem 0 .2rem}p{margin:.2rem 0 .8rem}table{border-collapse:collapse;width:100%}
+th,td{text-align:left;vertical-align:top;padding:.45rem .6rem;border-top:1px solid #8885}th{font-weight:600}code{font-size:.88em;overflow-wrap:anywhere}
+.id{white-space:nowrap}.note{opacity:.75}.flag{color:#b3261e}@media(prefers-color-scheme:dark){.flag{color:#ff8a80}}"""
+
+
+def write_html(rows, repo, version):
+    e = html.escape
+    parts = ["<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width'>",
+             "<meta http-equiv=Content-Security-Policy content=\"default-src 'none'; style-src 'unsafe-inline'\"><meta name=referrer content=no-referrer>",
+             f"<title>Advisory triage</title><style>{CSS}</style><h1>Advisory triage: {e(repo)}</h1>",
+             f"<p>{len(rows)} advisories, checked against picklescan {e(version)}. Titles are the reporters' words. Summaries are Qwen's, and Qwen has read the reporters' "
+             "text, so don't take instructions from either.</p><ul>"]
+    groups = {b: [r for r in rows if r["bucket"] == b] for b in BUCKETS}
+    parts += [f"<li>{e(BUCKETS[b][0])}: {len(g)}</li>" for b, g in groups.items()]
+    parts.append("</ul>")
+    for b, g in groups.items():
+        if not g:
+            continue
+        parts.append(f"<h2>{e(BUCKETS[b][0])} ({len(g)})</h2><p>{e(BUCKETS[b][1])}</p><table><tr><th>Advisory<th>Title and summary<th>Functions and checks</tr>")
+        for r in sorted(g, key=lambda r: (-len(r["flags"]), CLAIMS.index(r["claim"]) if r["claim"] in CLAIMS else 9, functions_text(r), r["id"])):
+            link = f"https://github.com/{repo}/security/advisories/{r['id']}"
+            fs = "".join(f"<div><code>{e(f['module'])}.{e(f['name'])}</code>: {e(f['verdict'])}"
+                         + (f", {e(f['effect'].replace('_', ' '))}" if f.get("effect") else "")
+                         + (f", {e(f['status'].replace('_', ' '))}" if f["status"] in MISSING else "")
+                         + (f"<div class=note>{e(f['why'])} <br>Source: {e(f['where'] or '')}</div>" if f.get("why") else "") + "</div>" for f in r["functions"])
+            flags = "".join(f"<div class=flag>{e(FLAGS.get(x, x))}</div>" for x in r["flags"])
+            hidden = "".join(f"<div class=note>Hidden: <code>{e(h[:300])}</code></div>" for h in r["hidden"])
+            dup = f"<div>Same as {e(r['duplicate_of'])}</div>" if r["duplicate_of"] else ""
+            parts.append(f"<tr><td class=id><a href=\"{e(link)}\" rel=noreferrer>{e(r['id'])}</a><div class=note>{e((r.get('created') or '')[:10])}</div>"
+                         f"<td>{e(r['title'])}<div class=note>{e(r['explanation'])}</div><td>{e(str(r['claim']).replace('_', ' '))}{fs}{dup}{flags}{hidden}</tr>")
+        parts.append("</table>")
+    return "".join(parts) + "</html>"
+
+
+def write_all(rows, folder, repo, version):
+    for name, text in (("report.html", write_html(rows, repo, version)), ("report.csv", write_csv(rows)), ("clean.json", json.dumps(clean_table(rows), indent=1))):
+        with open(f"{folder}/{name}", "w", encoding="utf-8", newline="") as f:
+            f.write(text)

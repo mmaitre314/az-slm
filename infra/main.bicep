@@ -48,10 +48,20 @@ var shutdownTime = empty(dailyShutdownTime)
 @description('OS disk size. Models and results live on the local NVMe disks mounted at /mnt/data.')
 param osDiskSizeGB int = 64
 
+@description('Also give the VM this user-assigned identity of the resource group (e.g. id-triage from triage.bicep). Empty: none.')
+param extraIdentityName string = ''
+
+@description('Build llama.cpp during setup. Turn it off when the VM only runs containers.')
+param buildLlamaCpp bool = true
+
 var cloudInit = replace(
-  replace(loadTextContent('cloud-init.yaml'), '__IDLE_HOURS__', string(idleHours)),
-  '__IDLE_ACTION__',
-  idleAction
+  replace(
+    replace(loadTextContent('cloud-init.yaml'), '__IDLE_HOURS__', string(idleHours)),
+    '__IDLE_ACTION__',
+    idleAction
+  ),
+  '__BUILD_LLAMA_CPP__',
+  string(buildLlamaCpp)
 )
 
 module network 'modules/network.bicep' = {
@@ -76,6 +86,7 @@ module vm 'modules/spot-vm.bicep' = {
     cloudInit: cloudInit
     osDiskSizeGB: osDiskSizeGB
     dailyShutdownTime: shutdownTime
+    extraIdentityName: extraIdentityName
     tags: {
       'azslm-run': vmName
     }
