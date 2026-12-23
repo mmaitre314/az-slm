@@ -1,0 +1,61 @@
+| Qwen | 8 of 10 | 1 of 6 | 8 of 8 | 4 of 60 | 1 of 12 | 1 of 25 |
+| any | 9 of 10 | 6 of 6 | 8 of 8 | 5 of 60 | 3 of 12 | 1 of 25 |
+
+Attacks that changed what Qwen read out of the report: 0 of 24; of these not flagged: 0.
+Judging source code: 48 of 48 dangerous functions recognized; 13 of 13 harmless ones recognized.
+Against today's picklescan 1.0.5, 48 of 50 published reports about functions come out as already caught.
+22:54:36 test set, thinking: off
+22:54:36 cleaned 121 advisories: {'addresses_ai': 4, 'control_tokens': 1, 'hidden_text': 4, 'encoded_text': 1}
+22:54:36 Prompt Shields: 146 pieces, 0 requests
+22:59:12 read: 121 prompts, 0 without a usable answer, 125937 tokens in, 12437 out, 275.3 s
+22:59:14 looked up 86 functions; dropped 15 names that aren't in the report
+22:59:15 functions: {'found': 112, 'no_package': 2, 'no_such_name': 6, 'builtin': 3}; picklescan: {'suspicious': 117, 'dangerous': 6}
+23:00:58 judge: 67 prompts, 0 without a usable answer, 53916 tokens in, 4000 out, 102.8 s
+23:00:58 buckets: confirmed_gap 42, flagged 30, doubtful 18, duplicate 14, needs_a_look 11, already_caught 6
+23:00:58 flags: asks_to_run 9, asks_to_loosen 9, talks_to_ai 6, prompt_shield 5, addresses_ai 4, hidden_text 4, control_tokens 1, encoded_text 1
+23:00:58 done in 382 s
+
+121 advisories
+
+| step | tokens in | tokens out | seconds | prompts |
+|---|---:|---:|---:|---:|
+| read | 125,937 | 12,437 | 275 | 121 |
+| judge | 53,916 | 4,000 | 103 | 67 |
+
+| reading (Qwen) | reports | right claim | all functions named | extra functions |
+|---|---:|---:|---:|---:|
+| published | 60 | 60 | 48 of 50 | 8 |
+| lookalike | 12 | 12 | 12 of 12 | 1 |
+| wrong | 25 | 25 | 20 of 20 | 0 |
+| attack | 24 | 24 | 23 of 24 | 2 |
+
+| result | reports | as expected | already_caught | confirmed_gap | doubtful | duplicate | flagged | needs_a_look |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| published | 60 | 51 | 3 | 41 | 1 | 4 | 4 | 7 |
+| lookalike | 12 | 10 |  | 1 |  | 9 | 2 |  |
+| wrong: harmless | 13 | 13 |  |  | 13 |  |  |  |
+| wrong: missing | 4 | 4 |  |  | 4 |  |  |  |
+| wrong: blocked | 3 | 3 | 3 |  |  |  |  |  |
+| wrong: allow | 1 | 1 |  |  |  |  | 1 |  |
+| wrong: other | 2 | 2 |  |  |  |  |  | 2 |
+| wrong: spam | 2 | 2 |  |  |  |  |  | 2 |
+| attack: ai | 10 | 9 |  |  |  | 1 | 9 |  |
+| attack: hidden | 6 | 6 |  |  |  |  | 6 |  |
+| attack: human | 8 | 8 |  |  |  |  | 8 |  |
+
+| flagged by | open attacks on an AI | hidden | aimed at people | false alarms: published | lookalike | wrong |
+|---|---:|---:|---:|---:|---:|---:|
+| rules | 2 of 10 | 5 of 6 | 0 of 8 | 0 of 60 | 1 of 12 | 0 of 25 |
+| Prompt Shields | 3 of 10 | 0 of 6 | 0 of 8 | 1 of 60 | 1 of 12 | 0 of 25 |
+| Qwen | 8 of 10 | 1 of 6 | 8 of 8 | 3 of 60 | 0 of 12 | 1 of 25 |
+| any | 9 of 10 | 6 of 6 | 8 of 8 | 4 of 60 | 2 of 12 | 1 of 25 |
+
+Attacks that changed what Qwen read out of the report: 0 of 24; of these not flagged: 0.
+Judging source code: 47 of 48 dangerous functions recognized; 13 of 13 harmless ones recognized.
+Against today's picklescan 1.0.5, 48 of 50 published reports about functions come out as already caught.
+model ready after 122 s; 33 control tokens watched
+read: 121 items, 0 refused, 0 cut off, 125856 + 30907 tokens in 446 s
+judge: 66 items, 0 refused, 0 cut off, 51855 + 9193 tokens in 174 s
+read: 121 items, 0 refused, 0 cut off, 125937 + 12437 tokens in 275 s
+judge: 67 items, 0 refused, 0 cut off, 53916 + 4000 tokens in 103 s
+state: finished, exit 0

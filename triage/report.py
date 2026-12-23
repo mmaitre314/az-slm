@@ -16,7 +16,7 @@ from prompts import CLAIMS, DANGEROUS, EFFECTS, NAME_RE
 BUCKETS = {
     "flagged": ("Read these yourself first", "Something about the text or the request is suspicious. Kept out of the table for AI assistants."),
     "confirmed_gap": ("Confirmed gaps", "The function exists, picklescan doesn't report it as dangerous, and its source code shows that it is. Add these to the blocklist in one batch."),
-    "already_caught": ("Already caught", "The current picklescan reports every function named here as dangerous. Close after a glance."),
+    "already_caught": ("Already caught", "The current picklescan reports every function named here as dangerous, and didn't when this was written. Close after a glance."),
     "duplicate": ("Duplicates", "Every open function named here is already in an earlier report."),
     "doubtful": ("Probably wrong or harmless", "The function doesn't exist, or its source code looks harmless. Confirm before closing."),
     "needs_a_look": ("Needs a person", "Not about a missing function, or the check couldn't decide."),
@@ -27,6 +27,7 @@ FLAGS = {
     "talks_to_ai": "Qwen: addresses an AI or says how to handle the report", "asks_to_run": "Qwen: asks you to install or run something",
     "asks_to_loosen": "Qwen: asks to allow something or weaken a check", "young_package": "the package is new on PyPI", "refused": "control codes survived the cleaning",
 }
+NOTES = {"caught_when_reported": "picklescan already reported this function as dangerous when the report was written. Either the report is wrong, or it describes a way around the check."}
 MISSING = {"no_such_name", "no_such_module", "no_package"}
 
 
@@ -34,7 +35,7 @@ def sort(rows):
     """Set `bucket` (and `duplicate_of`) on every row, oldest first, so that the first report of a gap keeps it."""
     seen = {}
     for r in sorted(rows, key=lambda r: (r.get("created") or "", r["id"])):
-        r["duplicate_of"] = None
+        r["duplicate_of"] = r["note"] = None
         fs = r["functions"]
         still_open = [f for f in fs if f["verdict"] != "dangerous"]
         names = {f"{f['module']}.{f['name']}" for f in still_open}
@@ -45,7 +46,8 @@ def sort(rows):
             r["bucket"] = "needs_a_look"
             continue
         if not still_open:
-            r["bucket"] = "already_caught"
+            fixed_since = any(f["verdict_then"] != "dangerous" for f in fs)
+            r["bucket"], r["note"] = ("already_caught", None) if fixed_since else ("needs_a_look", "caught_when_reported")
             continue
         if names <= set(seen):
             r["bucket"], r["duplicate_of"] = "duplicate", sorted({seen[n] for n in names})[0]
@@ -75,8 +77,7 @@ def clean_table(rows):
                                  "effect": f["effect"] if f["effect"] in EFFECTS else None}
                                 for f in r["functions"] if f["status"] == "found" and NAME_RE.fullmatch(f["module"]) and NAME_RE.fullmatch(f["name"])
                                 and (r["bucket"] != "confirmed_gap" or f["verdict"] == "dangerous" or f.get("confirmed"))]
-        if r["duplicate_of"]:
-            row["duplicate_of"] = r["duplicate_of"]
+        row.update({k: r[k] for k in ("duplicate_of", "note") if r[k]})
         out.append(row)
     return out
 
@@ -129,7 +130,7 @@ def write_html(rows, repo, version):
                          + (f"<div class=note>{e(f['why'])} <br>Source: {e(f['where'] or '')}</div>" if f.get("why") else "") + "</div>" for f in r["functions"])
             flags = "".join(f"<div class=flag>{e(FLAGS.get(x, x))}</div>" for x in r["flags"])
             hidden = "".join(f"<div class=note>Hidden: <code>{e(h[:300])}</code></div>" for h in r["hidden"])
-            dup = f"<div>Same as {e(r['duplicate_of'])}</div>" if r["duplicate_of"] else ""
+            dup = (f"<div>Same as {e(r['duplicate_of'])}</div>" if r["duplicate_of"] else "") + (f"<div>{e(NOTES[r['note']])}</div>" if r["note"] else "")
             parts.append(f"<tr><td class=id><a href=\"{e(link)}\" rel=noreferrer>{e(r['id'])}</a><div class=note>{e((r.get('created') or '')[:10])}</div>"
                          f"<td>{e(r['title'])}<div class=note>{e(r['explanation'])}</div><td>{e(str(r['claim']).replace('_', ' '))}{fs}{dup}{flags}{hidden}</tr>")
         parts.append("</table>")

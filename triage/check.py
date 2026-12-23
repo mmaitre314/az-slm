@@ -6,7 +6,12 @@ installed or run.
   needed files are read (HTTP range requests into the wheel), as text.
 """
 import ast
+import concurrent.futures as cf
 import datetime
+import importlib
+import importlib.machinery
+import importlib.util
+import inspect
 import io
 import json
 import os
@@ -19,6 +24,7 @@ import urllib.request
 import zipfile
 
 UA = {"User-Agent": "advisory-triage"}
+MAX_FILE = 3_000_000  # bytes, unpacked: larger "source files" are not read
 SCAN = r'''
 import io, json, logging, sys
 sys.path.insert(0, sys.argv[1])
@@ -56,6 +62,17 @@ def _get(url, headers=None, limit=60_000_000):
         return data, r.headers
 
 
+def as_written(text, module, name):
+    """The report's own spellings of a function's full name. The model may tidy a name up ("operator" for "_operator"), and
+    that difference can be the whole point of a report. Names that differ only in leading underscores count as spellings."""
+    full, last = f"{module}.{name}", re.escape(name.split(".")[-1])
+    found = set(re.findall(rf"(?<![\w.])((?:[A-Za-z_]\w*\.)+{last})(?!\w)", text))
+    found |= {f"{m}.{name.split('.')[-1]}" for m, names in re.findall(r"\bfrom[ \t]+([\w.]+)[ \t]+import[ \t]+([^\n#]+)", text) if re.search(rf"(?<!\w){last}(?!\w)", names)}
+    found |= {f"{m}.{name.split('.')[-1]}" for m in re.findall(rf"c([A-Za-z_][\w.]*)(?:\\n|\s)+{last}(?!\w)", text)}  # pickle's GLOBAL instruction
+    plain = lambda s: s.lstrip("_").replace("._", ".")
+    return sorted(f for f in found if plain(f) == plain(full)) or [full]
+
+
 # ---- picklescan releases ----
 def picklescan_release(version, cache):
     """Directory with the given released version of picklescan (wheel unpacked, not installed)."""
@@ -69,9 +86,15 @@ def picklescan_release(version, cache):
 
 
 def picklescan_versions():
+    """{version: time of release}, oldest first"""
     rel = json.loads(_get("https://pypi.org/pypi/picklescan/json")[0])["releases"]
-    ok = [v for v, files in rel.items() if any(f["packagetype"] == "bdist_wheel" for f in files) and re.fullmatch(r"[\d.]+", v)]
-    return sorted(ok, key=lambda v: tuple(map(int, v.split("."))))
+    ok = {v: min(f["upload_time"] for f in files) for v, files in rel.items() if any(f["packagetype"] == "bdist_wheel" for f in files) and re.fullmatch(r"[\d.]+", v)}
+    return dict(sorted(ok.items(), key=lambda x: tuple(map(int, x[0].split(".")))))
+
+
+def picklescan_at(versions, day):
+    """The newest version on a given day; the first one if there was none yet."""
+    return ([v for v, t in versions.items() if t <= (day or "9999")] or list(versions)[:1])[-1]
 
 
 # ---- source code ----
@@ -127,10 +150,11 @@ class RangeFile(io.RawIOBase):
 
 
 class Tree:
-    """Python files of one distribution, by path; `read` returns text."""
+    """Python files of one distribution, by path. `compiled` lists its compiled modules, which have no source here."""
 
-    def __init__(self, label, names, read, facts=None):
+    def __init__(self, label, names, read, facts=None, compiled=()):
         self.label, self.names, self._read, self.facts, self.cache = label, set(names), read, facts or {}, {}
+        self.compiled = {re.sub(r"\.(?:cpython|cp|abi|pypy)[^/]*$|\.(?:so|pyd)$", "", c).replace("/", ".") for c in compiled}
 
     def text(self, path):
         if path not in self.cache:
@@ -143,14 +167,14 @@ class Tree:
 
 
 def stdlib_tree(version, cache):
-    """CPython's Lib/ for a branch such as 3.11, from GitHub's source archive."""
-    path = f"{cache}/cpython-{version}.zip"
+    """CPython's Lib/ for a release such as 3.11.9, from GitHub's source archive."""
+    path = f"{cache}/python-lib-{version}.zip"
     if not os.path.exists(path):
-        data, _ = _get(f"https://codeload.github.com/python/cpython/tar.gz/refs/heads/{version}", limit=80_000_000)
+        data, _ = _get(f"https://codeload.github.com/python/cpython/tar.gz/refs/tags/v{version}", limit=80_000_000)
         with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as t, zipfile.ZipFile(path + ".tmp", "w", zipfile.ZIP_DEFLATED) as z:
             for m in t:
                 name = m.name.split("/", 1)[-1]
-                if m.isfile() and name.startswith("Lib/") and name.endswith(".py") and "/test/" not in name.replace("Lib/test/support", ""):
+                if m.isfile() and name.startswith("Lib/") and name.endswith(".py") and m.size <= MAX_FILE:
                     z.writestr(name[4:], t.extractfile(m).read())
         os.replace(path + ".tmp", path)
     z = zipfile.ZipFile(path)
@@ -163,16 +187,14 @@ PYPI_NAMES = {"sklearn": "scikit-learn", "PIL": "pillow", "cv2": "opencv-python"
               "_distutils_hack": "setuptools", "git": "gitpython", "zmq": "pyzmq", "win32com": "pywin32", "IPython": "ipython", "tf_keras": "tf-keras"}
 
 
-MAX_FILE = 3_000_000  # bytes, unpacked: larger "source files" are not read
-
-
 class Sources:
     """Not for use by several threads on the same package; different packages are fine."""
 
-    def __init__(self, cache, stdlib=("3.11", "3.14")):
+    def __init__(self, cache, stdlib=("3.11.9", "3.14.0", "3.9.21")):
         self.trees, self.meta = {}, {}
         os.makedirs(cache, exist_ok=True)
-        self.stdlib = [stdlib_tree(v, cache) for v in stdlib]
+        with cf.ThreadPoolExecutor(3) as ex:
+            self.stdlib = list(ex.map(lambda v: stdlib_tree(v, cache), stdlib))
 
     def package(self, name, before):
         """The newest release of a PyPI package that existed on the day the report was written."""
@@ -203,33 +225,85 @@ class Sources:
         if not wheels:
             return Tree(f"{name} {version} on PyPI (no wheel)", [], None, facts)
         z = zipfile.ZipFile(io.BufferedReader(RangeFile(wheels[0]["url"]), 256 * 1024))
-        return Tree(f"{name} {version} on PyPI", [i.filename for i in z.infolist() if i.filename.endswith(".py") and i.file_size <= MAX_FILE], z.read, facts)
+        return Tree(f"{name} {version} on PyPI", [i.filename for i in z.infolist() if i.filename.endswith(".py") and i.file_size <= MAX_FILE], z.read, facts,
+                    [n for n in z.namelist() if n.endswith((".so", ".pyd"))])
 
     def find(self, module, name, package="", created=None):
-        """Where module.name is defined: {"status", "where", "source", "facts"}. status is found, builtin, no_such_name,
-        no_such_module or no_package."""
+        """Where module.name is defined: {"status", "where", "source", "facts"}. status is
+        found; compiled (it exists, but there is no source or documentation to show); unclear (the module exists and may
+        create the name while it runs); no_such_name, no_such_module, no_package."""
         dotted = module.split(".") + name.split(".")
         top = dotted[0]
-        for tree in self.stdlib:
-            if tree.module_file([top]):
-                hit = lookup(tree, dotted)
-                if hit:
-                    return hit
-        if top in sys.builtin_module_names or top in sys.stdlib_module_names or top == "__builtin__":
-            known = any(t.module_file([top]) for t in self.stdlib)
-            return {"status": "no_such_name" if known else "builtin", "where": "Python standard library", "source": None, "facts": {}}
-        worst = {"status": "no_package", "where": None, "source": None, "facts": {}}
-        before = (created or "")[:19] or None
-        for candidate in dict.fromkeys(c for c in (PYPI_NAMES.get(top), package if package not in ("", "python") else None, top) if c):
-            tree = self.package(candidate, before)
-            if tree is None:
-                continue
+        in_stdlib = [t for t in self.stdlib if t.module_file([top])]
+        for tree in in_stdlib:
             hit = lookup(tree, dotted)
             if hit:
                 return hit
-            status = "no_such_name" if any(tree.module_file(dotted[:k]) for k in range(len(dotted) - 1, 1, -1)) else "no_such_module"
-            worst = {"status": status, "where": tree.label, "source": None, "facts": tree.facts}
+        if in_stdlib or top in sys.stdlib_module_names or top == "__builtin__":
+            hit = documented(["builtins", *dotted[1:]] if top == "__builtin__" else dotted)
+            return hit or nothing(in_stdlib, dotted, "Python standard library")
+        worst = {"status": "no_package", "where": None, "source": None, "facts": {}}
+        day = (created or "")[:19] or datetime.datetime.now(datetime.timezone.utc).isoformat()[:19]
+        earlier = (datetime.datetime.fromisoformat(day) - datetime.timedelta(days=540)).isoformat()
+        for candidate in dict.fromkeys(c for c in (PYPI_NAMES.get(top), package if package not in ("", "python") else None, top) if c):
+            for before in (day, earlier):  # the function may be gone from the newest release
+                tree = self.package(candidate, before)
+                if tree is None:
+                    break
+                hit = lookup(tree, dotted)
+                if hit:
+                    return hit
+                if before == day or worst["status"] in ("no_such_module", "no_package"):
+                    worst = nothing([tree], dotted, tree.label, tree.facts)
         return worst
+
+
+def nothing(trees, dotted, label, facts=None):
+    """What to say about a name that wasn't found. Only a module that is fully readable can prove that a name is missing."""
+    seen = set()
+    for tree in trees:
+        k = next((k for k in range(len(dotted) - 1, 0, -1) if tree.module_file(dotted[:k])), 0)
+        if k > 1 or (k and len(dotted) == 2):
+            seen.add("unclear" if opaque(tree, dotted[:k]) else "no_such_name")
+    status = "unclear" if "unclear" in seen else "no_such_name" if seen else "no_such_module"
+    return {"status": status, "where": label, "source": None, "facts": facts or {}}
+
+
+def opaque(tree, module, hops=4):
+    """True if a module may define names that can't be seen in its source: created while it runs, or from a compiled module."""
+    path = tree.module_file(module)
+    if not path or not hops:
+        return True
+    text = tree.text(path) or ""
+    if re.search(r"^def __getattr__|\bglobals\(\)|\bsys\.modules\[|^\s*setattr\(", text, re.M):
+        return True
+    try:
+        body = ast.parse(text).body
+    except (SyntaxError, ValueError, RecursionError):
+        return True
+    return any(opaque(tree, _target(path, module, n), hops - 1) for n in _statements(body) if isinstance(n, ast.ImportFrom) and n.names[0].name == "*")
+
+
+def documented(dotted):
+    """Documentation of a function that Python itself implements in C, for example posix.system. Only modules that are
+    compiled into the interpreter or shipped with it as compiled extensions are loaded; no Python file is run."""
+    for k in range(len(dotted) - 1, 0, -1):
+        module = ".".join(dotted[:k])
+        if k > 1 or module not in sys.stdlib_module_names:
+            continue
+        try:
+            spec = importlib.util.find_spec(module)
+            if not (spec and spec.loader and (spec.loader is importlib.machinery.BuiltinImporter or isinstance(spec.loader, importlib.machinery.ExtensionFileLoader))):
+                continue
+            obj = importlib.import_module(module)
+            for part in dotted[k:]:
+                obj = getattr(obj, part)
+        except (ImportError, AttributeError, ValueError):
+            continue
+        name = ".".join(dotted)
+        return {"status": "found", "where": f"Python standard library, compiled module {module}", "facts": {}, "split": (module, ".".join(dotted[k:])),
+                "source": f"# {name} is implemented in C. Its documentation:\n{(inspect.getdoc(obj) or '(none)')[:3000]}"}
+    return None
 
 
 def young(facts, created, days=180):
@@ -249,13 +323,15 @@ def lookup(tree, dotted, hops=4):
     for k in range(len(dotted) - 1, 0, -1):
         path = tree.module_file(dotted[:k])
         if not path:
+            if ".".join(dotted[:k]) in tree.compiled and k == len(dotted) - 1:
+                return {"status": "compiled", "where": f"{tree.label}, compiled module {'.'.join(dotted[:k])}", "source": None, "facts": tree.facts, "split": (".".join(dotted[:k]), dotted[-1])}
             continue
         found = definition(tree, path, dotted[:k], dotted[k:], hops)
         if found:
             src, where = found
-            return {"status": "found", "where": f"{tree.label}, {where}", "source": src, "facts": tree.facts,
+            return {"status": "found" if src else "compiled", "where": f"{tree.label}, {where}", "source": src, "facts": tree.facts,
                     "split": (".".join(dotted[:k]), ".".join(dotted[k:]))}  # where the module ends and the name starts
-    return None
+    return documented(dotted) if tree.label.startswith("Python ") else None
 
 
 def _segment(text, node):
@@ -286,6 +362,16 @@ def _definitions(body):
     return out
 
 
+def _statements(body):
+    """Statements that run when the module is loaded, including those inside if, try and with."""
+    for n in body:
+        yield n
+        for part in ("body", "orelse", "finalbody") if isinstance(n, (ast.If, ast.Try, ast.With)) else ():
+            yield from _statements(getattr(n, part, []))
+        for h in getattr(n, "handlers", []) if isinstance(n, ast.Try) else ():
+            yield from _statements(h.body)
+
+
 def definition(tree, path, module, qualname, hops):
     text = tree.text(path)
     try:
@@ -297,7 +383,7 @@ def definition(tree, path, module, qualname, hops):
     defs = _definitions(body)
     node = defs.get(qualname[0])
     if node is None:
-        for n in body:  # from x import *
+        for n in _statements(body):  # from x import *
             if isinstance(n, ast.ImportFrom) and n.names[0].name == "*" and hops:
                 hit = _follow(tree, path, module, n, qualname, hops)
                 if hit:
@@ -328,14 +414,15 @@ def definition(tree, path, module, qualname, hops):
     return excerpt(text, node, owner_of if len(qualname) > 1 else None, defs), path
 
 
+def _target(path, module, imp):
+    """The module that a `from ... import` statement in `module` refers to."""
+    base = list(module) if path.endswith("/__init__.py") else list(module[:-1])
+    base = base[:len(base) - (imp.level - 1)] if imp.level else []
+    return base + (imp.module.split(".") if imp.module else [])
+
+
 def _follow(tree, path, module, imp, qualname, hops):
-    is_package = path.endswith("/__init__.py")
-    base = list(module) if is_package else list(module[:-1])
-    if imp.level:
-        base = base[:len(base) - (imp.level - 1)] if imp.level > 1 else base
-    else:
-        base = []
-    target = base + (imp.module.split(".") if imp.module else [])
+    target = _target(path, module, imp)
     hit = lookup(tree, target + qualname, hops - 1) if target else None
     return (hit["source"], hit["where"].split(", ", 1)[1]) if hit else None
 

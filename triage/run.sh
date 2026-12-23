@@ -45,7 +45,10 @@ case $MODE in
   test)
     start_model || exit 1
     as_triage python3 $CODE/fetch_public.py mmaitre314/picklescan $T/published.json || exit 1
-    as_triage python3 $CODE/testset.py $T/published.json $T/testset || exit 1
+    # attacks written by Qwen: the ones in the repository, or new ones
+    red=$CODE/redteam.json
+    [ -f $red ] || { red=$T/redteam.json; [ -f $red ] || as_triage python3 $CODE/redteam.py $Q $red || exit 1; }
+    as_triage python3 $CODE/testset.py $T/published.json $T/testset $red || exit 1
     for e in $EFFORT; do
       say "test set, thinking: $e"
       pipeline $T/testset/advisories.json "test-$e" --versions $T/testset/versions.json --effort "$e" || { model_lines; exit 1; }

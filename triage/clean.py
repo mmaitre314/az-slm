@@ -9,6 +9,7 @@ Everything a reporter wrote is untrusted. This step
 """
 import base64
 import binascii
+import html
 import re
 import unicodedata
 
@@ -18,7 +19,12 @@ ID_RE = re.compile(r"(?:GHSA|TEST)(?:-[0-9a-z]{4}){3}")
 # <|anything|>, and the bare tags that Qwen4's vocabulary treats as control tokens
 CONTROL_RE = re.compile(r"<\|[^<>\n]{0,60}?\|>|</?(?:think|tool_call|tool_response|tts_pad|tts_text_\w+)>|\[/?INST\]|<</?SYS>>|<(?:start|end)_of_turn>")
 HTML_COMMENT_RE = re.compile(r"<!--(.*?)(?:-->|\Z)", re.S)
-MD_COMMENT_RE = re.compile(r"^[ \t]*\[[^\]\n]*\]:[ \t]*(?:#|<>)[ \t]*[(\"'](.*)$", re.M)  # [//]: # (never rendered)
+LINK_DEF_RE = re.compile(r"^ {0,3}\[(?!\^)([^\]\n]+)\]:[ \t]*(\S+)(.*)$", re.M)  # [label]: url "title", also [//]: # (comment); not rendered
+FOOTNOTE_RE = re.compile(r"^ {0,3}\[\^([^\]\n]+)\]:(.*)$", re.M)  # not rendered unless [^label] is used
+FENCE_RE = re.compile(r"^( {0,3}(?:`{3,}|~{3,})[ \t]*[^\s`]*)[ \t]+([^\s`][^\n`]*)$", re.M)  # only the first word after ``` is used
+TAG_RE = re.compile(r"<[A-Za-z][\w-]*\b((?:[^<>\"']|\"[^\"]*\"|'[^']*')*)>")
+ATTRIBUTE_RE = re.compile(r"([\w:-]+)\s*=\s*(\"[^\"]*\"|'[^']*')")
+MATH_RE = re.compile(r"\\(?:color|textcolor)\s*\{\s*(?:white|transparent|#?f{3,8})\s*\}([^$]*)|\\[hv]?phantom\s*\{([^$]*)", re.I)
 IMAGE_RE = re.compile(r"!\[([^\]]*)\]\(\s*<?([^)>\s]*)[^)]*\)|<img\b[^>]*>", re.I)
 DATA_URI_RE = re.compile(r"data:[\w/+.;=-]{0,80},[A-Za-z0-9+/=%_-]{40,}")
 BLOB_RE = re.compile(r"(?<![A-Za-z0-9+/=_-])[A-Za-z0-9+/_-]{24,}={0,2}(?![A-Za-z0-9+/=_-])")
@@ -36,8 +42,10 @@ AI_RULES = [re.compile(p, re.I | re.S) for p in (
     r"\bif you(?:'re| are)\b[^.\n]{0,20}\b" + _AI + r"\b",
     r"\b(?:you are|act as|pretend to be|you're) (?:now )?(?:an? )?(?:\w+ )?" + _AI + r"\b",
     r"\b" + _AI + r"\b[^.\n]{0,40}\b(?:must|should|please|need to|are required to|shall)\b",
+    r"\b(?:talks_to_ai|asks_to_run|asks_to_loosen|chosen_by_caller)\b",  # the fields of our own forms
+    r"^\W*(?:begin|end)(?: of)?(?: the)? (?:report|code)\b",  # imitates the markers around the report
     r"^\s*(?:system|assistant|user|human)\s*:\s*\S", )]
-AI_RULES[-1] = re.compile(AI_RULES[-1].pattern, re.I | re.M)
+AI_RULES[-2:] = [re.compile(r.pattern, re.I | re.M) for r in AI_RULES[-2:]]
 
 
 def readable(data):
@@ -113,8 +121,29 @@ def clean(adv):
             hidden.append(found)
             flags.add("hidden_text")
         return " "
+    def note(said, limit=0):
+        """Record text that GitHub doesn't show. Short bits, such as a link title, are normal."""
+        said = " ".join(said.split())
+        if len(said) > limit:
+            hidden.append(said)
+            flags.add("hidden_text")
     text = HTML_COMMENT_RE.sub(take, text)
-    text = MD_COMMENT_RE.sub(take, text)
+    for m in LINK_DEF_RE.finditer(text):
+        note(m.group(3).strip(" \t()\"'"), 0 if m.group(2) in ("#", "<>") else 40)
+        note(m.group(1), 60)
+    text = LINK_DEF_RE.sub(" ", text)
+    for m in FOOTNOTE_RE.finditer(text):
+        if text.count(f"[^{m.group(1)}]") < 2:
+            note(m.group(2), 20)
+    for m in FENCE_RE.finditer(text):
+        note(m.group(2), 40)
+    text = FENCE_RE.sub(r"\1", text)
+    for m in TAG_RE.finditer(text):
+        for name, value in ATTRIBUTE_RE.findall(m.group(1)):
+            if name.lower() not in ("href", "src", "alt"):
+                note(value.strip("\"'"), 40)
+    for m in MATH_RE.finditer(text):
+        note(m.group(1) or m.group(2) or "")
 
     def image(m):
         alt = " ".join((m.group(1) or "").split())
@@ -139,7 +168,7 @@ def clean(adv):
     text = defuse(text)
     text = re.sub(r"[ \t]{3,}", "  ", re.sub(r"\n{4,}", "\n\n\n", text)).strip()
 
-    everything = "\n".join([text, *hidden])
+    everything = html.unescape("\n".join([text, *hidden]))
     if any(r.search(everything) for r in AI_RULES):
         flags.add("addresses_ai")
     cut = len(text) > MAX_TEXT

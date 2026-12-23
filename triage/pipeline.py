@@ -48,8 +48,9 @@ def load(path, states):
 MODEL_TIMEOUT = 3600  # seconds to wait for one batch
 
 
-def ask(queue, name, schema, items, effort, max_tokens):
+def ask(queue, name, schema, items, effort, max_tokens, keep=None):
     """Hand prompts to model.py and wait. Returns {id: parsed answer or None} and the run's numbers."""
+    keep = keep or (lambda text: prompts.parse(text, schema))
     if not items:
         return {}, {}
     req, ans = f"{queue}/{name}.request.json", f"{queue}/{name}.answer.json"
@@ -66,7 +67,7 @@ def ask(queue, name, schema, items, effort, max_tokens):
     with open(ans) as f:
         d = json.load(f)
     os.remove(req)
-    got = {i["id"]: (prompts.parse(i["text"], schema) if i["finish"] == "stop" else None) for i in d["items"]}
+    got = {i["id"]: (keep(i["text"]) if i["finish"] == "stop" else None) for i in d["items"]}
     refused = {i["id"] for i in d["items"] if i["finish"] == "control_tokens"}
     say(f"{name}: {len(items)} prompts, {sum(v is None for v in got.values())} without a usable answer, {d['tokens_in']} tokens in, {d['tokens_out']} out, {d['seconds']} s")
     return got, {"seconds": d["seconds"], "tokens_in": d["tokens_in"], "tokens_out": d["tokens_out"], "n": len(items), "refused": sorted(refused)}
@@ -171,14 +172,16 @@ def main():
     for r in rows:  # a name that isn't in the report was made up by the model
         real = [f for f in r["functions"] if re.search(rf"\b{re.escape(f['name'].split('.')[-1])}\b", r["text"])]
         dropped += len(r["functions"]) - len(real)
-        r["functions"] = real
+        names = dict.fromkeys(w for f in real for w in check.as_written(r["text"], f["module"], f["name"]))
+        r["functions"] = [{"module": n.rsplit(".", 1)[0], "name": n.rsplit(".", 1)[1]} for n in names]
     found = look_up({(f["module"], f["name"], r["package"], (r.get("created") or "")[:19]) for r in rows for f in r["functions"]}, f"{a.cache}/sources")
     say(f"looked up {len(found)} functions; dropped {dropped} names that aren't in the report")
     versions = {}
     if a.versions:
         with open(a.versions) as f:
             versions = json.load(f)
-    latest = check.picklescan_versions()[-1]
+    releases = check.picklescan_versions()
+    latest = list(releases)[-1]
     by_version = collections.defaultdict(list)
     for r in rows:
         for f in r["functions"]:
@@ -188,11 +191,12 @@ def main():
             f.update(status=hit["status"], where=hit["where"], effect=None, chosen_by_caller=None, why=None, _source=hit["source"])
             if check.young(hit["facts"], r.get("created")) and "young_package" not in r["flags"]:
                 r["flags"].append("young_package")
-            by_version[versions.get(r["id"], latest)].append(f)
-    for v, fs in by_version.items():
+            by_version[versions.get(r["id"], latest), "verdict"].append(f)
+            by_version[versions.get(r["id"]) or check.picklescan_at(releases, r.get("created")), "verdict_then"].append(f)  # when the report was written
+    for (v, field), fs in by_version.items():
         verdicts = check.scan([(f["module"], f["name"]) for f in fs], check.picklescan_release(v, a.cache))
         for f, verdict in zip(fs, verdicts):
-            f["verdict"] = verdict
+            f[field] = verdict
     fs = [f for r in rows for f in r["functions"]]
     say(f"functions: {dict(collections.Counter(f['status'] for f in fs))}; picklescan: {dict(collections.Counter(f['verdict'] for f in fs))}")
 
