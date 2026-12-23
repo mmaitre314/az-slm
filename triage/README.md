@@ -44,10 +44,10 @@ published PyPI packages, read as text.
 Once: `python3 scripts/deploy.py deploy infra/triage.bicep --name triage` (private storage, Prompt Shields on the free
 tier, an identity for the VM).
 
-1. The maintainer exports the reports and uploads them to the private `triage` container as `advisories.json`:
+1. The maintainer hands over the reports, on their own computer and with their own accounts (`gh auth login`, `az login`):
 
    ```bash
-   gh api --paginate "repos/OWNER/REPO/security-advisories?per_page=100" > advisories.json
+   python3 triage/export.py upload OWNER/REPO RESOURCE_GROUP
    ```
 
 2. Create the VM and run the batch:
@@ -62,7 +62,11 @@ tier, an identity for the VM).
    python3 scripts/deploy.py teardown --run tri1
    ```
 
-3. The maintainer opens `results-DATE/report.html` from the container.
+3. The maintainer fetches the report, and later deletes the files from the container:
+
+   ```bash
+   python3 triage/export.py report RESOURCE_GROUP
+   ```
 
 `python3 scripts/triage.py tri1 test` runs the test set instead; `python3 triage/test_triage.py` runs the unit tests
 (no model or network needed).

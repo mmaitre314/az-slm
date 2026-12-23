@@ -17,6 +17,7 @@ from unittest import mock
 import azure_io
 import check
 import clean
+import export
 import model
 import pipeline
 import prompts
@@ -276,6 +277,58 @@ class Load(unittest.TestCase):
                 pathlib.Path(d, "x").write_bytes(text.encode(enc))
                 self.assertEqual([r["ghsa_id"][-1] for r in pipeline.load(f"{d}/x", {"triage", "draft"})], ["0", "2"])
                 self.assertEqual(pipeline.load(f"{d}/x", None)[0]["description"], "caf\u00e9")
+
+
+class Export(unittest.TestCase):
+    """export.py with stand-ins for gh and az. The container refuses access until the role has been assigned."""
+    STUB = r'''#!PYTHON
+import json, os, pathlib, sys
+home, a = pathlib.Path(os.environ["STUB_HOME"]), sys.argv[1:]
+with open(home / "calls", "a") as f:
+    f.write(json.dumps([os.path.basename(sys.argv[0]), *a]) + "\n")
+opt = lambda n: a[a.index(n) + 1]
+if sys.argv[0].endswith("gh"):
+    print('[{"state": "triage"}, {"state": "published"}]\n[{"state": "triage"}]')
+elif a[:3] == ["storage", "account", "list"]:
+    print(json.dumps([{"name": "other", "id": "/x", "tags": None}, {"name": "acct", "id": "/acct", "tags": {"azslm-shared": "triage"}}]))
+elif a[:3] == ["ad", "signed-in-user", "show"]:
+    print('{"id": "me"}')
+elif a[:3] == ["role", "assignment", "create"]:
+    (home / "role").touch()
+elif a[:2] == ["storage", "blob"]:
+    if not (home / "role").exists():
+        sys.exit("You do not have the required permissions needed to perform this operation.")
+    box = home / "box"
+    if a[2] == "list":
+        print(json.dumps([{"name": str(p.relative_to(box))} for p in box.rglob("*") if p.is_file()]))
+    elif a[2] == "upload":
+        (box / opt("--name")).write_bytes(open(opt("--file"), "rb").read())
+    elif a[2] == "download":
+        open(opt("--file"), "wb").write((box / opt("--name")).read_bytes())
+else:
+    sys.exit("unexpected call")
+'''
+
+    @unittest.skipIf(os.name == "nt", "the stand-ins are scripts with a #! line")
+    def test_upload_and_report(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = pathlib.Path(d)
+            for day in ("results-2026-01-01", "results-2026-01-02"):
+                (home / "box" / day).mkdir(parents=True)
+                (home / "box" / day / "report.html").write_text(day)
+                (home / "box" / day / "rows.json").write_text("{}")
+            for n in ("gh", "az"):
+                (home / n).write_text(self.STUB.replace("PYTHON", sys.executable))
+                (home / n).chmod(0o755)
+            log = io.StringIO()
+            with mock.patch.dict(os.environ, {"PATH": f"{d}:{os.environ['PATH']}", "STUB_HOME": d}), mock.patch.object(export, "WAIT", 0), contextlib.redirect_stdout(log):
+                export.upload("o/r", "group")
+                export.report("group", d)
+            self.assertIn("Uploaded 3 advisories: 2 triage, 1 published.", log.getvalue())
+            self.assertEqual((home / "box/advisories.json").read_text().count("triage"), 2)
+            self.assertEqual((home / "results-2026-01-02-report.html").read_text(), "results-2026-01-02")
+            roles = [c for c in map(json.loads, (home / "calls").read_text().splitlines()) if c[1] == "role"]
+            self.assertEqual([c[c.index("--scope") + 1] for c in roles], ["/acct/blobServices/default/containers/triage"])
 
 
 CANARY = "zqcanaryqz"
