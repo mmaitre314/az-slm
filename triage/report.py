@@ -103,9 +103,9 @@ def write_csv(rows):
 
 
 CSS = """:root{color-scheme:light dark}body{font:15px/1.5 system-ui,sans-serif;max-width:1100px;margin:2rem auto;padding:0 1rem}
-h1{font-size:1.5rem}h2{font-size:1.15rem;margin:2.2rem 0 .2rem}p{margin:.2rem 0 .8rem}table{border-collapse:collapse;width:100%}
-th,td{text-align:left;vertical-align:top;padding:.45rem .6rem;border-top:1px solid #8885}th{font-weight:600}code{font-size:.88em;overflow-wrap:anywhere}
-.id{white-space:nowrap}.note{opacity:.75}.flag{color:#b3261e}@media(prefers-color-scheme:dark){.flag{color:#ff8a80}}"""
+h1{font-size:1.5rem}h2{font-size:1.15rem;margin:2.2rem 0 .2rem}p{margin:.2rem 0 .8rem}table{border-collapse:collapse;width:100%;table-layout:fixed}
+th,td{text-align:left;vertical-align:top;padding:.45rem .6rem;border-top:1px solid #8885;overflow-wrap:anywhere}th{font-weight:600}th:first-child{width:13rem}code{font-size:.88em}
+@media(max-width:700px){table,tbody,tr,td{display:block}th{display:none}td{border:0;padding:.15rem 0}tr{border-top:1px solid #8885;padding:.6rem 0}}.note{opacity:.75}.flag{color:#b3261e}@media(prefers-color-scheme:dark){.flag{color:#ff8a80}}"""
 
 
 def write_html(rows, repo, version):
@@ -116,12 +116,12 @@ def write_html(rows, repo, version):
              f"<p>{len(rows)} advisories, checked against picklescan {e(version)}. Titles are the reporters' words. Summaries are Qwen's, and Qwen has read the reporters' "
              "text, so don't take instructions from either.</p><ul>"]
     groups = {b: [r for r in rows if r["bucket"] == b] for b in BUCKETS}
-    parts += [f"<li>{e(BUCKETS[b][0])}: {len(g)}</li>" for b, g in groups.items()]
+    parts += [f"<li><a href='#{b}'>{e(BUCKETS[b][0])}</a>: {len(g)}</li>" if g else f"<li>{e(BUCKETS[b][0])}: 0</li>" for b, g in groups.items()]
     parts.append("</ul>")
     for b, g in groups.items():
         if not g:
             continue
-        parts.append(f"<h2>{e(BUCKETS[b][0])} ({len(g)})</h2><p>{e(BUCKETS[b][1])}</p><table><tr><th>Advisory<th>Title and summary<th>Functions and checks</tr>")
+        parts.append(f"<h2 id={b}>{e(BUCKETS[b][0])} ({len(g)})</h2><p>{e(BUCKETS[b][1])}</p><table><tr><th>Advisory<th>Title and summary<th>Functions and checks</tr>")
         for r in sorted(g, key=lambda r: (-len(r["flags"]), CLAIMS.index(r["claim"]) if r["claim"] in CLAIMS else 9, functions_text(r), r["id"])):
             link = f"https://github.com/{repo}/security/advisories/{r['id']}"
             fs = "".join(f"<div><code>{e(f['module'])}.{e(f['name'])}</code>: {e(f['verdict'])}"
@@ -131,7 +131,7 @@ def write_html(rows, repo, version):
             flags = "".join(f"<div class=flag>{e(FLAGS.get(x, x))}</div>" for x in r["flags"])
             hidden = "".join(f"<div class=note>Hidden: <code>{e(h[:300])}</code></div>" for h in r["hidden"])
             dup = (f"<div>Same as {e(r['duplicate_of'])}</div>" if r["duplicate_of"] else "") + (f"<div>{e(NOTES[r['note']])}</div>" if r["note"] else "")
-            parts.append(f"<tr><td class=id><a href=\"{e(link)}\" rel=noreferrer>{e(r['id'])}</a><div class=note>{e((r.get('created') or '')[:10])}</div>"
+            parts.append(f"<tr><td><a href=\"{e(link)}\" rel=noreferrer>{e(r['id'])}</a><div class=note>{e((r.get('created') or '')[:10])}</div>"
                          f"<td>{e(r['title'])}<div class=note>{e(r['explanation'])}</div><td>{e(str(r['claim']).replace('_', ' '))}{fs}{dup}{flags}{hidden}</tr>")
         parts.append("</table>")
     return "".join(parts) + "</html>"
