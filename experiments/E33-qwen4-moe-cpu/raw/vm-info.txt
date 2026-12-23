@@ -5,7 +5,7 @@ BIOS Model name:                         INTEL(R) XEON(R) PLATINUM 8573C None CP
 Thread(s) per core:                      2
 Core(s) per socket:                      8
 Socket(s):                               1
-CPU(s) scaling MHz:                      113%
+CPU(s) scaling MHz:                      131%
                total        used        free      shared  buff/cache   available
-Mem:             125           1          84           0          40         123
+Mem:             125           2          40           0          83         123
 0dc1839057881c3e00f5dcfc8f957153586b2d6d 2026-12-23T10:12:12+01:00

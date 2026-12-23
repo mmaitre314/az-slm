@@ -3,6 +3,6 @@
 + command -v docker
 [...] distinct notable lines:
 [...] last lines:
-sms_spam: 800 records, kept 200, skipped/failed 0
-boolq: 1000 records, kept 200, skipped/failed 0
-arc_challenge: 1000 records, kept 200, skipped/failed 0
+Fetching 1 files:   0%|          | 0/1 [00:00<?, ?it/s]Fetching 1 files: 100%|██████████| 1/1 [00:00<00:00, 551.45it/s]
+[32m✓ Downloaded[0m
+  path: /mnt/data/datasets/mmlu

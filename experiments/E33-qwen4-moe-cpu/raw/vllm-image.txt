@@ -3,3 +3,4 @@ vllm 0.36.0rc1.dev666+gc389fd6fa torch 2.14.0+cpu
 vllm 0.36.0rc1.dev666+gc389fd6fa qwen4 CPU backend: True
 vllm 0.36.0rc1.dev666+gc389fd6fa qwen4 CPU backend: True
 vllm 0.36.0rc1.dev666+gc389fd6fa qwen4 CPU backend: True
+vllm 0.36.0rc1.dev666+gc389fd6fa qwen4 CPU backend: True

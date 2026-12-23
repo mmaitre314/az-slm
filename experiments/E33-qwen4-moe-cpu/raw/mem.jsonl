@@ -9,3 +9,7 @@
 {"step": "readout256", "min_available_gib": 29, "max_anon_gib": 94}
 {"step": "ref27", "min_available_gib": 55, "max_anon_gib": 68}
 {"step": "ref4b", "min_available_gib": 78, "max_anon_gib": 45}
+{"step": "mmlufix", "min_available_gib": 32, "max_anon_gib": 91}
+{"step": "mtpsweep", "min_available_gib": 24, "max_anon_gib": 99}
+{"step": "mmlu27", "min_available_gib": 55, "max_anon_gib": 67}
+{"step": "mmlulow", "min_available_gib": 32, "max_anon_gib": 91}

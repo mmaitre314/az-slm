@@ -1,0 +1,14 @@
+(MainProcess pid=1) INFO 12-23 13:23:02 [startup.py:96] non-default args: {'dtype': 'bfloat16', 'max_model_len': 2048, 'enable_prefix_caching': False, 'max_num_seqs': 64, 'disable_log_stats': True, 'limit_mm_per_prompt': {'image': 0, 'video': 0}, 'renderer_num_workers': 1, 'model': '/mnt/data/models
+(MainProcess pid=1) INFO 12-23 13:23:02 [model.py:806] Resolved architecture: Qwen3_5ForConditionalGeneration
+(MainProcess pid=1) INFO 12-23 13:23:02 [model.py:2481] Using max model len 2048
+[...] distinct notable lines:
+(Worker pid=117) WARNING 12-23 13:23:38 [torch_utils.py:290] OMP_NUM_THREADS=8 is set; leaving Torch threads at 8 for serving. Multi-threaded torch CPU ops during serving can degrade performance through spin-wait contention and cgroup CPU-quota throttling.
+(EngineCore pid=63) WARNING 12-23 13:25:57 [vllm.py:2141] Inductor compilation was disabled by user settings, optimizations settings that are only active during inductor compilation will be ignored.
+loaded /mnt/data/models/Avesed/Qwen3.8-27B-INT8-W8A8 in 176.1s
+(MainProcess pid=1) WARNING 12-23 13:34:42 [utils.py:796] [shutdown] Process manager: force killing remaining processes count=1
+(MainProcess pid=1) WARNING 12-23 13:34:42 [utils.py:801] [shutdown] Process manager: force killing remaining process EngineCore pid 63
+(MainProcess pid=1) WARNING 12-23 13:34:42 [system_utils.py:259] [shutdown] force killing sub process VLLM::Worker pid 117
+[...] last lines:
+(MainProcess pid=1) WARNING 12-23 13:34:42 [system_utils.py:259] [shutdown] force killing sub process VLLM::Worker pid 117
+/opt/uv/python/cpython-3.14.11-linux-x86_64-gnu/lib/python3.14/multiprocessing/resource_tracker.py:475: UserWarning: resource_tracker: There appear to be 1 leaked shared_memory objects to clean up at shutdown: {'/psm_ae0d468d'}
+  warnings.warn(
