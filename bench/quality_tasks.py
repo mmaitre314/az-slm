@@ -87,7 +87,7 @@ def extract_mmlu(text):
 
 def extract_mmlu_long(text):
     """Final answer of a free-form reply: a leading letter, a boxed one, the last "answer/option X", else the last bold one."""
-    t = text.rsplit("</think>", 1)[-1].strip()
+    t = re.sub(r"<\|[a-z_]+\|>", "", text.rsplit("</think>", 1)[-1]).strip()
     m = re.match(r"[*(\s]*([ABCD])(?:[*).:,]|\s*\n|\s*$)", t)
     if m:
         return m.group(1), "leading"
@@ -230,7 +230,9 @@ def main():
     for bench in [b.strip() for b in args.benchmarks.split(",") if b.strip()]:
         items, max_tokens = {"gsm8k": build_gsm8k}.get(bench, build_mmlu)(args.data_dir, args.limit)
         max_tokens = {"mmlu_letter": 1, "mmlu_long": 768, "mmlu_low": 2048}.get(bench, max_tokens)
-        sp = SamplingParams(temperature=0.0, max_tokens=max_tokens, logprobs=20 if bench == "mmlu_letter" else None)
+        # keep </think> in the text of thinking runs: without it the reply is glued to the reasoning ("... so C.C")
+        sp = SamplingParams(temperature=0.0, max_tokens=max_tokens, logprobs=20 if bench == "mmlu_letter" else None,
+                            skip_special_tokens=bench != "mmlu_low")
         kw = {"chat_template_kwargs": {"reasoning_effort": "low"} if bench == "mmlu_low" else {"enable_thinking": False}}
         msgs = [[{"role": "user", "content": it["prompt"]}] for it in items]
         print(f"== {bench}: {len(items)} questions, max_tokens={max_tokens} {time.strftime('%T')}", flush=True)

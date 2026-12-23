@@ -56,6 +56,11 @@ def main():
     tags = {}
     for r in ref + q:
         tags.setdefault((r["benchmark"], r["tag"]), {})[r["id"]] = r
+    fix = f("mmlu-low-rescored.json")  # light-thinking answers re-read from the end of each output
+    if os.path.exists(fix):
+        low = tags.pop(("mmlu_low", "qwen4-fp8"), {})
+        new = {int(i): v for i, v in json.load(open(fix))["answers"].items()}
+        tags[("mmlu", "qwen4-fp8-light-thinking")] = {i: {**low[i], "answer": v, "correct": v == low[i]["reference"]} for i, v in new.items()}
     print("### Quality (paired by question)\n")
     rows = []
     for (bench, tag), d in sorted(tags.items()):
