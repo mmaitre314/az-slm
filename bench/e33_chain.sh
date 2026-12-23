@@ -63,7 +63,7 @@ docker run --rm --entrypoint python3 "$IMAGE" -c "import os, vllm; p = os.path.j
 log "setup done: $(tail -n 1 $R/vllm-image.txt); Qwen4 $(du -sh $Q4 2>/dev/null | cut -f1); gsm8k $(wc -l < /mnt/data/datasets/gsm8k_test.jsonl) mmlu $(wc -l < /mnt/data/datasets/mmlu_test.jsonl)"
 save
 
-Q4X="\"tokenizer\": \"$Q4/tokenizer-compat\", \"language_model_only\": true, \"enable_prefix_caching\": false"
+Q4X="\"tokenizer\": \"$Q4/tokenizer-compat\", \"tokenizer_mode\": \"hf\", \"language_model_only\": true, \"enable_prefix_caching\": false"
 
 # step NAME TIMEOUT_MIN SCRIPT ARGS... : one container; logs, memory low-water mark and errors recorded
 step() {
