@@ -1,0 +1,37 @@
+(MainProcess pid=1) INFO 12-23 11:32:40 [startup.py:96] non-default args: {'dtype': 'bfloat16', 'max_model_len': 4096, 'enable_prefix_caching': False, 'max_num_seqs': 64, 'max_logprobs': 128, 'disable_log_stats': True, 'limit_mm_per_prompt': {'image': 0, 'video': 0}, 'renderer_num_workers': 1, 'mode
+(MainProcess pid=1) INFO 12-23 11:32:40 [model.py:806] Resolved architecture: Qwen3_5ForConditionalGeneration
+(MainProcess pid=1) INFO 12-23 11:32:40 [model.py:2481] Using max model len 4096
+[...] distinct notable lines:
+(Worker pid=117) WARNING 12-23 11:32:56 [utils.py:348] Attempted to load weight layers.0.linear_attn.norm.weight with dtype torch.float32 into parameter with dtype torch.bfloat16
+(Worker pid=117) WARNING 12-23 11:32:56 [utils.py:348] Attempted to load weight layers.1.linear_attn.norm.weight with dtype torch.float32 into parameter with dtype torch.bfloat16
+(Worker pid=117) WARNING 12-23 11:32:56 [utils.py:348] Attempted to load weight layers.10.linear_attn.norm.weight with dtype torch.float32 into parameter with dtype torch.bfloat16
+(Worker pid=117) WARNING 12-23 11:32:56 [utils.py:348] Attempted to load weight layers.12.linear_attn.norm.weight with dtype torch.float32 into parameter with dtype torch.bfloat16
+(Worker pid=117) WARNING 12-23 11:32:56 [utils.py:348] Attempted to load weight layers.13.linear_attn.norm.weight with dtype torch.float32 into parameter with dtype torch.bfloat16
+(Worker pid=117) WARNING 12-23 11:32:56 [utils.py:348] Attempted to load weight layers.14.linear_attn.norm.weight with dtype torch.float32 into parameter with dtype torch.bfloat16
+(Worker pid=117) WARNING 12-23 11:32:56 [utils.py:348] Attempted to load weight layers.16.linear_attn.norm.weight with dtype torch.float32 into parameter with dtype torch.bfloat16
+(Worker pid=117) WARNING 12-23 11:32:56 [utils.py:348] Attempted to load weight layers.17.linear_attn.norm.weight with dtype torch.float32 into parameter with dtype torch.bfloat16
+(Worker pid=117) WARNING 12-23 11:32:56 [utils.py:348] Attempted to load weight layers.18.linear_attn.norm.weight with dtype torch.float32 into parameter with dtype torch.bfloat16
+(Worker pid=117) WARNING 12-23 11:32:56 [utils.py:348] Attempted to load weight layers.2.linear_attn.norm.weight with dtype torch.float32 into parameter with dtype torch.bfloat16
+(Worker pid=117) WARNING 12-23 11:32:56 [utils.py:348] Attempted to load weight layers.20.linear_attn.norm.weight with dtype torch.float32 into parameter with dtype torch.bfloat16
+(Worker pid=117) WARNING 12-23 11:32:56 [utils.py:348] Attempted to load weight layers.21.linear_attn.norm.weight with dtype torch.float32 into parameter with dtype torch.bfloat16
+(Worker pid=117) WARNING 12-23 11:32:56 [utils.py:348] Attempted to load weight layers.22.linear_attn.norm.weight with dtype torch.float32 into parameter with dtype torch.bfloat16
+(Worker pid=117) WARNING 12-23 11:32:56 [utils.py:348] Attempted to load weight layers.24.linear_attn.norm.weight with dtype torch.float32 into parameter with dtype torch.bfloat16
+(Worker pid=117) WARNING 12-23 11:32:56 [utils.py:348] Attempted to load weight layers.25.linear_attn.norm.weight with dtype torch.float32 into parameter with dtype torch.bfloat16
+(Worker pid=117) WARNING 12-23 11:32:56 [utils.py:348] Attempted to load weight layers.26.linear_attn.norm.weight with dtype torch.float32 into parameter with dtype torch.bfloat16
+(Worker pid=117) WARNING 12-23 11:32:56 [utils.py:348] Attempted to load weight layers.28.linear_attn.norm.weight with dtype torch.float32 into parameter with dtype torch.bfloat16
+(Worker pid=117) WARNING 12-23 11:32:56 [utils.py:348] Attempted to load weight layers.29.linear_attn.norm.weight with dtype torch.float32 into parameter with dtype torch.bfloat16
+(Worker pid=117) WARNING 12-23 11:32:56 [utils.py:348] Attempted to load weight layers.30.linear_attn.norm.weight with dtype torch.float32 into parameter with dtype torch.bfloat16
+(Worker pid=117) WARNING 12-23 11:32:56 [utils.py:348] Attempted to load weight layers.4.linear_attn.norm.weight with dtype torch.float32 into parameter with dtype torch.bfloat16
+(Worker pid=117) WARNING 12-23 11:32:56 [utils.py:348] Attempted to load weight layers.5.linear_attn.norm.weight with dtype torch.float32 into parameter with dtype torch.bfloat16
+(Worker pid=117) WARNING 12-23 11:32:56 [utils.py:348] Attempted to load weight layers.6.linear_attn.norm.weight with dtype torch.float32 into parameter with dtype torch.bfloat16
+(Worker pid=117) WARNING 12-23 11:32:56 [utils.py:348] Attempted to load weight layers.8.linear_attn.norm.weight with dtype torch.float32 into parameter with dtype torch.bfloat16
+(Worker pid=117) WARNING 12-23 11:32:56 [utils.py:348] Attempted to load weight layers.9.linear_attn.norm.weight with dtype torch.float32 into parameter with dtype torch.bfloat16
+(Worker pid=117) WARNING 12-23 11:32:57 [torch_utils.py:290] OMP_NUM_THREADS=8 is set; leaving Torch threads at 8 for serving. Multi-threaded torch CPU ops during serving can degrade performance through spin-wait contention and cgroup CPU-quota throttling.
+(EngineCore pid=63) WARNING 12-23 11:34:29 [vllm.py:2141] Inductor compilation was disabled by user settings, optimizations settings that are only active during inductor compilation will be ignored.
+loaded /mnt/data/models/Qwen/Qwen3.5-4B in 109.7s; vllm 0.36.0rc1.dev666+gc389fd6fa
+(MainProcess pid=1) WARNING 12-23 11:37:01 [utils.py:796] [shutdown] Process manager: force killing remaining processes count=1
+(MainProcess pid=1) WARNING 12-23 11:37:01 [utils.py:801] [shutdown] Process manager: force killing remaining process EngineCore pid 63
+[...] last lines:
+(EngineCore pid=63) INFO 12-23 11:37:00 [multiproc_executor.py:666] [shutdown] Executor: all workers exited gracefully
+(MainProcess pid=1) WARNING 12-23 11:37:01 [utils.py:796] [shutdown] Process manager: force killing remaining processes count=1
+(MainProcess pid=1) WARNING 12-23 11:37:01 [utils.py:801] [shutdown] Process manager: force killing remaining process EngineCore pid 63

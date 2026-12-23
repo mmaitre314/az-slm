@@ -1,0 +1,5 @@
+sha256:fa5a980ad4054b45f01a3168778167884615f6a61eb9ba98cdc9bd0470acfc7c 2026-12-23T06:17:12.092873668Z [vllm/vllm-openai-cpu@sha256:fa5a980ad4054b45f01a3168778167884615f6a61eb9ba98cdc9bd0470acfc7c]
+vllm 0.36.0rc1.dev666+gc389fd6fa torch 2.14.0+cpu
+vllm 0.36.0rc1.dev666+gc389fd6fa qwen4 CPU backend: True
+vllm 0.36.0rc1.dev666+gc389fd6fa qwen4 CPU backend: True
+vllm 0.36.0rc1.dev666+gc389fd6fa qwen4 CPU backend: True

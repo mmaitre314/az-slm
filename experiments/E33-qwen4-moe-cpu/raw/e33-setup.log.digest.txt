@@ -1,0 +1,8 @@
++ IMAGE=vllm/vllm-openai-cpu:nightly-x86_64
++ REPOS=' '
++ command -v docker
+[...] distinct notable lines:
+[...] last lines:
+sms_spam: 800 records, kept 200, skipped/failed 0
+boolq: 1000 records, kept 200, skipped/failed 0
+arc_challenge: 1000 records, kept 200, skipped/failed 0

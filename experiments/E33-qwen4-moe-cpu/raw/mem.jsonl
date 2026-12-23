@@ -1,0 +1,11 @@
+{"step": "smoke", "min_available_gib": 40, "max_anon_gib": 82}
+{"step": "smoke", "min_available_gib": 40, "max_anon_gib": 82}
+{"step": "sweep", "min_available_gib": 31, "max_anon_gib": 91}
+{"step": "sweep16k", "min_available_gib": 29, "max_anon_gib": 94}
+{"step": "quality", "min_available_gib": 31, "max_anon_gib": 91}
+{"step": "mtp1", "min_available_gib": 30, "max_anon_gib": 93}
+{"step": "mtp3", "min_available_gib": 30, "max_anon_gib": 93}
+{"step": "readout", "min_available_gib": 32, "max_anon_gib": 91}
+{"step": "readout256", "min_available_gib": 29, "max_anon_gib": 94}
+{"step": "ref27", "min_available_gib": 55, "max_anon_gib": 68}
+{"step": "ref4b", "min_available_gib": 78, "max_anon_gib": 45}

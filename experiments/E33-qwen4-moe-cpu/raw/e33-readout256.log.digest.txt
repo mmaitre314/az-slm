@@ -1,0 +1,20 @@
+(MainProcess pid=1) INFO 12-23 11:03:30 [startup.py:96] non-default args: {'tokenizer': '/mnt/data/models/Qwen/Qwen4-35B-A3B-FP8/tokenizer-compat', 'tokenizer_mode': 'hf', 'dtype': 'bfloat16', 'max_model_len': 4096, 'enable_prefix_caching': False, 'max_num_batched_tokens': 16384, 'max_num_seqs': 256
+(MainProcess pid=1) INFO 12-23 11:03:30 [model.py:806] Resolved architecture: Qwen4MoeForConditionalGeneration
+(MainProcess pid=1) INFO 12-23 11:03:30 [model.py:2481] Using max model len 4096
+[...] distinct notable lines:
+(MainProcess pid=1) ERROR 12-23 11:03:31 [repo_utils.py:130] Error parsing config for /mnt/data/models/Qwen/Qwen4-35B-A3B-FP8/tokenizer-compat: Unrecognized model in /mnt/data/models/Qwen/Qwen4-35B-A3B-FP8/tokenizer-compat. Should have a `model_type` key in its config.json., retrying 1 of 2
+(MainProcess pid=1) ERROR 12-23 11:03:33 [repo_utils.py:128] Error parsing config for /mnt/data/models/Qwen/Qwen4-35B-A3B-FP8/tokenizer-compat: Unrecognized model in /mnt/data/models/Qwen/Qwen4-35B-A3B-FP8/tokenizer-compat. Should have a `model_type` key in its config.json.
+(Worker pid=117) WARNING 12-23 11:03:46 [quant_utils.py:402] CPUExpertsFp8 runs QuantKey(f8e4m3fn,scale(f32,dynamic,GroupShape(row=1, col=128)),symmetric) activations as unquantized. Set VLLM_STRICT_QUANT_SCHEME=1 to forbid this fallback.
+(Worker pid=117) WARNING 12-23 11:03:47 [compilation.py:1507] Op 'quant_fp8' not present in model, enabling with '+quant_fp8' has no effect
+(Worker pid=117) WARNING 12-23 11:04:08 [torch_utils.py:290] OMP_NUM_THREADS=8 is set; leaving Torch threads at 8 for serving. Multi-threaded torch CPU ops during serving can degrade performance through spin-wait contention and cgroup CPU-quota throttling.
+(EngineCore pid=63) ERROR 12-23 11:05:51 [repo_utils.py:130] Error parsing config for /mnt/data/models/Qwen/Qwen4-35B-A3B-FP8/tokenizer-compat: Unrecognized model in /mnt/data/models/Qwen/Qwen4-35B-A3B-FP8/tokenizer-compat. Should have a `model_type` key in its config.json., retrying 1 of 2
+(EngineCore pid=63) ERROR 12-23 11:05:53 [repo_utils.py:128] Error parsing config for /mnt/data/models/Qwen/Qwen4-35B-A3B-FP8/tokenizer-compat: Unrecognized model in /mnt/data/models/Qwen/Qwen4-35B-A3B-FP8/tokenizer-compat. Should have a `model_type` key in its config.json.
+(EngineCore pid=63) WARNING 12-23 11:05:54 [vllm.py:2141] Inductor compilation was disabled by user settings, optimizations settings that are only active during inductor compilation will be ignored.
+loaded /mnt/data/models/Qwen/Qwen4-35B-A3B-FP8 in 144.4s; vllm 0.36.0rc1.dev666+gc389fd6fa
+(MainProcess pid=1) WARNING 12-23 11:16:40 [utils.py:796] [shutdown] Process manager: force killing remaining processes count=1
+(MainProcess pid=1) WARNING 12-23 11:16:40 [utils.py:801] [shutdown] Process manager: force killing remaining process EngineCore pid 63
+(MainProcess pid=1) WARNING 12-23 11:16:40 [system_utils.py:259] [shutdown] force killing sub process VLLM::Worker pid 117
+[...] last lines:
+(MainProcess pid=1) WARNING 12-23 11:16:40 [system_utils.py:259] [shutdown] force killing sub process VLLM::Worker pid 117
+/opt/uv/python/cpython-3.14.11-linux-x86_64-gnu/lib/python3.14/multiprocessing/resource_tracker.py:475: UserWarning: resource_tracker: There appear to be 1 leaked shared_memory objects to clean up at shutdown: {'/psm_d4c260dd'}
+  warnings.warn(
