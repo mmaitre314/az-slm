@@ -14,6 +14,9 @@
 #   readout readout256  E30's decision readout (BANKING77-8 + six jev-bench sets) at 64, and at 256 sequences
 #   ref27    Qwen3.8-27B W8A8 on this VM and image (E18's 64-prompt workloads)
 #   ref4b    Qwen3.5-4B decision readout, first 1,000 BANKING77-8 items (E30's reference model)
+#   mmlufix mmlu27  MMLU again by forced choice and with room to explain, for Qwen4 and the 27B (added after the
+#            first run: Qwen4 often explains instead of giving one letter); mmlulow: Qwen4 with light thinking
+#   mtpsweep  512/128 real text with 3 draft tokens at 64-256 prompts
 #   llamacpp ggml-org Q4_K_M: batched output check (E04) and llama-batched-bench, AMX and no-AMX builds
 set -uo pipefail
 B=/opt/azslm/bench
@@ -91,7 +94,7 @@ step() {
   grep -E '^SUMMARY|^\{"model"' "$R/e33-$name.log" | cut -c1-420 | sed 's/^/  /' >> "$LOG"
   [ "$rc" -ne 0 ] && grep -iE "error|exception|killed|not support" "$R/e33-$name.log" | tail -n 6 | cut -c1-300 | sed 's/^/  ! /' >> "$LOG"
   # per question: id, answer, reference, correct, output tokens (the full texts stay on the VM)
-  [ -f $R/quality-tasks.jsonl ] && jq -c '{run, tag, benchmark, id, answer, reference, correct, n: .n_out_tokens, fin: .finish_reason}' $R/quality-tasks.jsonl > $R/quality-compact.jsonl
+  [ -f $R/quality-tasks.jsonl ] && jq -c '{run, tag, benchmark, id, answer, reference, correct, n: .n_out_tokens, fin: .finish_reason, method}' $R/quality-tasks.jsonl > $R/quality-compact.jsonl
   ls $R/e33-p-*.jsonl >/dev/null 2>&1 && python3 $B/dm_score.py $R/e33-p-*.jsonl --md > $R/e33-score.txt 2>&1
   save
   return 0
@@ -127,6 +130,13 @@ step ref27 45 vllm_sweep.py $W27 --run e33-ref --extra '{"max_num_seqs": 256, "e
   "prefill:512:1:random@64;mixed:512:128:random@64;mixed:512:128:text@64"
 want ref4b && get Qwen/Qwen3.5-4B 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a $Q35
 step ref4b 25 dm_readout.py $Q35 --tag qwen3.5-4b-ref --data "$D/banking77_8.jsonl" --limit 1000 --out $R/e33-p-ref4b.jsonl --summary $R/summary-e33.jsonl
+
+# ---- follow-up: fair MMLU scoring, light thinking, MTP on the cost workload ----
+quality mmlufix 40 qwen4-fp8 mmlu_letter,mmlu_long ""
+step mtpsweep 40 vllm_sweep.py $Q4 --run e33-mtp3 --extra "{$Q4X, \"max_num_seqs\": 256, \"max_num_batched_tokens\": 16384, \"speculative_config\": {\"method\": \"mtp\", \"num_speculative_tokens\": 3}}" --plan \
+  "mixed:512:128:text@64+128+256"
+step mmlu27 40 quality_tasks.py $W27 --tag w8a8 --benchmarks mmlu_letter,mmlu_long --max-num-seqs 64 --show 2 --extra '{"enable_prefix_caching": false}'
+quality mmlulow 45 qwen4-fp8 mmlu_low ""
 
 # ---- llama.cpp ----
 if want llamacpp; then

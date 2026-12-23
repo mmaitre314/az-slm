@@ -12,6 +12,11 @@ loaded once for all benchmarks of the invocation.
   the whole test split, indices sorted) so every subject is covered. The prompt asks for the letter
   only; max 8 new tokens. Score: first standalone A-D letter in the output.
 
+* mmlu_letter, mmlu_long, mmlu_low (E33): the same 400 MMLU questions and prompt, scored so that a model that
+  explains instead of answering with one letter is not penalised. mmlu_letter: one token, the most likely of
+  A-D from the top-20 log-probabilities (forced choice). mmlu_long: up to 768 new tokens, the final answer is
+  extracted from the text. mmlu_low: as mmlu_long with reasoning_effort="low" and up to 2,048 tokens.
+
 Datasets are the JSONL files made by bench/e16_convert.py (/mnt/data/datasets/{gsm8k,mmlu}_test.jsonl).
 
 Output (appended; every row carries `run`, taken from $RUN):
@@ -78,6 +83,33 @@ def extract_gsm8k(text):
 def extract_mmlu(text):
     m = LETTER_RE.search(text)
     return m.group(1) if m else None
+
+
+def extract_mmlu_long(text):
+    """Final answer of a free-form reply: a leading letter, a boxed one, the last "answer/option X", else the last bold one."""
+    t = text.rsplit("</think>", 1)[-1].strip()
+    m = re.match(r"[*(\s]*([ABCD])(?:[*).:,]|\s*\n|\s*$)", t)
+    if m:
+        return m.group(1), "leading"
+    for pat, name in ((r"boxed\{\s*(?:\\text\{)?\s*([ABCD])", "boxed"),
+                      (r"(?i:answer)(?i:\s+is)?[^A-Za-z0-9]{0,14}([ABCD])(?![A-Za-z0-9'])", "answer"),
+                      (r"\*\*\(?([ABCD])[).:*]", "bold"),
+                      (r"(?i:option|choice)(?i:\s+is)?[^A-Za-z0-9]{0,14}([ABCD])(?![A-Za-z0-9'])", "option"),
+                      (r"(?m)^\s*\(?([ABCD])\)?[.):]?\s*$", "own_line")):
+        found = re.findall(pat, t)
+        if found:
+            return found[-1], name
+    return None, "none"
+
+
+def letter_choice(output):
+    """Most likely of A-D at the first position (forced choice) from the returned log-probabilities."""
+    best = {}
+    for lp in output.logprobs[0].values():
+        k = (lp.decoded_token or "").strip()
+        if k in ("A", "B", "C", "D"):
+            best[k] = max(best.get(k, -1e9), lp.logprob)
+    return max(best, key=best.get) if best else None
 
 
 def wilson(k, n, z=1.96):
@@ -195,11 +227,11 @@ def main():
               limit_mm_per_prompt={"image": 0, "video": 0}, enforce_eager=args.enforce_eager, **extra)
     load_s = round(time.time() - t0, 1)
     print(f"loaded {args.model} in {load_s}s", flush=True)
-    kw = {"chat_template_kwargs": {"enable_thinking": False}}
-
     for bench in [b.strip() for b in args.benchmarks.split(",") if b.strip()]:
-        items, max_tokens = {"gsm8k": build_gsm8k, "mmlu": build_mmlu}[bench](args.data_dir, args.limit)
-        sp = SamplingParams(temperature=0.0, max_tokens=max_tokens)
+        items, max_tokens = {"gsm8k": build_gsm8k}.get(bench, build_mmlu)(args.data_dir, args.limit)
+        max_tokens = {"mmlu_letter": 1, "mmlu_long": 768, "mmlu_low": 2048}.get(bench, max_tokens)
+        sp = SamplingParams(temperature=0.0, max_tokens=max_tokens, logprobs=20 if bench == "mmlu_letter" else None)
+        kw = {"chat_template_kwargs": {"reasoning_effort": "low"} if bench == "mmlu_low" else {"enable_thinking": False}}
         msgs = [[{"role": "user", "content": it["prompt"]}] for it in items]
         print(f"== {bench}: {len(items)} questions, max_tokens={max_tokens} {time.strftime('%T')}", flush=True)
         spec0 = spec_counters(llm) if "speculative_config" in extra else {}
@@ -213,6 +245,10 @@ def main():
             o = res.outputs[0]
             if bench == "gsm8k":
                 ans, method = extract_gsm8k(o.text)
+            elif bench == "mmlu_letter":
+                ans, method = letter_choice(o), "logprob"
+            elif bench in ("mmlu_long", "mmlu_low"):
+                ans, method = extract_mmlu_long(o.text)
             else:
                 ans, method = extract_mmlu(o.text), "letter"
             ok = ans is not None and ans == it["reference"]
@@ -224,7 +260,7 @@ def main():
             rows.append({"run": run, "benchmark": bench, "id": it["id"], "tag": args.tag, "answer": ans,
                          "reference": it["reference"], "correct": bool(ok), "method": method,
                          "n_out_tokens": len(o.token_ids), "finish_reason": o.finish_reason,
-                         "text": o.text[:300]})
+                         "text": o.text[:300], "tail": o.text[-160:] if len(o.text) > 300 else ""})
         n = len(rows)
         summary = {"run": run, "tag": args.tag, "model": args.model, "benchmark": bench,
                    "accuracy": round(n_correct / n, 4), "n_correct": n_correct, "n": n,
