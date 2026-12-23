@@ -9,7 +9,6 @@ import csv
 import html
 import io
 import json
-import sys
 
 from check import STDLIB, pypi_name
 from clean import ID_RE
@@ -33,8 +32,7 @@ NOTES = {"caught_when_reported": "picklescan already reported this function as d
 MISSING = {"no_such_name", "no_such_module", "no_package"}
 # Anyone can publish a package with a function whose name is a message. The clean table shows only names that were found in
 # Python itself or in one of these packages (by its own name on PyPI, whatever folders others contain); the rest is counted.
-STDLIB_NAMES = set(sys.stdlib_module_names) | {"distutils", "lib2to3", "imp", "asynchat", "asyncore", "smtpd", "test"}
-WELL_KNOWN = STDLIB_NAMES | set("""
+WELL_KNOWN = set("""
     IPython Cython PIL _pytest accelerate aiohttp bitsandbytes bs4 catboost cffi click cloudpickle cupy cv2 dask datasets deepspeed dill django fabric fastai
     fickling flask fsspec gensim gradio h5py huggingface_hub invoke jax jinja2 joblib jupyter_core keras langchain lightgbm lightning matplotlib mlflow networkx
     nltk notebook numba numpy onnx onnxruntime pandas paramiko peft pexpect pip pkg_resources polars psutil pyarrow pydantic pytest pytorch_lightning ray
@@ -43,9 +41,9 @@ WELL_KNOWN = STDLIB_NAMES | set("""
 
 
 def may_show(f):
-    top = f["module"].split(".")[0]
-    official = f.get("dist") == (STDLIB if top in STDLIB_NAMES else pypi_name(top))
-    return f["status"] == "found" and top in WELL_KNOWN and official and NAME_RE.fullmatch(f["module"]) and NAME_RE.fullmatch(f["name"])
+    top, dist = f["module"].split(".")[0], f.get("dist")
+    known = dist == STDLIB or (top in WELL_KNOWN and dist == pypi_name(top))
+    return f["status"] == "found" and known and NAME_RE.fullmatch(f["module"]) and NAME_RE.fullmatch(f["name"])
 
 
 def sort(rows):

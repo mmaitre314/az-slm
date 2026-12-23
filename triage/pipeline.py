@@ -49,11 +49,24 @@ def load(path, states):
 MODEL_TIMEOUT = 3600  # seconds to wait for one batch
 
 
-def ask(queue, name, schema, items, effort, max_tokens, keep=None):
-    """Hand prompts to model.py and wait. Returns {id: parsed answer or None} and the run's numbers."""
+def question_key(schema, effort, max_tokens, item):
+    return hashlib.sha256(json.dumps([schema, effort, max_tokens, item["system"], item.get("about") or item["user"]]).encode()).hexdigest()
+
+
+def ask(queue, name, schema, items, effort, max_tokens, keep=None, cache=None):
+    """Hand prompts to model.py and wait. Returns {id: parsed answer or None} and the run's numbers. `cache` is a file with
+    earlier answers: the same question isn't asked again, so a repeated run only works on what is new."""
     keep = keep or (lambda text: prompts.parse(text, schema))
+    old = {}
+    if cache and os.path.exists(cache):
+        with open(cache) as f:
+            old = json.load(f)
+    key = {i["id"]: question_key(schema, effort, max_tokens, i) for i in items}
+    got = {i: keep(old[k]) for i, k in key.items() if k in old}
+    items = [{k: i[k] for k in ("id", "system", "user")} for i in items if got.get(i["id"]) is None]
     if not items:
-        return {}, {}
+        say(f"{name}: all {len(got)} answered in an earlier run")
+        return got, {"seconds": 0, "tokens_in": 0, "tokens_out": 0, "n": 0, "refused": []}
     req, ans = f"{queue}/{name}.request.json", f"{queue}/{name}.answer.json"
     if os.path.exists(ans):
         os.remove(ans)
@@ -68,18 +81,26 @@ def ask(queue, name, schema, items, effort, max_tokens, keep=None):
     with open(ans) as f:
         d = json.load(f)
     os.remove(req)
-    got = {i["id"]: (keep(i["text"]) if i["finish"] == "stop" else None) for i in d["items"]}
+    known = len(got)
+    for i in d["items"]:
+        got[i["id"]] = keep(i["text"]) if i["finish"] == "stop" else None
+        if got[i["id"]] is not None:
+            old[key[i["id"]]] = i["text"]
+    if cache:
+        with open(cache, "w") as f:
+            json.dump(old, f)
     refused = {i["id"] for i in d["items"] if i["finish"] == "control_tokens"}
-    say(f"{name}: {len(items)} prompts, {sum(v is None for v in got.values())} without a usable answer, {d['tokens_in']} tokens in, {d['tokens_out']} out, {d['seconds']} s")
+    say(f"{name}: {len(items)} prompts{f' ({known} more answered in an earlier run)' if known else ''}, {sum(v is None for v in got.values())} without a usable answer, "
+        f"{d['tokens_in']} tokens in, {d['tokens_out']} out, {d['seconds']} s")
     return got, {"seconds": d["seconds"], "tokens_in": d["tokens_in"], "tokens_out": d["tokens_out"], "n": len(items), "refused": sorted(refused)}
 
 
-def ask_twice(queue, name, schema, items, effort, max_tokens):
+def ask_twice(queue, name, schema, items, effort, max_tokens, cache):
     """Items without a usable answer get a second try without thinking."""
-    got, stats = ask(queue, name, schema, items, effort, max_tokens)
-    again = [i for i in items if got.get(i["id"]) is None and i["id"] not in stats.get("refused", [])]
+    got, stats = ask(queue, name, schema, items, effort, max_tokens, cache=cache)
+    again = [i for i in items if got.get(i["id"]) is None and i["id"] not in stats["refused"]]
     if again and effort != "off":
-        more, s2 = ask(queue, name + "-again", schema, again, "off", 700)
+        more, s2 = ask(queue, name + "-again", schema, again, "off", 700, cache=cache)
         got.update(more)
         for k in ("seconds", "tokens_in", "tokens_out"):
             stats[k] += s2[k]
@@ -159,7 +180,7 @@ def main():
                 r["flags"].append("prompt_shield")
 
     # read
-    got, stats["read"] = ask_twice(queue, "read", prompts.READ_SCHEMA, [prompts.read_request(r) for r in rows], a.effort, 1400)
+    got, stats["read"] = ask_twice(queue, "read", prompts.READ_SCHEMA, [prompts.read_request(r) for r in rows], a.effort, 1400, f"{a.cache}/answers.json")
     for r in rows:
         d = got.get(r["id"])
         r["read_ok"] = d is not None
@@ -205,7 +226,8 @@ def main():
     need = {(f["module"], f["name"], f["where"]): f for f in fs if f["verdict"] != "dangerous" and f["_source"]}
     ids = {k: f"f{i}" for i, k in enumerate(sorted(need))}
     got, stats["judge"] = ask_twice(queue, "judge", prompts.JUDGE_SCHEMA,
-                                    [prompts.judge_request(ids[k], f"{k[0]}.{k[1]}", k[2], clean.defuse(need[k]["_source"])) for k in sorted(need)], a.effort, 1200)
+                                    [prompts.judge_request(ids[k], f"{k[0]}.{k[1]}", k[2], clean.defuse(need[k]["_source"])) for k in sorted(need)], a.effort, 1200,
+                                    f"{a.cache}/answers.json")
     for f in fs:
         d = got.get(ids.get((f["module"], f["name"], f["where"])))
         if d and f["verdict"] != "dangerous":

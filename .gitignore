@@ -218,3 +218,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# advisory triage: exports, reports and tables of unpublished advisories must not get into this public repository
+advisories*.json
+clean*.json
+results-*
+report.html
+report.csv

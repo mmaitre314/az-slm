@@ -60,6 +60,13 @@ confident 13% to a fine-tuned 4B (JevK5) gives 93% at $0.036. Kev-0.8B through l
 `/v1/systemone` reaches 95.9% on that routing task at ≈ $0.036 but is weak elsewhere. Jev's API list
 price is still 6–10× lower per decision for these short items ([E31](experiments/E31-decision-cost-cascade/)).
 
+### An application: sorting security advisories
+
+[`triage/`](triage/) sorts vulnerability reports written by strangers, so that no AI assistant with tools has to read them.
+Qwen4-35B-A3B fills in a fixed form for each report on a VM without network access for the model; code checks what it
+says against the published packages. On 159 test reports it understood every claim, none of 62 planted attacks changed
+an answer, and 1,000 reports cost about $2 plus $0.18 per batch ([E34](experiments/E34-advisory-triage/)).
+
 ## How it works
 
 Nothing connects to the VMs over SSH. Everything goes through Azure Resource Manager (ARM):
@@ -159,12 +166,15 @@ spend are in [PLAN.md](experiments/PLAN.md).
 | [`scripts/arm.py`](scripts/arm.py) | Standard-library ARM client |
 | [`scripts/check_azure_access.py`](scripts/check_azure_access.py) | Re-validates env vars, resource group access and Owner permissions |
 | [`scripts/deploy.py`](scripts/deploy.py) | `deploy`, `run`, `push`, `job`, `fetch`, `harvest`, `start`, `status`, `teardown` |
+| [`scripts/triage.py`](scripts/triage.py) | Runs the advisory triage on a VM: `setup`, `test`, `real`, `stop`, `log`, `table` |
 | [`scripts/spot_amx.py`](scripts/spot_amx.py) | Ranks regions by Spot price for AMX VM sizes; writes `results/spot_amx_<date>.csv` |
 | [`scripts/summarize_bench.py`](scripts/summarize_bench.py) | Markdown tables with USD per million tokens from benchmark JSONL |
 | [`infra/main.bicep`](infra/main.bicep) | One benchmark VM: region, size, priority, watchdog and shutdown parameters |
 | [`infra/modules/`](infra/modules/) | `network.bicep` (shared VNet and NSG per region), `spot-vm.bicep` (VM, identity, self-shutdown role, daily schedule) |
 | [`infra/cloud-init.yaml`](infra/cloud-init.yaml) | NVMe mount, idle watchdog, llama.cpp build |
+| [`infra/triage.bicep`](infra/triage.bicep) | Shared pieces of the advisory triage: private storage, Prompt Shields, an identity for the VM |
 | [`bench/`](bench/) | Scripts that run on the VM (see below) |
+| [`triage/`](triage/) | The advisory triage: steps, prompts, tests, and the maintainer's script to hand reports over |
 | [`data/amx_families.json`](data/amx_families.json) | AMX support of 170 ARM VM families, classified from Microsoft Learn (E01) |
 | [`results/spot_amx_2026-10-04.csv`](results/spot_amx_2026-10-04.csv) | Spot and pay-as-you-go prices, quotas and eviction rates per region and AMX size (E01) |
 | [`experiments/`](experiments/) | One directory per experiment, plus the plan, research queue, cost model and template |

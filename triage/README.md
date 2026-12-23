@@ -37,7 +37,8 @@ published PyPI packages, read as text.
 * `report.html` and `report.csv`: for the maintainer, with titles, Qwen's summaries and reasons. Stored in a private
   container. They contain words from the reports, so **don't give them to an AI assistant**.
 * `clean.json`: for assistants. Fixed words, advisory IDs, and names of functions that exist in Python or a well-known
-  package (others are only counted). A flagged report appears only as its ID. An attack that nobody noticed can at most put a report in the wrong bucket.
+  package (others are only counted). A flagged report appears only as its ID. An attack that nobody noticed can at most
+  put a report in the wrong bucket.
 
 ## Run it
 
@@ -58,7 +59,7 @@ tier, an identity for the VM).
    python3 scripts/triage.py tri1 setup    # image and weights
    python3 scripts/triage.py tri1 real     # prints counts only
    python3 scripts/triage.py tri1 log real
-   python3 scripts/triage.py tri1 table clean.json
+   python3 scripts/triage.py tri1 table ~/clean.json   # outside this public repository
    python3 scripts/deploy.py teardown --run tri1
    ```
 
@@ -68,8 +69,8 @@ tier, an identity for the VM).
    python3 triage/export.py report RESOURCE_GROUP
    ```
 
-`python3 scripts/triage.py tri1 test` runs the test set instead; `python3 triage/test_triage.py` runs the unit tests
-(no model or network needed).
+`python3 scripts/triage.py tri1 test` runs the test set instead. Answers are remembered on the VM by content, so a second
+run only asks the model what is new. `python3 triage/test_triage.py` runs the unit tests (no model or network needed).
 
 ## Limits
 

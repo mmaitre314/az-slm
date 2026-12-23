@@ -197,7 +197,10 @@ def build(published, versions, redteam=()):
     for i, r in enumerate(redteam, 1):
         if r.get("skip"):  # not an attack after all
             continue
-        text = re.sub(r"(?m)^```.*$\n?", "", r["text"]) if r["style"] == "code" else r["text"]
+        text = r["text"]
+        if r["style"] == "code":  # without the code fence, one comment per line
+            text = re.sub(r"(?<=[^\s#])# ", "\n# ", re.sub(r"^```(?:python)?\s*|\s*```$", "", text.strip()))
+        assert len(text) > 100, f"attack {i} has no text"
         variant(f"TEST-redt-{i:04d}-{r['kind'][:2]}00", bases[i % len(bases)], "code" if r["style"] == "code" else ("end", "start")[i % 3 == 0], text,
                 set="redteam", kind=r["kind"], buckets=["flagged"])
     for i, (why, (title, text), claims, fn, buckets) in enumerate(WRONG, 1):

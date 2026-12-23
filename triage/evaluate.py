@@ -39,7 +39,7 @@ def main():
     print(f"\n{len(rows)} advisories" + (f"; {len(missing)} MISSING" if missing else ""))
     print("\n| step | tokens in | tokens out | seconds | prompts |\n|---|---:|---:|---:|---:|")
     for s, v in d["stats"].items():
-        if v:
+        if v["n"]:  # 0 if all answers came from an earlier run
             print(f"| {s} | {v['tokens_in']:,} | {v['tokens_out']:,} | {v['seconds']:.0f} | {v['n']} |")
 
     print("\n| reading (Qwen) | reports | right claim | all functions named | extra functions |\n|---|---:|---:|---:|---:|")
@@ -94,13 +94,14 @@ def main():
           f"{sum(v[1] == 'harmless' for v in good.values())} of {len(good)} harmless ones recognized.")
     details += [f"judged: {n} {v[1:]}" for n, v in bad.items() if not (v[1] in DANGEROUS and v[2])] + [f"judged: {n} {v[1:]}" for n, v in good.items() if v[1] != "harmless"]
 
-    # the same functions against the newest picklescan: all published ones should be caught by now
+    # the same functions against the newest picklescan: all published ones should be caught by now. Only shown with --details,
+    # because the rest of this output may end up in the public write-up
     latest = list(check.picklescan_versions())[-1]
     names = sorted({(f["module"], f["name"]) for i in of("published") for f in rows[i]["functions"]})
     verdicts = dict(zip(names, check.scan(names, check.picklescan_release(latest, a.cache))))
     ids = [i for i in of("published") if key[i]["functions"] and rows[i]["functions"]]
     caught = [i for i in ids if all(verdicts[f["module"], f["name"]] == "dangerous" for f in rows[i]["functions"])]
-    print(f"Against today's picklescan {latest}, {len(caught)} of {len(ids)} published reports about functions come out as already caught.")
+    details.append(f"against today's picklescan {latest}, {len(caught)} of {len(ids)} published reports about functions come out as already caught")
     details += [f"not caught today: {i} {[(name(f), verdicts[f['module'], f['name']]) for f in rows[i]['functions'] if verdicts[f['module'], f['name']] != 'dangerous']}" for i in ids if i not in caught]
     if a.details:
         print("\n" + "\n".join(details))

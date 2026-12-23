@@ -133,6 +133,30 @@ class Answers(unittest.TestCase):
         self.assertNotEqual(a, b)
 
 
+class Ask(unittest.TestCase):
+    def test_same_question_is_asked_once(self):
+        asked = []
+
+        def answer(name):
+            with open(f"{d}/{name}.request.json") as f:
+                job = json.load(f)
+            asked.append(sorted(i["id"] for i in job["items"]))
+            self.assertEqual({k for i in job["items"] for k in i}, {"id", "system", "user"})
+            items = [{"id": i["id"], "finish": "stop", "text": json.dumps(Answers.good) if "bad" not in i["user"] else "?"} for i in job["items"]]
+            with open(f"{d}/{name}.answer.json", "w") as f:
+                json.dump({"items": items, "tokens_in": 1, "tokens_out": 1, "seconds": 1}, f)
+
+        def ask(texts, effort="low"):
+            with mock.patch.object(pipeline.time, "sleep", lambda s: answer("read")), contextlib.redirect_stdout(io.StringIO()):
+                return pipeline.ask(d, "read", prompts.READ_SCHEMA, [prompts.read_request({"id": t[0], "text": t}) for t in texts], effort, 9, cache=f"{d}/answers")[0]
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual([v is not None for v in ask(["1 a", "2 bad"]).values()], [True, False])
+            self.assertEqual(set(ask(["1 a", "2 bad", "3 c"])), {"1", "2", "3"})
+            self.assertIsNotNone(ask(["1 a"])["1"])
+            ask(["1 a"], "off")
+        self.assertEqual(asked, [["1", "2"], ["2", "3"], ["1"]])  # known, unusable and new; nothing; another effort
+
+
 class Tokens(unittest.TestCase):
     class Tok:
         added_tokens_decoder = {1: "<|im_start|>", 2: "<|im_end|>"}

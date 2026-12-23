@@ -6,15 +6,18 @@
   triage.py VM real                       # the uploaded advisories; prints counts only
   triage.py VM stop                       # stop the model
   triage.py VM log NAME                   # state and output of one of these jobs
-  triage.py VM table OUT.json             # fetch the clean table of the real run (IDs, buckets, function names)
+  triage.py VM table OUT.json             # fetch the clean table of the real run (IDs, buckets, function names);
+                                          # OUT must be outside this repository, which is public
 
 The names of the storage account, the identity and the Prompt Shields resource are read from the deployment of
 infra/triage.bicep and passed to the VM. They are never printed.
 """
 import argparse
+import lzma
 import pathlib
 import subprocess
 import sys
+import tempfile
 
 import arm
 
@@ -42,9 +45,17 @@ def main():
     a = ap.parse_args()
     if a.step == "log":
         return deploy("job", a.vm, f"triage-{a.arg or 'test'}", "-n", "60")
-    if a.step == "table":
-        return deploy("fetch", a.vm, "/mnt/data/triage/real/clean.json", a.arg)
     root = HERE.parent
+    if a.step == "table":
+        out = pathlib.Path(a.arg or ap.error("where to?")).expanduser().resolve()
+        if root in out.parents:
+            ap.error("this repository is public: choose a file outside of it")
+        table = "/mnt/data/triage/real/clean.json"
+        with tempfile.TemporaryDirectory() as d:
+            if deploy("run", a.vm, "-c", f"xz -9e -k -f {table}") or deploy("fetch", a.vm, table + ".xz", f"{d}/t.xz"):
+                return 1
+            out.write_bytes(lzma.decompress(pathlib.Path(d, "t.xz").read_bytes()))
+        return 0
     for d in ("bench", "triage") if a.step == "setup" else ("triage",):
         if deploy("push", a.vm, str(root / d), "--dest", f"/opt/azslm/{d}"):
             return 1

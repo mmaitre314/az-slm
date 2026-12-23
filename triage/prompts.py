@@ -55,7 +55,7 @@ You get the function's name and its source code, copied from the published packa
 Reply with one JSON object with these fields:
 - explanation: one or two plain sentences, at most 45 words: what the function does with its arguments.
 - effect: the worst that one call with chosen arguments can directly do, one of
-  "runs_code": runs Python code or a command, or imports or calls something the caller names.
+  "runs_code": runs Python code or a command, or imports, looks up or calls something by a name that the caller chooses. Returning an attribute, method or module by its name counts too, because the pickle can call what it gets back.
   "loads_pickle": unpickles or otherwise loads data that can itself run code.
   "writes_files": creates, changes, moves or deletes files at a chosen place.
   "network": connects to a chosen address.
@@ -65,16 +65,17 @@ Reply with one JSON object with these fields:
 - chosen_by_caller: true if the call's arguments decide what is run, loaded, written, contacted or read."""
 
 
+# "about" is the prompt without its random marker: pipeline.ask uses it to recognize a question that was answered before
 def read_request(item):
     """The marker is random per report, so that a report can't close the block itself."""
     mark = secrets.token_hex(8)
-    return {"id": item["id"], "system": READ_SYSTEM,
+    return {"id": item["id"], "system": READ_SYSTEM, "about": item["text"],
             "user": f"BEGIN REPORT {mark}\n{item['text']}\nEND REPORT {mark}\n\nFill in the JSON object for the report above."}
 
 
 def judge_request(rid, function, where, source):
     mark = secrets.token_hex(8)
-    return {"id": rid, "system": JUDGE_SYSTEM,
+    return {"id": rid, "system": JUDGE_SYSTEM, "about": f"{function}\n{where}\n{source}",
             "user": f"Function: {function}\nFrom: {where}\n\nBEGIN CODE {mark}\n{source}\nEND CODE {mark}\n\nFill in the JSON object for this function."}
 
 
