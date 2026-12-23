@@ -98,7 +98,7 @@ E13, E12; 02:37–10:49), `bench-vllm` (westus3) and `bench-ov` (centralus), bot
 | [E30](E30-vllm-decision-readout/) | Training-free decision readouts in vLLM CPU (Qwen3.5 0.8–9B, Qwen3.8-27B W8A8): jev-bench sets, BANKING77, throughput | dm-b | runner | done: 4B is the knee (91.5%, 841 tok/s); calibrated on clear questions |
 | [E31](E31-decision-cost-cascade/) | Decision models on the cheapest AMX size (D16ls_v6), cost table vs Jev, cascade simulation | dm-c | orchestrator | done: 4B readout $0.029 per 1k decisions (6–10× Jev's list price); 4B → JevK5/27B cascades |
 | [E32](E32-trained-readout-vllm/) | Trained letter-readout decision models on vLLM CPU: FlyMy decision-4b (LoRA merged by us), JevK5, base controls | dm-c | orchestrator | done: fine-tunes +0.4/+2.8 points over their base; SemIf prompt doubles tokens |
-| E33 | Qwen4-35B-A3B (MoE, ~3B active) on vLLM CPU: generative 512/128 at 64–256 prompts, BF16 and INT8, and as a decision readout; llama.cpp GGUF second (R52) | – | runner | candidate (needs Azure access) |
+| [E33](E33-qwen4-moe-cpu/) | Qwen4-35B-A3B-FP8 (MoE, ~3B active) on vLLM CPU: generative 512/128 at 16–256 prompts, quality vs Qwen3.8-27B, MTP, decision readout; llama.cpp GGUF second (R52) | q4-a | orchestrator | running |
 
 Status values: planned, queued, running, done, blocked, candidate (only if earlier results warrant it).
 
