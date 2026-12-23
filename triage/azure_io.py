@@ -3,7 +3,7 @@
 Settings come from the environment: TRIAGE_IDENTITY (client ID of the user-assigned identity), TRIAGE_STORAGE
 (storage account name), TRIAGE_CONTAINER, TRIAGE_SHIELD (Content Safety endpoint).
 
-  python3 azure_io.py get BLOB FILE      python3 azure_io.py put FILE BLOB      python3 azure_io.py list [PREFIX]
+  python3 azure_io.py get BLOB FILE | put FILE BLOB | list [PREFIX] | delete BLOB
 """
 import json
 import os
@@ -65,6 +65,10 @@ def put_blob(name, data, content_type="application/octet-stream"):
     _send(urllib.request.Request(_blob_url(name), data=data, method="PUT", headers=headers))
 
 
+def delete_blob(name):
+    _send(urllib.request.Request(_blob_url(name), method="DELETE", headers=_blob_headers()))
+
+
 def list_blobs(prefix=""):
     q = urllib.parse.urlencode({"restype": "container", "comp": "list", "prefix": prefix})
     xml = _send(urllib.request.Request(_blob_url("", q), headers=_blob_headers())).decode("utf-8-sig")
@@ -98,6 +102,9 @@ if __name__ == "__main__":
             data = f.read()
         put_blob(args[1], data, kind.get(args[1].rsplit(".", 1)[-1], "application/octet-stream"))
         print(f"uploaded {len(data)} bytes")
+    elif cmd == "delete":
+        delete_blob(args[0])
+        print("deleted")
     elif cmd == "list":
         print("\n".join(list_blobs(*args)) or "(empty)")
     else:

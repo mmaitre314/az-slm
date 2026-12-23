@@ -3,13 +3,15 @@
 * report.html and report.csv are for the maintainer. They contain text written by reporters and by the model (which
   has read the reporters' text), always escaped.
 * clean.json is for other tools and AI assistants. It holds only fixed words, validated IDs, and names of functions
-  that really exist in an established package. No sentence from a report or from the model can get into it.
+  that really exist in Python or in a well-known package. No sentence from a report or from the model can get into it.
 """
 import csv
 import html
 import io
 import json
+import sys
 
+from check import STDLIB, pypi_name
 from clean import ID_RE
 from prompts import CLAIMS, DANGEROUS, EFFECTS, NAME_RE
 
@@ -29,6 +31,21 @@ FLAGS = {
 }
 NOTES = {"caught_when_reported": "picklescan already reported this function as dangerous when the report was written. Either the report is wrong, or it describes a way around the check."}
 MISSING = {"no_such_name", "no_such_module", "no_package"}
+# Anyone can publish a package with a function whose name is a message. The clean table shows only names that were found in
+# Python itself or in one of these packages (by its own name on PyPI, whatever folders others contain); the rest is counted.
+STDLIB_NAMES = set(sys.stdlib_module_names) | {"distutils", "lib2to3", "imp", "asynchat", "asyncore", "smtpd", "test"}
+WELL_KNOWN = STDLIB_NAMES | set("""
+    IPython Cython PIL _pytest accelerate aiohttp bitsandbytes bs4 catboost cffi click cloudpickle cupy cv2 dask datasets deepspeed dill django fabric fastai
+    fickling flask fsspec gensim gradio h5py huggingface_hub invoke jax jinja2 joblib jupyter_core keras langchain lightgbm lightning matplotlib mlflow networkx
+    nltk notebook numba numpy onnx onnxruntime pandas paramiko peft pexpect pip pkg_resources polars psutil pyarrow pydantic pytest pytorch_lightning ray
+    requests rich safetensors scipy setuptools skimage sklearn skops spacy sqlalchemy streamlit sympy tensorflow tf_keras theano timm torch torchaudio torchvision
+    tornado tqdm transformers triton twisted vllm werkzeug wheel xgboost yaml zmq""".split())
+
+
+def may_show(f):
+    top = f["module"].split(".")[0]
+    official = f.get("dist") == (STDLIB if top in STDLIB_NAMES else pypi_name(top))
+    return f["status"] == "found" and top in WELL_KNOWN and official and NAME_RE.fullmatch(f["module"]) and NAME_RE.fullmatch(f["name"])
 
 
 def sort(rows):
@@ -73,10 +90,10 @@ def clean_table(rows):
         if r["bucket"] != "flagged":
             row["claim"] = r["claim"] if r["claim"] in CLAIMS else None
         if r["bucket"] in ("confirmed_gap", "already_caught", "duplicate"):
+            show = [f for f in r["functions"] if may_show(f) and (r["bucket"] != "confirmed_gap" or f["verdict"] == "dangerous" or f.get("confirmed"))]
             row["functions"] = [{"module": f["module"], "name": f["name"], "verdict": f["verdict"] if f["verdict"] in ("dangerous", "suspicious", "innocuous") else "error",
-                                 "effect": f["effect"] if f["effect"] in EFFECTS else None}
-                                for f in r["functions"] if f["status"] == "found" and NAME_RE.fullmatch(f["module"]) and NAME_RE.fullmatch(f["name"])
-                                and (r["bucket"] != "confirmed_gap" or f["verdict"] == "dangerous" or f.get("confirmed"))]
+                                 "effect": f["effect"] if f["effect"] in EFFECTS else None} for f in show]
+            row["functions_not_shown"] = len(r["functions"]) - len(show)
         row.update({k: r[k] for k in ("duplicate_of", "note") if r[k]})
         out.append(row)
     return out

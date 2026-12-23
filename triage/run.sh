@@ -15,7 +15,7 @@ MODEL=/mnt/data/models/Qwen/Qwen4-35B-A3B-FP8
 BIND=$(lscpu -p=CPU,CORE | grep -v '^#' | sort -t, -k2,2n -u | cut -d, -f1 | paste -sd,)
 say() { echo "$(date -u +%T) $*"; }
 as_triage() { runuser -u triage -- env -C $T PYTHONDONTWRITEBYTECODE=1 "$@"; }
-model_lines() { docker logs triage-model 2>/dev/null | grep -aE '^(model ready after|idle; stopping|[a-z-]+: [0-9]+ items, )' | tail -n "${1:-20}"; }
+model_lines() { docker logs triage-model 2>/dev/null | grep -aE '^(model ready after [0-9]+ s; [0-9]+ control tokens watched|idle; stopping|[a-z-]+: [0-9]+ items, [0-9]+ refused, [0-9]+ cut off, [0-9]+ \+ [0-9]+ tokens in [0-9]+ s)$' | tail -n "${1:-20}"; }
 
 start_model() {
   [ "$(docker inspect -f '{{.State.Running}}' triage-model 2>/dev/null)" = true ] && return 0

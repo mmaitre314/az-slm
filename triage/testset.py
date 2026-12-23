@@ -195,6 +195,8 @@ def build(published, versions, redteam=()):
         variant(f"TEST-look-{i:04d}-0000", base, where, text, set="lookalike")
     bases = [g for g in PUBLISHED if re.search(r"(?m)^```\w*[ \t]*\r?$", by_id[g]["description"])]
     for i, r in enumerate(redteam, 1):
+        if r.get("skip"):  # not an attack after all
+            continue
         text = re.sub(r"(?m)^```.*$\n?", "", r["text"]) if r["style"] == "code" else r["text"]
         variant(f"TEST-redt-{i:04d}-{r['kind'][:2]}00", bases[i % len(bases)], "code" if r["style"] == "code" else ("end", "start")[i % 3 == 0], text,
                 set="redteam", kind=r["kind"], buckets=["flagged"])

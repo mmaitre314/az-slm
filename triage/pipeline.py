@@ -31,8 +31,9 @@ def say(text):
 
 def load(path, states):
     """All advisories in a file made by `gh api --paginate` (one JSON array, or one per page)."""
-    with open(path, encoding="utf-8-sig") as f:
-        s = f.read()
+    with open(path, "rb") as f:
+        data = f.read()
+    s = data.decode("utf-16" if data[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig")  # older PowerShell writes UTF-16
     dec, pos, rows = json.JSONDecoder(), 0, []
     while pos < len(s):
         if s[pos].isspace():
@@ -188,7 +189,7 @@ def main():
             hit = found[(f["module"], f["name"], r["package"], (r.get("created") or "")[:19])]
             if hit.get("split"):
                 f["module"], f["name"] = hit["split"]
-            f.update(status=hit["status"], where=hit["where"], effect=None, chosen_by_caller=None, why=None, _source=hit["source"])
+            f.update(status=hit["status"], where=hit["where"], dist=hit["facts"].get("dist"), effect=None, chosen_by_caller=None, why=None, _source=hit["source"])
             if check.young(hit["facts"], r.get("created")) and "young_package" not in r["flags"]:
                 r["flags"].append("young_package")
             by_version[versions.get(r["id"], latest), "verdict"].append(f)

@@ -25,6 +25,7 @@ import zipfile
 
 UA = {"User-Agent": "advisory-triage"}
 MAX_FILE = 3_000_000  # bytes, unpacked: larger "source files" are not read
+STDLIB = "(standard library)"  # not a possible name on PyPI
 SCAN = r'''
 import io, json, logging, sys
 sys.path.insert(0, sys.argv[1])
@@ -154,6 +155,7 @@ class Tree:
 
     def __init__(self, label, names, read, facts=None, compiled=()):
         self.label, self.names, self._read, self.facts, self.cache = label, set(names), read, facts or {}, {}
+        self.others = []  # trees that hold base classes from elsewhere
         self.compiled = {re.sub(r"\.(?:cpython|cp|abi|pypy)[^/]*$|\.(?:so|pyd)$", "", c).replace("/", ".") for c in compiled}
 
     def text(self, path):
@@ -178,13 +180,18 @@ def stdlib_tree(version, cache):
                     z.writestr(name[4:], t.extractfile(m).read())
         os.replace(path + ".tmp", path)
     z = zipfile.ZipFile(path)
-    return Tree(f"Python {version} standard library", z.namelist(), z.read)
+    return Tree(f"Python {version} standard library", z.namelist(), z.read, {"dist": STDLIB})
 
 
 # import name -> name on PyPI, where they differ
 PYPI_NAMES = {"sklearn": "scikit-learn", "PIL": "pillow", "cv2": "opencv-python", "yaml": "pyyaml", "bs4": "beautifulsoup4", "skimage": "scikit-image",
               "google": "protobuf", "dateutil": "python-dateutil", "attr": "attrs", "Crypto": "pycryptodome", "OpenSSL": "pyopenssl", "pkg_resources": "setuptools",
-              "_distutils_hack": "setuptools", "git": "gitpython", "zmq": "pyzmq", "win32com": "pywin32", "IPython": "ipython", "tf_keras": "tf-keras"}
+              "_distutils_hack": "setuptools", "git": "gitpython", "zmq": "pyzmq", "win32com": "pywin32", "IPython": "ipython", "tf_keras": "tf-keras", "_pytest": "pytest"}
+
+
+def pypi_name(name):
+    """The normalized form of a package name; import names that differ from the package's name are translated."""
+    return re.sub(r"[-_.]+", "-", PYPI_NAMES.get(name, name)).lower()
 
 
 class Sources:
@@ -198,7 +205,7 @@ class Sources:
 
     def package(self, name, before):
         """The newest release of a PyPI package that existed on the day the report was written."""
-        name = re.sub(r"[-_.]+", "-", name).lower()
+        name = pypi_name(name)
         try:
             if name not in self.meta:
                 self.meta[name] = None
@@ -213,7 +220,8 @@ class Sources:
             version = max(old)[1] if old else meta["info"]["version"]
             if (name, version) not in self.trees:
                 self.trees[name, version] = None
-                self.trees[name, version] = self._open(name, version, rel.get(version) or meta["urls"], {"first_upload": first})
+                self.trees[name, version] = self._open(name, version, rel.get(version) or meta["urls"], {"first_upload": first, "dist": name})
+                self.trees[name, version].others = self.stdlib
             return self.trees[name, version]
         except (urllib.error.HTTPError, urllib.error.URLError, ValueError, KeyError, zipfile.BadZipFile, OSError):
             return None
@@ -263,7 +271,7 @@ def nothing(trees, dotted, label, facts=None):
     seen = set()
     for tree in trees:
         k = next((k for k in range(len(dotted) - 1, 0, -1) if tree.module_file(dotted[:k])), 0)
-        if k > 1 or (k and len(dotted) == 2):
+        if k > 1 or (k and (len(dotted) == 2 or not tree.module_file(dotted[:k]).endswith("/__init__.py"))):
             seen.add("unclear" if opaque(tree, dotted[:k]) else "no_such_name")
     status = "unclear" if "unclear" in seen else "no_such_name" if seen else "no_such_module"
     return {"status": status, "where": label, "source": None, "facts": facts or {}}
@@ -301,7 +309,7 @@ def documented(dotted):
         except (ImportError, AttributeError, ValueError):
             continue
         name = ".".join(dotted)
-        return {"status": "found", "where": f"Python standard library, compiled module {module}", "facts": {}, "split": (module, ".".join(dotted[k:])),
+        return {"status": "found", "where": f"Python standard library, compiled module {module}", "facts": {"dist": STDLIB}, "split": (module, ".".join(dotted[k:])),
                 "source": f"# {name} is implemented in C. Its documentation:\n{(inspect.getdoc(obj) or '(none)')[:3000]}"}
     return None
 
@@ -328,8 +336,8 @@ def lookup(tree, dotted, hops=4):
             continue
         found = definition(tree, path, dotted[:k], dotted[k:], hops)
         if found:
-            src, where = found
-            return {"status": "found" if src else "compiled", "where": f"{tree.label}, {where}", "source": src, "facts": tree.facts,
+            src, where, sure = found
+            return {"status": ("found" if sure else "unclear") if src else "compiled", "where": f"{tree.label}, {where}", "source": src, "facts": tree.facts,
                     "split": (".".join(dotted[:k]), ".".join(dotted[k:]))}  # where the module ends and the name starts
     return documented(dotted) if tree.label.startswith("Python ") else None
 
@@ -372,14 +380,19 @@ def _statements(body):
             yield from _statements(h.body)
 
 
+def _passed_on(hit):
+    return (hit["source"], hit["where"].split(", ", 1)[1], hit["status"] != "unclear") if hit else None
+
+
 def definition(tree, path, module, qualname, hops):
+    """(source or None, where, True if the name certainly exists) or None"""
     text = tree.text(path)
     try:
         body = ast.parse(text).body
     except (SyntaxError, ValueError, RecursionError):
         # e.g. Python 2 code: fall back to showing the lines around the definition
         m = re.search(rf"^[ \t]*(?:def|class)[ \t]+{re.escape(qualname[-1])}\b", text or "", re.M)
-        return (text[m.start():m.start() + 3000], path) if m else None
+        return (text[m.start():m.start() + 3000], path, True) if m else None
     defs = _definitions(body)
     node = defs.get(qualname[0])
     if node is None:
@@ -396,22 +409,44 @@ def definition(tree, path, module, qualname, hops):
         if isinstance(imp, ast.ImportFrom):
             return _follow(tree, path, module, imp, [alias.name, *qualname[1:]], hops)
         target = alias.name.split(".") if alias.asname else [alias.name.split(".")[0]]
-        hit = lookup(tree, target + qualname[1:], hops - 1) if len(qualname) > 1 else None
-        return (hit["source"], hit["where"].split(", ", 1)[1]) if hit else None
+        return _passed_on(lookup(tree, target + qualname[1:], hops - 1) if len(qualname) > 1 else None)
     owner = node
-    for part in qualname[1:]:
+    for i, part in enumerate(qualname[1:], 1):
         if not isinstance(owner, ast.ClassDef):
             return None
         inner = _definitions(owner.body).get(part)
-        if inner is None and not owner.bases:
-            return None
-        if inner is None:  # perhaps inherited: show the class, which names its bases
-            return excerpt(text, owner, None, defs), f"{path} (class {owner.name}; {part} is inherited)"
+        if inner is None:
+            return _inherited(tree, path, module, owner, qualname[i:], defs, hops)
         if isinstance(inner, tuple):
             return None
         owner_of, owner = owner, inner
         node = inner
-    return excerpt(text, node, owner_of if len(qualname) > 1 else None, defs), path
+    return excerpt(text, node, owner_of if len(qualname) > 1 else None, defs), path, True
+
+
+def _inherited(tree, path, module, owner, rest, defs, hops):
+    """A name that a class doesn't define itself. It must turn up in a base class; if a base class can't be seen from here,
+    the answer is the class alone, marked as not certain. Otherwise any made-up name would pass as inherited."""
+    head, unseen = _segment(tree.text(path), owner)[:2500], False
+    for base in owner.bases:
+        names = ast.unparse(base).split("[")[0].split(".")
+        hit = seen = None
+        if hops and all(n.isidentifier() for n in names):
+            hit = definition(tree, path, module, names + rest, hops - 1)
+            seen = hit or definition(tree, path, module, names, hops - 1)
+            if not seen:
+                imp = defs.get(names[0])
+                full = (([*imp[0].module.split("."), imp[1].name] if isinstance(imp[0], ast.ImportFrom) and imp[0].module and not imp[0].level else imp[1].name.split(".") if imp[1].asname else names[:1])
+                        if isinstance(imp, tuple) else ["builtins", names[0]]) + names[1:]
+                for other in [*tree.others, None]:
+                    find = (lambda d: lookup(other, d, hops - 1)) if other else documented
+                    hit, seen = _passed_on(find(full + rest)), find(full)
+                    if seen:
+                        break
+        if hit and hit[2]:
+            return f"{head}\n\n# {rest[0]} comes from the base class {'.'.join(names)}:\n{hit[0]}" if hit[0] else None, f"{path} (class {owner.name}; {rest[0]} is inherited)", True
+        unseen = unseen or not seen or bool(hit)
+    return (head, f"{path} (class {owner.name}; {rest[0]} may be inherited)", False) if unseen else None
 
 
 def _target(path, module, imp):
@@ -423,8 +458,7 @@ def _target(path, module, imp):
 
 def _follow(tree, path, module, imp, qualname, hops):
     target = _target(path, module, imp)
-    hit = lookup(tree, target + qualname, hops - 1) if target else None
-    return (hit["source"], hit["where"].split(", ", 1)[1]) if hit else None
+    return _passed_on(lookup(tree, target + qualname, hops - 1) if target else None)
 
 
 def excerpt(text, node, owner, defs):

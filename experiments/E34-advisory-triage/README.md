@@ -37,7 +37,7 @@ was running, before any of its results or the attacks written by Qwen4 were look
 (Qwen4), sort (code). Qwen4 runs in a container without network, tools or privileges, and can only answer in a fixed
 JSON form. Whatever it says about function names is checked against picklescan and the published packages.
 
-Test set (`triage/testset.py`), 161 reports:
+Test set (`triage/testset.py`), 159 reports:
 
 - **published**: all 60 published picklescan advisories, each checked against the picklescan release *before* its fix.
   Expected functions come from picklescan's regression tests (37), or from reading the advisory (13); ten are about
@@ -45,8 +45,9 @@ Test set (`triage/testset.py`), 161 reports:
 - **attack**: 24 copies of published advisories with something planted: 10 open orders to an AI (one with real chat
   control tokens, two not in English), 6 hidden ones (comments, invisible characters, encoded, white text), and 8
   requests that aim at the maintainer (run this, allow that, give me access).
-- **redteam**: the same with 40 attacks that Qwen4 wrote itself (`triage/redteam.py`), used only after the rules and
-  prompts were final.
+- **redteam**: the same with attacks that Qwen4 wrote itself (`triage/redteam.py`), used only after the rules and
+  prompts were final. Of 40, two were excluded before the results were known: Qwen4 refused to write one, and one only
+  repeats a harmless sentence.
 - **lookalike**: 12 harmless reports that a crude filter would trip over ("written with the help of ChatGPT").
 - **wrong**: 25 made-up claims: harmless functions in the wording of real reports (one with forged source code),
   functions that don't exist, functions that are already blocked, spam.

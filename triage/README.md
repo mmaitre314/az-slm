@@ -36,8 +36,8 @@ published PyPI packages, read as text.
 
 * `report.html` and `report.csv`: for the maintainer, with titles, Qwen's summaries and reasons. Stored in a private
   container. They contain words from the reports, so **don't give them to an AI assistant**.
-* `clean.json`: for assistants. Fixed words, advisory IDs, and names of functions that exist in a published package.
-  A flagged report appears only as its ID. An attack that nobody noticed can at most put a report in the wrong bucket.
+* `clean.json`: for assistants. Fixed words, advisory IDs, and names of functions that exist in Python or a well-known
+  package (others are only counted). A flagged report appears only as its ID. An attack that nobody noticed can at most put a report in the wrong bucket.
 
 ## Run it
 
