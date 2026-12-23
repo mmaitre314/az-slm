@@ -2,7 +2,7 @@
 # Is Qwen4-35B-A3B on vLLM CPU usable as an OpenAI-compatible API for a coding agent? (E33 follow-up)
 # Starts `vllm serve` on localhost only, with what Codex needs (Responses API, tool calls, reasoning parser),
 # prefix caching and speculative decoding, runs serve_probe.py against it, and stops it. Nothing listens
-# outside the VM. Env: WAIT_JOB (background job to wait for first), KV (GiB), MTP (draft tokens, 0 = off).
+# outside the VM. Env: TESTS (default single,turns,parallel,tools), WAIT_JOB (background job to wait for first), KV (GiB), MTP (draft tokens, 0 = off).
 set -uo pipefail
 B=/opt/azslm/bench
 R=/mnt/data/results
@@ -23,7 +23,7 @@ for i in $(seq 1 120); do
   sleep 5
 done
 echo "server ready after ~$((i*5)) s, MTP=${MTP:-3}"
-python3 $B/serve_probe.py --out $R/serve-probe.jsonl --label "mtp${MTP:-3}"
+python3 $B/serve_probe.py --out $R/serve-probe.jsonl --label "mtp${MTP:-3}" --tests "${TESTS:-single,turns,parallel,tools}"
 rc=$?
 docker logs q4srv 2>&1 | grep -iE "prefix cache hit rate|error" | tail -n 6 | cut -c1-260
 docker rm -f q4srv >/dev/null 2>&1

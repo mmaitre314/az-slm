@@ -226,6 +226,9 @@ To undercut Jev on CPU, two changes would compound: Kev's pointer head on vLLM's
 requests at the 0.8B's 3,056 tok/s: ~42 decisions/s, ≈ $0.0049 per 1k, 1.6× Jev) and a 3-year reservation
 (× 0.41: ≈ $0.0020 per 1k, about 0.7× Jev). Both are estimates (RESEARCH.md R45, R30).
 
+**Checked since (2026-12-23, [E33](../E33-qwen4-moe-cpu/README.md)):** Qwen4-35B-A3B doesn't change this list. It equals
+Qwen3.5-4B on BANKING77-8 (91.5%) at $0.076–0.082 per 1k on E16ds_v6, 2.7–2.9× the 4B's cost on D16ls_v6, where it doesn't fit.
+
 ## Threats to validity
 
 - One workload (BANKING77-8, ~70–120 tokens per item); costs scale with tokens per decision, so long documents

@@ -4,7 +4,12 @@
 | --- | --- |
 | Status | done for rounds 1–2 (2026-10-04 18:00 UTC); extended by the RESEARCH.md queue |
 | Owner | orchestrator |
-| Sources | E03, E05, E06, E09, E10, E12, E13, E16, E17, E18; decision jobs: E28–E32 |
+| Sources | E03, E05, E06, E09, E10, E12, E13, E16, E17, E18; decision jobs: E28–E32; Qwen4: E33 |
+
+> **Update 2026-12-23 ([E33](../E33-qwen4-moe-cpu/README.md)): Qwen4-35B-A3B-FP8 is now the cheapest generator, $0.91 per
+> million tokens** (512/128, 128–256 requests at once) against $2.39 for Qwen3.8-27B W8A8 on the same VM. Without
+> thinking it's better at GSM8K (96.5% vs 92.5%) and worse at MMLU (80.5% vs 87.25%); with light thinking it reaches
+> 91.75% on MMLU at 2.7× the 27B's cost per question. It needs a vLLM nightly CPU image and a 128 GiB VM.
 
 ## Question
 
@@ -22,7 +27,8 @@ are what the same throughput would cost on an EA or pay-as-you-go subscription.
 
 | stack | configuration | VM | blended $/M, 512/128, on demand | Spot | quality evidence | source |
 | --- | --- | --- | ---: | ---: | --- | --- |
-| **vLLM 0.31.0 CPU** | **W8A8 (community), 64 prompts, 8 threads** | **E16ds_v6** | **2.39** | **0.47** | = BF16 on GSM8K; −2.75 points on MMLU (p = 0.035) | E18, E16 |
+| **vLLM nightly CPU, Qwen4-35B-A3B** | **FP8 (official), 256 prompts, 8 threads** | **E16ds_v6** | **0.91** | **0.18** | vs the 27B W8A8: GSM8K +4.0, MMLU −6.75 (no thinking) or +4.5 (light thinking) | E33 |
+| vLLM 0.31.0 CPU | W8A8 (community), 64 prompts, 8 threads | E16ds_v6 | 2.39 | 0.47 | = BF16 on GSM8K; −2.75 points on MMLU (p = 0.035) | E18, E16 |
 | vLLM 0.31.0 CPU | W8A8, 64 prompts, 8 threads | E16ds_v7 (slow instance) | 3.47 | 0.67 | same | E17 |
 | vLLM 0.31.0 CPU | W8A8, 16 prompts | E16ds_v7 | 4.56 | 0.88 | same | E09 |
 | vLLM 0.31.0 CPU | BF16, 16 prompts | E16ds_v7 | 7.45 | 1.44 | reference | E09 |
@@ -57,6 +63,10 @@ identical sizes differ by 9–25% (E08, E18).
    and HBM CPUs have zero quota ([RESEARCH.md](../RESEARCH.md)).
 
 ## Recommendation
+
+**First try Qwen4-35B-A3B-FP8 (E33)** for jobs that write text or can afford ~100 tokens of thinking: 2.2–2.6× cheaper
+per token than the 27B. Use 128+ requests, `max_num_batched_tokens` 16,384, and its own MTP layer (3 draft tokens) only
+when outputs are longer than prompts. Keep the 27B for knowledge questions answered in one token.
 
 For offline batch jobs with Qwen3.8-27B on Azure CPUs:
 

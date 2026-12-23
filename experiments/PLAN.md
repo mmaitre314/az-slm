@@ -98,7 +98,7 @@ E13, E12; 02:37–10:49), `bench-vllm` (westus3) and `bench-ov` (centralus), bot
 | [E30](E30-vllm-decision-readout/) | Training-free decision readouts in vLLM CPU (Qwen3.5 0.8–9B, Qwen3.8-27B W8A8): jev-bench sets, BANKING77, throughput | dm-b | runner | done: 4B is the knee (91.5%, 841 tok/s); calibrated on clear questions |
 | [E31](E31-decision-cost-cascade/) | Decision models on the cheapest AMX size (D16ls_v6), cost table vs Jev, cascade simulation | dm-c | orchestrator | done: 4B readout $0.029 per 1k decisions (6–10× Jev's list price); 4B → JevK5/27B cascades |
 | [E32](E32-trained-readout-vllm/) | Trained letter-readout decision models on vLLM CPU: FlyMy decision-4b (LoRA merged by us), JevK5, base controls | dm-c | orchestrator | done: fine-tunes +0.4/+2.8 points over their base; SemIf prompt doubles tokens |
-| [E33](E33-qwen4-moe-cpu/) | Qwen4-35B-A3B-FP8 (MoE, ~3B active) on vLLM CPU: generative 512/128 at 16–256 prompts, quality vs Qwen3.8-27B, MTP, decision readout; llama.cpp GGUF second (R52) | q4-a | orchestrator | running |
+| [E33](E33-qwen4-moe-cpu/) | Qwen4-35B-A3B-FP8 (MoE, ~3B active) on vLLM CPU: generative 512/128 at 16–256 prompts, quality vs Qwen3.8-27B, MTP, decision readout, llama.cpp GGUF, serving an agent (R52) | q4-a | orchestrator | done: $0.91/M, 2.6× below the 27B; better at GSM8K, worse at MMLU unless it thinks briefly |
 
 Status values: planned, queued, running, done, blocked, candidate (only if earlier results warrant it).
 
@@ -174,4 +174,9 @@ Status values: planned, queued, running, done, blocked, candidate (only if earli
   but is weak elsewhere. Next for decisions: Kev's head on vLLM (R45, est. $0.005 per 1k), lean prompts
   (R46), and the user's own decisions as the test set (R33). Lesson: chains end by packing a compact
   bundle (`bench/dm_pack.sh`); fetching MB-sized files through Run Command left three VMs idle for ~$4.
-
+- 2026-12-23 (E33): **Qwen4-35B-A3B-FP8 on vLLM CPU is the new cheapest generator**, $0.91 per million tokens (512/128)
+  on E16ds_v6 against $2.39 for Qwen3.8-27B W8A8 on the same VM. 2.2× the 27B's throughput at equal load, below the
+  predicted 2.5–3×. Quality is a trade: GSM8K 96.5% vs 92.5%, MMLU 80.5% vs 87.25% without thinking, 91.75% with ~100
+  tokens of thinking. As a decision readout it only equals Qwen3.5-4B, so E31's options stand. Next: the same setting on
+  E16s_v6 (R53, est. $0.75/M) and vLLM's built-in `/v1/systemone` (R56). Lesson: an 8-token answer limit and an answer
+  parser each produced a wrong MMLU score for the new model; read raw outputs before believing a surprising number.

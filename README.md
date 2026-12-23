@@ -1,8 +1,9 @@
 # SLM batch inference on Azure CPU VMs
 
 Benchmarks of language models on Azure CPU VMs. The current question: what is the cheapest way to
-run offline batch inference of [Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B) on Azure VMs
-with Intel AMX, at acceptable quality? Latency doesn't matter. The answer is reported as USD per
+run offline batch inference of a capable open model on Azure VMs with Intel AMX, at acceptable quality? The
+reference is [Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B); since December 2026
+[Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) is cheaper. Latency doesn't matter. The answer is reported as USD per
 million input and output tokens for each serving stack, quantization and VM size (so far
 `Standard_E16ds_v7`, Granite Rapids, and `Standard_E16ds_v6`, Emerald Rapids). The repo is a
 playground: small standard-library Python and bash scripts, driven mostly by AI agents under the
@@ -10,7 +11,7 @@ rules in [AGENTS.md](AGENTS.md).
 
 ## Results so far
 
-Best configuration per stack for the reference workload: 512 input + 128 output tokens per request,
+Best configuration per stack (Qwen3.8-27B unless named) for the reference workload: 512 input + 128 output tokens per request,
 VM busy 100% of the time (setup, model download and load excluded), Linux list prices from the
 Azure Retail Prices API (2026-10-04) plus $0.018/h for the OS disk and public IP: E16ds_v7
 $1.681/h on demand ($0.325/h Spot), E16ds_v6 $1.326/h ($0.260/h Spot)
@@ -18,7 +19,8 @@ $1.681/h on demand ($0.325/h Spot), E16ds_v6 $1.326/h ($0.260/h Spot)
 
 | Stack | Configuration | VM | On demand | Spot-equivalent | Quality evidence | Source |
 | --- | --- | --- | ---: | ---: | --- | --- |
-| **vLLM 0.31.0 CPU** | **INT8 W8A8 (community quant), 64 prompts, 8 threads** | **E16ds_v6** | **2.39** | **0.47** | = BF16 on GSM8K; −2.75 points on MMLU | [E18](experiments/E18-vllm-emerald-rapids/), [E16](experiments/E16-task-quality/) |
+| **vLLM nightly CPU, Qwen4-35B-A3B** | **FP8 (official), 256 prompts, 8 threads** | **E16ds_v6** | **0.91** | **0.18** | vs the 27B below: GSM8K +4.0; MMLU −6.75, or +4.5 with light thinking | [E33](experiments/E33-qwen4-moe-cpu/) |
+| vLLM 0.31.0 CPU | INT8 W8A8 (community quant), 64 prompts, 8 threads | E16ds_v6 | 2.39 | 0.47 | = BF16 on GSM8K; −2.75 points on MMLU | [E18](experiments/E18-vllm-emerald-rapids/), [E16](experiments/E16-task-quality/) |
 | vLLM 0.31.0 CPU | INT8 W8A8, 64 prompts | E16ds_v7 | 3.47 | 0.67 | same | [E17](experiments/E17-vllm-scaling-mtp/) |
 | vLLM 0.31.0 CPU | BF16, 16 prompts | E16ds_v7 | 7.45 | 1.44 | reference | [E09](experiments/E09-vllm-cpu/) (partial) |
 | vLLM 0.31.0 CPU | INT4 W4A16, 64 prompts | E16ds_v6 | 9.60 | 1.88 | same as W8A8 | [E18](experiments/E18-vllm-emerald-rapids/) |
@@ -38,7 +40,8 @@ Read these numbers with care:
 - E09, E10 and E12 are partial: their VMs deleted themselves before the raw files were fetched,
   and the numbers were recovered from the runners' transcripts.
 
-**Recommendation** ([E15](experiments/E15-summary/)): vLLM CPU with INT8 W8A8 weights on an
+**Recommendation** ([E15](experiments/E15-summary/)): Qwen4-35B-A3B-FP8 for jobs that write text or can think
+briefly ([E33](experiments/E33-qwen4-moe-cpu/)). For Qwen3.8-27B: vLLM CPU with INT8 W8A8 weights on an
 E16ds_v6, 64+ requests in flight, one thread per physical core: ~$2.4 per million tokens on demand.
 Check quality on the actual task first; BF16 costs ~1.6× more. W4A16 is 4–6× slower and 16 threads
 halve throughput on this stack ([E17](experiments/E17-vllm-scaling-mtp/)). The model's MTP head

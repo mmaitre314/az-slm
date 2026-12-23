@@ -106,7 +106,12 @@ ARM conventions:
 - llama.cpp gotcha (checked 2026-10-04 on master): the AMX matmul path returns garbage for Qwen3.5-family
   models (Qwen3.8 included) when several sequences are decoded together (`llama-parallel`, server
   `-np`, `llama-perplexity` default batching). Single-sequence output is correct. Check output, not
-  just tokens/s, and compare against a build with AMX compiled out (`bench/build_noamx.sh`).
+  just tokens/s, and compare against a build with AMX compiled out (`bench/build_noamx.sh`). Not seen with Qwen4-35B-A3B
+  on `0dc1839` (E33, 16 parallel requests); the Qwen3.5 family wasn't re-tested.
+- Qwen4 on vLLM CPU (E33) needs an image newer than v0.36.0rc1 (the official nightly, pinned by digest), AMX, 128 GiB,
+  `language_model_only`, and `tokenizer_mode="hf"` with the checkpoint's `tokenizer-compat/`, or chat fails without
+  repository code. When a model thinks, keep `skip_special_tokens=False`: vLLM otherwise drops `</think>` and the
+  answer is glued to the reasoning.
 
 ## Benchmarking notes
 
