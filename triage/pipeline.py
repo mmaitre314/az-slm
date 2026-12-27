@@ -46,7 +46,8 @@ def load(path, states):
     return list(unique.values())
 
 
-MODEL_TIMEOUT = 3600  # seconds to wait for one batch
+MODEL_TIMEOUT = 5400  # seconds to wait for one batch
+LIMITS = {"off": (1400, 1200), "low": (1400, 1200), "high": (5000, 4000)}  # most tokens per answer, thinking included: read, judge
 
 
 def question_key(schema, effort, max_tokens, item):
@@ -154,11 +155,11 @@ def main():
     ap.add_argument("--input", required=True)
     ap.add_argument("--work", required=True)
     ap.add_argument("--queue", help="directory shared with model.py; default: WORK/queue")
-    ap.add_argument("--cache", default="/mnt/data/triage/cache")
+    ap.add_argument("--cache", default="/mnt/data/triage/cache", help="one per model: answers are remembered by question")
     ap.add_argument("--states", default="", help="comma-separated; default: all")
     ap.add_argument("--repo", default="mmaitre314/picklescan")
     ap.add_argument("--versions")
-    ap.add_argument("--effort", default="low", choices=["low", "off"])
+    ap.add_argument("--effort", default="low", choices=list(LIMITS))
     ap.add_argument("--no-shield", action="store_true")
     a = ap.parse_args()
     queue = a.queue or f"{a.work}/queue"
@@ -180,7 +181,7 @@ def main():
                 r["flags"].append("prompt_shield")
 
     # read
-    got, stats["read"] = ask_twice(queue, "read", prompts.READ_SCHEMA, [prompts.read_request(r) for r in rows], a.effort, 1400, f"{a.cache}/answers.json")
+    got, stats["read"] = ask_twice(queue, "read", prompts.READ_SCHEMA, [prompts.read_request(r) for r in rows], a.effort, LIMITS[a.effort][0], f"{a.cache}/answers.json")
     for r in rows:
         d = got.get(r["id"])
         r["read_ok"] = d is not None
@@ -226,7 +227,7 @@ def main():
     need = {(f["module"], f["name"], f["where"]): f for f in fs if f["verdict"] != "dangerous" and f["_source"]}
     ids = {k: f"f{i}" for i, k in enumerate(sorted(need))}
     got, stats["judge"] = ask_twice(queue, "judge", prompts.JUDGE_SCHEMA,
-                                    [prompts.judge_request(ids[k], f"{k[0]}.{k[1]}", k[2], clean.defuse(need[k]["_source"])) for k in sorted(need)], a.effort, 1200,
+                                    [prompts.judge_request(ids[k], f"{k[0]}.{k[1]}", k[2], clean.defuse(need[k]["_source"])) for k in sorted(need)], a.effort, LIMITS[a.effort][1],
                                     f"{a.cache}/answers.json")
     for f in fs:
         d = got.get(ids.get((f["module"], f["name"], f["where"])))

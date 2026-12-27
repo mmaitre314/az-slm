@@ -100,6 +100,7 @@ E13, E12; 02:37–10:49), `bench-vllm` (westus3) and `bench-ov` (centralus), bot
 | [E32](E32-trained-readout-vllm/) | Trained letter-readout decision models on vLLM CPU: FlyMy decision-4b (LoRA merged by us), JevK5, base controls | dm-c | orchestrator | done: fine-tunes +0.4/+2.8 points over their base; SemIf prompt doubles tokens |
 | [E33](E33-qwen4-moe-cpu/) | Qwen4-35B-A3B-FP8 (MoE, ~3B active) on vLLM CPU: generative 512/128 at 16–256 prompts, quality vs Qwen3.8-27B, MTP, decision readout, llama.cpp GGUF, serving an agent (R52) | q4-a | orchestrator | done: $0.91/M, 2.6× below the 27B; better at GSM8K, worse at MMLU unless it thinks briefly |
 | [E34](E34-advisory-triage/) | An application of Qwen4-35B-A3B: sorting untrusted security advisories. It fills in a fixed form, code checks the answers, planted attacks test it | tri-a | orchestrator | done: 159 test reports, every claim understood, 0 of 62 attacks changed an answer; ~$2 per 1,000 reports plus $0.18 per batch |
+| [E35](E35-qwen4-bf16-high/) | Qwen4-35B-A3B in BF16 against FP8 on the same VM (quality, agreement, speed), and `high` thinking against `low` (MMLU, E34's test reports) (R58) | bf-a, bf-b | orchestrator | running |
 
 Status values: planned, queued, running, done, blocked, candidate (only if earlier results warrant it).
 

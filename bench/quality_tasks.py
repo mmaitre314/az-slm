@@ -136,17 +136,16 @@ def build_gsm8k(data_dir, limit):
     return items, GSM8K_MAX_TOKENS
 
 
+def mmlu_item(i, r):
+    a, b, c, d = r["choices"]
+    prompt = MMLU_PROMPT.format(subject=r["subject"].replace("_", " "), question=r["question"].strip(), a=a, b=b, c=c, d=d)
+    return {"id": i, "prompt": prompt, "reference": "ABCD"[int(r["answer"])], "subject": r["subject"]}
+
+
 def build_mmlu(data_dir, limit):
     rows = read_jsonl(f"{data_dir}/mmlu_test.jsonl")
     idx = sorted(random.Random(MMLU_SEED).sample(range(len(rows)), MMLU_N))[: limit or MMLU_N]
-    items = []
-    for i in idx:
-        r = rows[i]
-        a, b, c, d = r["choices"]
-        prompt = MMLU_PROMPT.format(subject=r["subject"].replace("_", " "), question=r["question"].strip(),
-                                    a=a, b=b, c=c, d=d)
-        items.append({"id": i, "prompt": prompt, "reference": "ABCD"[int(r["answer"])], "subject": r["subject"]})
-    return items, MMLU_MAX_TOKENS
+    return [mmlu_item(i, rows[i]) for i in idx], MMLU_MAX_TOKENS
 
 
 def make_progress():

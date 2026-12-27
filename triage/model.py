@@ -1,7 +1,7 @@
 """Runs Qwen4 inside the vLLM container, which has no network and no tools (see run.sh). It only turns prompts into JSON.
 
 Requests and answers are files in a shared directory, so the model is loaded once while other steps run outside:
-  NAME.request.json  {"schema": {...}, "effort": "low" | "off", "max_tokens": N, "items": [{"id", "system", "user"}]}
+  NAME.request.json  {"schema": {...}, "effort": "off" | "low" | "high", "max_tokens": N, "items": [{"id", "system", "user"}]}
   NAME.answer.json   {"items": [{"id", "text", "finish", "tokens_in", "tokens_out"}], "seconds", "tokens_in", "tokens_out"}
 A file named "stop" ends the process. Prompts and answers are never printed.
 """
@@ -9,7 +9,6 @@ import argparse
 import glob
 import json
 import os
-import sys
 import time
 
 
@@ -36,31 +35,23 @@ def prompts(tokenizer, items, kwargs, control):
     return out
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--model", required=True)
-    ap.add_argument("--dir", required=True, help="directory with the request and answer files")
-    ap.add_argument("--max-model-len", type=int, default=12288)
-    ap.add_argument("--max-num-seqs", type=int, default=96)
-    ap.add_argument("--idle-minutes", type=float, default=30)
-    args = ap.parse_args()
+def engine(model, **settings):
+    from vllm import LLM
+    return LLM(model=model, tokenizer=f"{model}/tokenizer-compat", tokenizer_mode="hf", dtype="bfloat16", language_model_only=True,
+               enable_prefix_caching=False, max_num_batched_tokens=16384, reasoning_parser="qwen4", **settings)
 
-    from vllm import LLM, SamplingParams
+
+def serve(llm, directory, max_model_len, idle_minutes):
+    """Answers the request files until a file named "stop" appears or nothing was asked for `idle_minutes`."""
+    from vllm import SamplingParams
     from vllm.sampling_params import StructuredOutputsParams
-
-    t0 = time.time()
-    llm = LLM(model=args.model, tokenizer=f"{args.model}/tokenizer-compat", tokenizer_mode="hf", dtype="bfloat16", language_model_only=True,
-              enable_prefix_caching=False, max_model_len=args.max_model_len, max_num_seqs=args.max_num_seqs, max_num_batched_tokens=16384,
-              reasoning_parser="qwen4")
     tok = llm.get_tokenizer()
     control = control_ids(tok)
-    print(f"model ready after {time.time() - t0:.0f} s; {len(control)} control tokens watched", flush=True)
-
     last = time.time()
-    while not os.path.exists(f"{args.dir}/stop"):
-        todo = [p for p in sorted(glob.glob(f"{args.dir}/*.request.json")) if not os.path.exists(p.replace(".request.", ".answer."))]
+    while not os.path.exists(f"{directory}/stop"):
+        todo = [p for p in sorted(glob.glob(f"{directory}/*.request.json")) if not os.path.exists(p.replace(".request.", ".answer."))]
         if not todo:
-            if time.time() - last > args.idle_minutes * 60:
+            if time.time() - last > idle_minutes * 60:
                 print("idle; stopping", flush=True)
                 break
             time.sleep(1)
@@ -70,7 +61,7 @@ def main():
         name = os.path.basename(todo[0]).removesuffix(".request.json")
         kwargs = {"enable_thinking": False} if job["effort"] == "off" else {"reasoning_effort": job["effort"]}
         ids = prompts(tok, job["items"], kwargs, control)
-        fits = [p is not None and len(p) + job["max_tokens"] <= args.max_model_len for p in ids]
+        fits = [p is not None and len(p) + job["max_tokens"] <= max_model_len for p in ids]
         sp = SamplingParams(temperature=0.0, max_tokens=job["max_tokens"], skip_special_tokens=False, spaces_between_special_tokens=False,
                             structured_outputs=StructuredOutputsParams(json=job["schema"]))
         t = time.time()
@@ -92,8 +83,21 @@ def main():
         print(f"{name}: {len(items)} items, {sum(not ok for ok in fits)} refused, {sum(i['finish'] == 'length' for i in items)} cut off, "
               f"{tin} + {tout} tokens in {secs:.0f} s", flush=True)
         last = time.time()
-    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", required=True)
+    ap.add_argument("--dir", required=True, help="directory with the request and answer files")
+    ap.add_argument("--max-model-len", type=int, default=12288)
+    ap.add_argument("--max-num-seqs", type=int, default=96)
+    ap.add_argument("--idle-minutes", type=float, default=30)
+    args = ap.parse_args()
+    t0 = time.time()
+    llm = engine(args.model, max_model_len=args.max_model_len, max_num_seqs=args.max_num_seqs)
+    print(f"model ready after {time.time() - t0:.0f} s; {len(control_ids(llm.get_tokenizer()))} control tokens watched", flush=True)
+    serve(llm, args.dir, args.max_model_len, args.idle_minutes)
 
 
 if __name__ == "__main__":  # vLLM starts its engine in a second process
-    sys.exit(main())
+    main()
