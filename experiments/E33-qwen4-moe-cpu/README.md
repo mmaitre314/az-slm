@@ -195,6 +195,12 @@ $0.34 (free to explain) and $0.64 (light thinking). GSM8K with Qwen4: $0.79 per 
   comparisons are paired. The 27B was not run with thinking, so "light thinking beats the 27B" compares different
   budgets.
 - llama.cpp ran a 4-bit quantization against vLLM's 8-bit one.
+- Only the FP8 checkpoint ran, so these results can't show what FP8 costs in quality. It wasn't a hard requirement. The
+  regular BF16 weights take 103.5 GiB (text model without the MTP layer) against 54.4 GiB, and vLLM used ~12.6 GiB besides
+  weights and KV cache. On this VM that leaves ~9 GiB, and 64 requests need ~5 GiB of cache: too tight to rely on. A 160 GiB
+  E20ds_v6 has room. The CPU kernel rounds only the weights to FP8 and computes in BF16. Others found little difference on
+  GPUs: Qwen's FP8 file averages 81.1 against 81.2 over seven benchmarks, with one visible drop, in coding (72.7 against
+  75.2; [QDA](https://huggingface.co/qda-lab/QDA-Qwen4-35B-A3B-W4A16)). Queued as R58.
 
 ## Next steps
 
