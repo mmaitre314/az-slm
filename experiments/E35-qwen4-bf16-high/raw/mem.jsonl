@@ -1,1 +1,3 @@
+{"arm": "bf16", "min_available_gib": 17, "max_anon_gib": 137}
+{"arm": "fp8", "min_available_gib": 67, "max_anon_gib": 87}
 {"arm": "fp8-high", "min_available_gib": 28, "max_anon_gib": 94}

@@ -71,3 +71,17 @@ once, greedy decoding):
 Differences are paired by question, with an exact McNemar test on the questions that only one side gets right.
 
 Budget: about $6 for both VMs.
+
+### Added after the first results
+
+The first runs left the triage question open. By the definition above, BF16 made 9 mistakes and FP8 14, which would favor
+BF16. But FP8 made 6 on the same reports in E34 (leaving out Prompt Shields). Every prompt contains a new random marker, and FP8's answers also
+changed when only the order of the questions did. One run each can't separate the checkpoints from this noise.
+
+So `bf-a` reads the 97 reports without planted attacks three more times with each checkpoint (`AGAIN=3`). The judge's
+answers are reused, because judging was right every time. FP8 also answers the 400 reordered questions a second time, in
+the same order, to see whether it repeats itself when the batches are the same.
+
+Written before any of these results: I expect less than 2 mistakes difference between the averages of the four runs
+each on this VM. BF16 becomes the recommendation for the triage only if it averages at least 3 mistakes fewer. In the first
+runs it was 6 against 11 on these 97 reports.

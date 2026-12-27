@@ -1,0 +1,32 @@
+2026-12-27T07:58:20Z setup start: arms 'bf16 fp8', steps 'sanity speed letter gsm8k low agree letter2 triage', triage thinking 'low', KV 24 GiB, 256 requests at once
+2026-12-27T08:01:58Z setup done: 106G /mnt/data/models/Qwen/Qwen4-35B-A3B 57G /mnt/data/models/Qwen/Qwen4-35B-A3B-FP8 ; gsm8k 1319, mmlu 14042; Python files in the checkpoints: 0
+2026-12-27T08:01:58Z ARM bf16 start
+2026-12-27T08:37:14Z triage bf16 start
+2026-12-27T08:52:04Z triage bf16 rc=0: 08:52:04 done in 890 s
+2026-12-27T08:52:15Z ARM bf16 rc=0 {"arm": "bf16", "min_available_gib": 17, "max_anon_gib": 137}
+  SUMMARY {"step": "load", "seconds": 223.4, "max_num_seqs": 256}
+  SUMMARY {"step": "sanity", "right": 3, "n": 3, "texts": ["42", "Paris", "**32**"]}
+  SUMMARY {"step": "speed", "input_len": 512, "output_len": 1, "prompts": 64, "seconds": 34.66, "tokens_in": 32768, "tokens_out": 64, "tok_s": 947.3, "last_first_token_s": 34.65}
+  SUMMARY {"step": "speed", "input_len": 512, "output_len": 128, "prompts": 64, "seconds": 95.35, "tokens_in": 32768, "tokens_out": 8192, "tok_s": 429.6, "last_first_token_s": 34.8}
+  SUMMARY {"step": "speed", "input_len": 512, "output_len": 128, "prompts": 256, "seconds": 312.98, "tokens_in": 131072, "tokens_out": 32768, "tok_s": 523.5, "last_first_token_s": 244.5}
+  SUMMARY {"step": "letter", "n": 2000, "right": 1468, "accuracy": 0.734, "seconds": 353.9, "tokens_in": 324393, "tokens_out": 2000, "no_answer": 0, "cut_off": 2000}
+  SUMMARY {"step": "gsm8k", "n": 200, "right": 193, "accuracy": 0.965, "seconds": 270.4, "tokens_in": 26391, "tokens_out": 35193, "no_answer": 0, "cut_off": 2}
+  SUMMARY {"step": "low", "n": 400, "right": 363, "accuracy": 0.9075, "seconds": 561.9, "tokens_in": 64359, "tokens_out": 37299, "no_answer": 3, "cut_off": 3}
+  SUMMARY {"step": "agree", "texts": 300, "positions": 34926, "seconds": 148.8}
+  SUMMARY {"step": "letter2", "n": 400, "right": 311, "accuracy": 0.7775, "seconds": 78.9, "tokens_in": 64759, "tokens_out": 400, "no_answer": 0, "cut_off": 400}
+  ALL STEPS DONE
+2026-12-27T08:52:15Z ARM fp8 start
+2026-12-27T09:28:35Z triage fp8 start
+2026-12-27T09:43:10Z triage fp8 rc=0: 09:43:10 done in 875 s
+2026-12-27T09:43:18Z ARM fp8 rc=0 {"arm": "fp8", "min_available_gib": 67, "max_anon_gib": 87}
+  SUMMARY {"step": "load", "seconds": 163.7, "max_num_seqs": 256}
+  SUMMARY {"step": "sanity", "right": 3, "n": 3, "texts": ["42", "Paris", "**32**\n\nEach number is double the previous one (powers of 2: 2\u00b9, 2"]}
+  SUMMARY {"step": "speed", "input_len": 512, "output_len": 1, "prompts": 64, "seconds": 41.88, "tokens_in": 32768, "tokens_out": 64, "tok_s": 783.9, "last_first_token_s": 41.87}
+  SUMMARY {"step": "speed", "input_len": 512, "output_len": 128, "prompts": 64, "seconds": 95.26, "tokens_in": 32768, "tokens_out": 8192, "tok_s": 430.0, "last_first_token_s": 41.75}
+  SUMMARY {"step": "speed", "input_len": 512, "output_len": 128, "prompts": 256, "seconds": 330.2, "tokens_in": 131072, "tokens_out": 32768, "tok_s": 496.2, "last_first_token_s": 268.82}
+  SUMMARY {"step": "letter", "n": 2000, "right": 1492, "accuracy": 0.746, "seconds": 426.1, "tokens_in": 324393, "tokens_out": 2000, "no_answer": 1, "cut_off": 2000}
+  SUMMARY {"step": "gsm8k", "n": 200, "right": 195, "accuracy": 0.975, "seconds": 282.0, "tokens_in": 26391, "tokens_out": 36563, "no_answer": 0, "cut_off": 4}
+  SUMMARY {"step": "low", "n": 400, "right": 361, "accuracy": 0.9025, "seconds": 541.4, "tokens_in": 64359, "tokens_out": 37897, "no_answer": 4, "cut_off": 4}
+  SUMMARY {"step": "agree", "texts": 300, "positions": 34926, "seconds": 169.8}
+  SUMMARY {"step": "letter2", "n": 400, "right": 312, "accuracy": 0.78, "seconds": 87.6, "tokens_in": 64759, "tokens_out": 400, "no_answer": 0, "cut_off": 400}
+  ALL STEPS DONE

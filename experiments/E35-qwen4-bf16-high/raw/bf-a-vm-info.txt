@@ -1,0 +1,11 @@
+vmSize Standard_E20ds_v6
+CPU(s):                                  20
+Model name:                              INTEL(R) XEON(R) PLATINUM 8573C
+BIOS Model name:                         INTEL(R) XEON(R) PLATINUM 8573C None CPU @ 2.3GHz
+Thread(s) per core:                      2
+Core(s) per socket:                      10
+Socket(s):                               1
+CPU(s) scaling MHz:                      77%
+NUMA node(s):                            1
+               total        used        free      shared  buff/cache   available
+Mem:             157           1         155           0           1         155

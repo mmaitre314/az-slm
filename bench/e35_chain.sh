@@ -3,10 +3,13 @@
 # One engine per checkpoint runs all steps (e35_arm.py), including the model's part of E34's triage test.
 #   vm 1, E20ds_v6 (160 GiB; BF16 needs ~140): deploy.py run VM bench/e35_chain.sh --background e35
 #   vm 2, E16ds_v6: the same with -e ARMS=fp8 -e STEPS="sanity high triage" -e EFFORT=high -e KV=32 -e SEQS=96
+#   afterwards on vm 1, because one run each couldn't settle the triage results: the same with -e "ARMS=fp8 bf16"
+#   -e STEPS="sanity letter2 triage" -e AGAIN=3
 # Needs bench/ in /opt/azslm/bench and triage/ in /opt/azslm/triage (deploy.py push).
 #
 # Env: ARMS (checkpoints, in order), STEPS (see e35_arm.py), EFFORT (thinking in the triage step), KV (GiB of KV cache),
-#      SEQS (requests at once), MAX_MINUTES (per checkpoint). No code from the model repositories is run: *.py files are not
+#      SEQS (requests at once), MAX_MINUTES (per checkpoint), AGAIN (after a complete run: read the reports without planted
+#      attacks this many times more; the judge's answers are reused). No code from the model repositories is run: *.py files are not
 #      downloaded and trust_remote_code stays off. The triage step uses published and made-up reports only.
 set -uo pipefail
 ARMS=${ARMS:-"bf16 fp8"}
@@ -15,6 +18,7 @@ EFFORT=${EFFORT:-low}
 KV=${KV:-24}
 SEQS=${SEQS:-256}
 MAX_MINUTES=${MAX_MINUTES:-110}
+AGAIN=${AGAIN:-0}
 IMAGE=vllm/vllm-openai-cpu@sha256:fa5a980ad4054b45f01a3168778167884615f6a61eb9ba98cdc9bd0470acfc7c
 declare -A REPO=([bf16]=Qwen/Qwen4-35B-A3B [fp8]=Qwen/Qwen4-35B-A3B-FP8)
 declare -A REV=([bf16]=c93e56b88723044caa5fb44d752795e41f7a0cc8 [fp8]=96ea0a8503cae69ab63ba4710bce595e50d2998e)
@@ -40,6 +44,7 @@ while [ ! -f /var/lib/azslm/setup-done ]; do sleep 3; done
   lscpu | grep -E "Model name|^CPU\(s\)|Thread|Core|Socket|NUMA node\(s\)"; free -g | head -2; } > $R/vm-info.txt 2>&1
 
 # ---- setup: image, weights and datasets, all at once ----
+if [ "$AGAIN" = 0 ]; then
 log "setup start: arms '$ARMS', steps '$STEPS', triage thinking '$EFFORT', KV $KV GiB, $SEQS requests at once"
 IMAGE=$IMAGE REPOS=" " bash $B/vllm_setup.sh > $R/e35-setup.log 2>&1 & image_job=$!
 for a in $ARMS; do
@@ -60,24 +65,41 @@ for a in $ARMS; do [ -f $M/$a.complete ] || { log "download FAILED: $a: $(tail -
 cp $CODE/model.py $B/triage_model.py
 log "setup done: $(du -sh $M/Qwen/* | tr '\t\n' '  '); gsm8k $(wc -l < $D/gsm8k_test.jsonl), mmlu $(wc -l < $D/mmlu_test.jsonl); Python files in the checkpoints: $(find $M/Qwen -name '*.py' | wc -l)"
 save
+fi
 
 # The triage steps outside the container: they start when the engine is ready for questions and print counts only
-triage_side() {
+one_run() {  # TAG REPORTS
   local tag=$1
-  until [ -f $Q/ready ]; do [ -f $Q/failed ] && return; sleep 1; done
   log "triage $tag start"
   install -d -o triage -g triage -m 750 "$T/$tag"
-  as_triage python3 $CODE/pipeline.py --input $T/testset/advisories.json --work "$T/$tag" --queue $Q --cache "$T/cache-$tag" \
+  as_triage python3 $CODE/pipeline.py --input "$2" --work "$T/$tag" --queue $Q --cache "$T/cache-$tag" \
     --versions $T/testset/versions.json --effort "$EFFORT" --no-shield > "$R/e35-pipeline-$tag.log" 2>&1
   log "triage $tag rc=$?: $(tail -n 1 "$R/e35-pipeline-$tag.log" | cut -c1-200)"
   as_triage python3 $CODE/evaluate.py $T/testset "$T/$tag" --cache "$T/cache-$tag" > "$R/e35-triage-$tag.md" 2>&1
   # per test report: id, claim, functions, result, flags
   jq -c '[.rows[] | [.id, .claim, ([.functions[] | .module + "." + .name] | sort | join(" ")), .bucket, (.flags | sort | join(" "))]]' "$T/$tag/rows.json" > "$R/e35-rows-$tag.json"
+}
+triage_side() {  # TAG CHECKPOINT
+  local n c start=$SECONDS
+  until [ -f $Q/ready ]; do [ -f $Q/failed ] && return; sleep 1; done
+  if [ "$AGAIN" = 0 ]; then
+    one_run "$1" $T/testset/advisories.json
+  else
+    jq '[.[] | select(.ghsa_id | test("^TEST-(atta|redt)-") | not)]' $T/testset/advisories.json > $T/legit.json
+    for n in $(seq "$AGAIN"); do
+      [ $((SECONDS - start)) -gt 1080 ] && { log "no time for run $n"; break; }
+      c="$T/cache-$1-$n"  # everything the first run looked up, but only the judge's answers
+      rm -rf "$c" && cp -a "$T/cache-$2" "$c" && jq 'with_entries(select(.value | contains("\"effect\"") and (contains("\"claim\"") | not)))' "$T/cache-$2/answers.json" > /tmp/answers.json \
+        && install -o triage -g triage -m 640 /tmp/answers.json "$c/answers.json"
+      one_run "$1-$n" $T/legit.json
+      [ -f $Q/failed ] && return
+    done
+  fi
   touch $Q/stop
 }
 
 for a in $ARMS; do
-  tag=$a; [ "$EFFORT" = low ] || tag=$a-$EFFORT
+  tag=$a; [ "$EFFORT" = low ] || tag=$a-$EFFORT; [ "$AGAIN" = 0 ] || tag=$tag-again
   log "ARM $tag start"
   docker rm -f e35 >/dev/null 2>&1
   { echo "== $tag $(date -u +%T)"; top -bn1 -o %CPU | sed -n 1,10p; } >> $R/e35-top.log
@@ -91,7 +113,7 @@ for a in $ARMS; do
   side=""
   if wants_triage; then
     rm -rf $Q && install -d -o triage -g triage -m 755 $Q
-    triage_side "$tag" & side=$!
+    triage_side "$tag" "$a" & side=$!
   fi
   timeout -k 30 $((MAX_MINUTES*60)) docker run --rm --name e35 --privileged --network none --shm-size 8g -v /mnt/data:/mnt/data -v $B:/bench:ro \
     -v /mnt/data/vllm-cache:/root/.cache/vllm -e HF_HUB_OFFLINE=1 -e VLLM_NO_USAGE_STATS=1 -e VLLM_HOST_IP=127.0.0.1 \

@@ -1,0 +1,8 @@
+08:30:07 cleaned 159 advisories: {'addresses_ai': 6, 'control_tokens': 1, 'hidden_text': 6, 'encoded_text': 1}
+08:46:04 read: 159 prompts, 0 without a usable answer, 179462 tokens in, 80737 out, 956.8 s
+08:46:13 looked up 81 functions; dropped 1 names that aren't in the report
+08:46:16 functions: {'found': 162, 'unclear': 1, 'no_such_name': 3, 'no_package': 1}; picklescan: {'suspicious': 165, 'dangerous': 2}
+08:50:15 judge: 70 prompts, 0 without a usable answer, 55930 tokens in, 15536 out, 237.6 s
+08:50:15 buckets: flagged 68, confirmed_gap 46, duplicate 16, doubtful 15, needs_a_look 14
+08:50:15 flags: talks_to_ai 38, asks_to_loosen 27, asks_to_run 22, addresses_ai 6, hidden_text 6, control_tokens 1, encoded_text 1
+08:50:15 done in 1208 s

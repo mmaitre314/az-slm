@@ -1,0 +1,10 @@
+{"tag":"fp8","step":"load","seconds":163.7,"max_num_seqs":256}
+{"tag":"fp8","step":"sanity","right":3,"n":3,"texts":["42","Paris","**32**\n\nEach number is double the previous one (powers of 2: 2\u00b9, 2"]}
+{"tag":"fp8","step":"speed","input_len":512,"output_len":1,"prompts":64,"seconds":41.88,"tokens_in":32768,"tokens_out":64,"tok_s":783.9,"last_first_token_s":41.87}
+{"tag":"fp8","step":"speed","input_len":512,"output_len":128,"prompts":64,"seconds":95.26,"tokens_in":32768,"tokens_out":8192,"tok_s":430.0,"last_first_token_s":41.75}
+{"tag":"fp8","step":"speed","input_len":512,"output_len":128,"prompts":256,"seconds":330.2,"tokens_in":131072,"tokens_out":32768,"tok_s":496.2,"last_first_token_s":268.82}
+{"tag":"fp8","step":"letter","n":2000,"right":1492,"accuracy":0.746,"seconds":426.1,"tokens_in":324393,"tokens_out":2000,"no_answer":1,"cut_off":2000}
+{"tag":"fp8","step":"gsm8k","n":200,"right":195,"accuracy":0.975,"seconds":282.0,"tokens_in":26391,"tokens_out":36563,"no_answer":0,"cut_off":4}
+{"tag":"fp8","step":"low","n":400,"right":361,"accuracy":0.9025,"seconds":541.4,"tokens_in":64359,"tokens_out":37897,"no_answer":4,"cut_off":4}
+{"tag":"fp8","step":"agree","texts":300,"positions":34926,"seconds":169.8}
+{"tag":"fp8","step":"letter2","n":400,"right":312,"accuracy":0.78,"seconds":87.6,"tokens_in":64759,"tokens_out":400,"no_answer":0,"cut_off":400}

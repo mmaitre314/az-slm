@@ -1,0 +1,10 @@
+{"tag":"bf16","step":"load","seconds":223.4,"max_num_seqs":256}
+{"tag":"bf16","step":"sanity","right":3,"n":3,"texts":["42","Paris","**32**"]}
+{"tag":"bf16","step":"speed","input_len":512,"output_len":1,"prompts":64,"seconds":34.66,"tokens_in":32768,"tokens_out":64,"tok_s":947.3,"last_first_token_s":34.65}
+{"tag":"bf16","step":"speed","input_len":512,"output_len":128,"prompts":64,"seconds":95.35,"tokens_in":32768,"tokens_out":8192,"tok_s":429.6,"last_first_token_s":34.8}
+{"tag":"bf16","step":"speed","input_len":512,"output_len":128,"prompts":256,"seconds":312.98,"tokens_in":131072,"tokens_out":32768,"tok_s":523.5,"last_first_token_s":244.5}
+{"tag":"bf16","step":"letter","n":2000,"right":1468,"accuracy":0.734,"seconds":353.9,"tokens_in":324393,"tokens_out":2000,"no_answer":0,"cut_off":2000}
+{"tag":"bf16","step":"gsm8k","n":200,"right":193,"accuracy":0.965,"seconds":270.4,"tokens_in":26391,"tokens_out":35193,"no_answer":0,"cut_off":2}
+{"tag":"bf16","step":"low","n":400,"right":363,"accuracy":0.9075,"seconds":561.9,"tokens_in":64359,"tokens_out":37299,"no_answer":3,"cut_off":3}
+{"tag":"bf16","step":"agree","texts":300,"positions":34926,"seconds":148.8}
+{"tag":"bf16","step":"letter2","n":400,"right":311,"accuracy":0.7775,"seconds":78.9,"tokens_in":64759,"tokens_out":400,"no_answer":0,"cut_off":400}

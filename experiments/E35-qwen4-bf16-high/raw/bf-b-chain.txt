@@ -1,0 +1,10 @@
+2026-12-27T07:59:07Z setup start: arms 'fp8', steps 'sanity high triage', triage thinking 'high', KV 32 GiB, 96 requests at once
+2026-12-27T08:00:43Z setup done: 57G /mnt/data/models/Qwen/Qwen4-35B-A3B-FP8 ; gsm8k 1319, mmlu 14042; Python files in the checkpoints: 0
+2026-12-27T08:00:43Z ARM fp8-high start
+2026-12-27T08:30:07Z triage fp8-high start
+2026-12-27T08:50:15Z triage fp8-high rc=0: 08:50:15 done in 1208 s
+2026-12-27T08:50:22Z ARM fp8-high rc=0 {"arm": "fp8-high", "min_available_gib": 28, "max_anon_gib": 94}
+  SUMMARY {"step": "load", "seconds": 122.4, "max_num_seqs": 96}
+  SUMMARY {"step": "sanity", "right": 3, "n": 3, "texts": ["42", "Paris", "**32**\n\nEach number is double the previous one (powers of 2: 2\u00b9, 2"]}
+  SUMMARY {"step": "high", "n": 400, "right": 370, "accuracy": 0.925, "seconds": 1636.4, "tokens_in": 64359, "tokens_out": 99915, "no_answer": 2, "cut_off": 2}
+  ALL STEPS DONE
