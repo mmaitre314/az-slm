@@ -4,12 +4,16 @@
 | --- | --- |
 | Status | done for rounds 1–2 (2026-10-04 18:00 UTC); extended by the RESEARCH.md queue |
 | Owner | orchestrator |
-| Sources | E03, E05, E06, E09, E10, E12, E13, E16, E17, E18; decision jobs: E28–E32; Qwen4: E33 |
+| Sources | E03, E05, E06, E09, E10, E12, E13, E16, E17, E18; decision jobs: E28–E32; Qwen4: E33, E35 |
 
 > **Update 2026-12-23 ([E33](../E33-qwen4-moe-cpu/README.md)): Qwen4-35B-A3B-FP8 is now the cheapest generator, $0.91 per
 > million tokens** (512/128, 128–256 requests at once) against $2.39 for Qwen3.8-27B W8A8 on the same VM. Without
 > thinking it's better at GSM8K (96.5% vs 92.5%) and worse at MMLU (80.5% vs 87.25%); with light thinking it reaches
 > 91.75% on MMLU at 2.7× the 27B's cost per question. It needs a vLLM nightly CPU image and a 128 GiB VM.
+>
+> **Update 2026-12-27 ([E35](../E35-qwen4-bf16-high/README.md)): FP8 is good enough.** The full-size BF16 file answers equally
+> well at $0.88 per million tokens, but needs a 160 GiB VM. `high` thinking costs 2.4× as much per question as `low`
+> and gained 0.75 to 2.25 points on MMLU, too little to be sure of with 400 questions.
 
 ## Question
 
@@ -28,6 +32,7 @@ are what the same throughput would cost on an EA or pay-as-you-go subscription.
 | stack | configuration | VM | blended $/M, 512/128, on demand | Spot | quality evidence | source |
 | --- | --- | --- | ---: | ---: | --- | --- |
 | **vLLM nightly CPU, Qwen4-35B-A3B** | **FP8 (official), 256 prompts, 8 threads** | **E16ds_v6** | **0.91** | **0.18** | vs the 27B W8A8: GSM8K +4.0, MMLU −6.75 (no thinking) or +4.5 (light thinking) | E33 |
+| vLLM nightly CPU, Qwen4-35B-A3B | BF16 (official), 256 prompts, 10 threads | E20ds_v6 | 0.88 | 0.17 | = FP8 on GSM8K and MMLU | E35 |
 | vLLM 0.31.0 CPU | W8A8 (community), 64 prompts, 8 threads | E16ds_v6 | 2.39 | 0.47 | = BF16 on GSM8K; −2.75 points on MMLU (p = 0.035) | E18, E16 |
 | vLLM 0.31.0 CPU | W8A8, 64 prompts, 8 threads | E16ds_v7 (slow instance) | 3.47 | 0.67 | same | E17 |
 | vLLM 0.31.0 CPU | W8A8, 16 prompts | E16ds_v7 | 4.56 | 0.88 | same | E09 |
