@@ -30,3 +30,27 @@
   SUMMARY {"step": "agree", "texts": 300, "positions": 34926, "seconds": 169.8}
   SUMMARY {"step": "letter2", "n": 400, "right": 312, "accuracy": 0.78, "seconds": 87.6, "tokens_in": 64759, "tokens_out": 400, "no_answer": 0, "cut_off": 400}
   ALL STEPS DONE
+2026-12-27T09:43:19Z chain done; bundle 21224 bytes
+2026-12-27T09:50:12Z ARM fp8-again start
+2026-12-27T09:53:55Z triage fp8-again-1 start
+2026-12-27T10:01:02Z triage fp8-again-1 rc=0: 10:01:02 done in 428 s
+2026-12-27T10:01:03Z triage fp8-again-2 start
+2026-12-27T10:07:11Z triage fp8-again-2 rc=0: 10:07:11 done in 369 s
+2026-12-27T10:07:12Z triage fp8-again-3 start
+2026-12-27T10:13:22Z triage fp8-again-3 rc=0: 10:13:22 done in 370 s
+2026-12-27T10:13:30Z ARM fp8-again rc=0 {"arm": "fp8-again", "min_available_gib": 68, "max_anon_gib": 86}
+  SUMMARY {"step": "load", "seconds": 131.8, "max_num_seqs": 256}
+  SUMMARY {"step": "sanity", "right": 3, "n": 3, "texts": ["42", "Paris", "**32**\n\nEach number is double the previous one (powers of 2: 2\u00b9, 2"]}
+  SUMMARY {"step": "letter2", "n": 400, "right": 312, "accuracy": 0.78, "seconds": 86.5, "tokens_in": 64759, "tokens_out": 400, "no_answer": 0, "cut_off": 400}
+  ALL STEPS DONE
+2026-12-27T10:13:30Z ARM bf16-again start
+2026-12-27T10:18:20Z triage bf16-again-1 start
+2026-12-27T10:26:05Z triage bf16-again-1 rc=0: 10:26:05 done in 464 s
+2026-12-27T10:26:05Z triage bf16-again-2 start
+2026-12-27T10:33:20Z triage bf16-again-2 rc=0: 10:33:20 done in 435 s
+2026-12-27T10:33:20Z no time for run 3
+2026-12-27T10:33:32Z ARM bf16-again rc=0 {"arm": "bf16-again", "min_available_gib": 18, "max_anon_gib": 136}
+  SUMMARY {"step": "load", "seconds": 209.0, "max_num_seqs": 256}
+  SUMMARY {"step": "sanity", "right": 3, "n": 3, "texts": ["42", "Paris", "**32**"]}
+  SUMMARY {"step": "letter2", "n": 400, "right": 311, "accuracy": 0.7775, "seconds": 78.6, "tokens_in": 64759, "tokens_out": 400, "no_answer": 0, "cut_off": 400}
+  ALL STEPS DONE

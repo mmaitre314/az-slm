@@ -20,3 +20,25 @@ MiB Swap:      0.0 total,      0.0 free,      0.0 used. 158843.7 avail Mem
       1 root      20   0   22876  13268   8732 S   0.0   0.0   0:03.57 systemd
       2 root      20   0       0      0      0 S   0.0   0.0   0:00.01 kthreadd
       3 root      20   0       0      0      0 S   0.0   0.0   0:00.00 pool_wo+
+== fp8-again 09:50:12
+top - 09:50:12 up  1:53,  0 user,  load average: 0.09, 2.68, 6.62
+Tasks: 284 total,   1 running, 282 sleeping,   0 stopped,   1 zombie
+%Cpu(s):  0.0 us,  0.0 sy,  0.0 ni,100.0 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st 
+MiB Mem : 160961.2 total,  90924.5 free,   2170.6 used,  69228.8 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used. 158790.6 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+      1 root      20   0   22876  13316   8780 S   0.0   0.0   0:04.12 systemd
+      2 root      20   0       0      0      0 S   0.0   0.0   0:00.02 kthreadd
+      3 root      20   0       0      0      0 S   0.0   0.0   0:00.00 pool_wo+
+== bf16-again 10:13:30
+top - 10:13:30 up  2:16,  0 user,  load average: 8.82, 10.11, 9.28
+Tasks: 282 total,   1 running, 281 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  0.0 us,  0.0 sy,  0.0 ni,100.0 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st 
+MiB Mem : 160961.2 total,  90274.6 free,   2156.2 used,  69895.1 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used. 158805.0 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+      1 root      20   0   22876  13316   8780 S   0.0   0.0   0:04.40 systemd
+      2 root      20   0       0      0      0 S   0.0   0.0   0:00.02 kthreadd
+      3 root      20   0       0      0      0 S   0.0   0.0   0:00.00 pool_wo+

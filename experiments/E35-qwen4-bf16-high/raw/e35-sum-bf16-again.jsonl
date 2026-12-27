@@ -1,0 +1,3 @@
+{"tag":"bf16-again","step":"load","seconds":209.0,"max_num_seqs":256}
+{"tag":"bf16-again","step":"sanity","right":3,"n":3,"texts":["42","Paris","**32**"]}
+{"tag":"bf16-again","step":"letter2","n":400,"right":311,"accuracy":0.7775,"seconds":78.6,"tokens_in":64759,"tokens_out":400,"no_answer":0,"cut_off":400}
