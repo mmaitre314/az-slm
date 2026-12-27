@@ -1,0 +1,3 @@
+{"tag":"fp8-high","step":"load","seconds":122.4,"max_num_seqs":96}
+{"tag":"fp8-high","step":"sanity","right":3,"n":3,"texts":["42","Paris","**32**\n\nEach number is double the previous one (powers of 2: 2\u00b9, 2"]}
+{"tag":"fp8-high","step":"high","n":400,"right":370,"accuracy":0.925,"seconds":1636.4,"tokens_in":64359,"tokens_out":99915,"no_answer":2,"cut_off":2}
