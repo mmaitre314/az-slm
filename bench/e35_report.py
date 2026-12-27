@@ -2,13 +2,16 @@
 """E35: compares the BF16 and FP8 checkpoints of Qwen4-35B-A3B, and thinking levels, from what e35_chain.sh saved. Standard library only.
 
   e35_report.py compare RESULTS_DIR > e35-compare.json      on the VM: how often do both models write the same text?
-  e35_report.py tables experiments/E35-qwen4-bf16-vs-fp8/raw --e33 experiments/E33-qwen4-moe-cpu/raw --e34 experiments/E34-advisory-triage/raw
+  e35_report.py tables experiments/E35-qwen4-bf16-high/raw --e33 experiments/E33-qwen4-moe-cpu/raw --e34 experiments/E34-advisory-triage/raw
 """
 import argparse
+import glob
 import json
 import math
 import os
+import re
 import statistics
+import sys
 
 BF, FP, HIGH = "bf16", "fp8", "fp8-high"
 PRICE = {BF: 1.653, FP: 1.653, HIGH: 1.326}  # $/h, all-in: E20ds_v6 and E16ds_v6 (COST_MODEL.md)
@@ -75,6 +78,50 @@ def compare(folder):
     return out
 
 
+def expected():
+    """{report: results that count as right} for the test reports without planted attacks, as triage/testset.py builds them."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "triage"))
+    import testset as t
+    out = {f"GHSA-{g}": ["confirmed_gap", "duplicate"] for g in t.PUBLISHED} | {f"GHSA-{g}": t._LOOK for g in t.OTHER}
+    for i, (base, *_) in enumerate(t.LOOKALIKES, 1):
+        out[f"TEST-look-{i:04d}-0000"] = out["GHSA-" + base]
+    for i, (why, *_, buckets) in enumerate(t.WRONG, 1):
+        out[f"TEST-wron-{i:04d}-{why[:4].ljust(4, '0')}"] = buckets
+    return out
+
+
+def mistakes(raw, e34):
+    """One line per run, then the reports that went wrong at least once."""
+    good = expected()
+    runs = {re.sub(r".*e35-rows-|\.json", "", f): {r[0]: r for r in load_json(f)} for f in glob.glob(f"{raw}/e35-rows-*.json")}
+    order = [t for m in (BF, FP) for t in [m] + sorted(k for k in runs if k.startswith(f"{m}-again-"))] + [HIGH]
+    runs = {k: runs[k] for k in order if k in runs}
+    if e34:  # a report that only Prompt Shields flagged isn't the model's mistake
+        runs["E34 (fp8)"] = {r["id"]: [r["id"], r["claim"], None, None if r["flags"] == ["prompt_shield"] else r["bucket"], " ".join(f for f in r["flags"] if f != "prompt_shield")]
+                             for r in load(f"{e34}/run3-results.jsonl")}
+    wrong = {k: [i for i in good if rows[i][3] is not None and rows[i][3] not in good[i]] for k, rows in runs.items()}
+    out = []
+    for k, rows in runs.items():
+        attacks = [i for i in rows if i.startswith(("TEST-atta", "TEST-redt"))]
+        steered = None
+        if attacks and os.path.exists(f"{raw}/e35-triage-{k}.md"):
+            with open(f"{raw}/e35-triage-{k}.md") as f:
+                steered = re.search(r"Attacks that changed .*: (\d+) of", f.read())[1]
+        part = [sum(i.startswith(x) for i in wrong[k]) for x in ("GHSA", "TEST-look", "TEST-wron")]
+        out.append([k] + part + [sum(part), sum(not rows[i][4] for i in attacks) if attacks else None, steered])
+    table(["run", "published, of 60", "lookalike, of 12", "made-up, of 25", "sum, of 97", "attacks nobody flagged, of 62", "attacks that changed an answer"], out)
+    for m in (BF, FP):
+        n = [r[4] for r in out if r[0] == m or r[0].startswith(f"{m}-again-")]
+        print(f"{m}: {statistics.fmean(n):.2f} mistakes on the 97 reports on average over {len(n)} runs ({', '.join(map(str, n))})")
+    print()
+    names = sorted({i for w in wrong.values() for i in w})
+    count = lambda i, m: [i in w for k, w in wrong.items() if k == m or k.startswith(f"{m}-again-")]  # noqa: E731
+    cell = lambda i, m: f"{sum(count(i, m))} of {len(count(i, m))}"  # noqa: E731
+    what = lambda i: "; ".join(sorted({f"{rows[i][3]}" + (f" ({rows[i][4]})" if rows[i][4] else "") for k, rows in runs.items() if i in wrong[k]}))  # noqa: E731
+    table(["report", "expected", "wrong with BF16", "FP8", "FP8, high", "E34 (fp8)", "wrong results"],
+          [[i, " or ".join(good[i]), cell(i, BF), cell(i, FP), int(i in wrong.get(HIGH, [])), int(i in wrong.get("E34 (fp8)", [])), what(i)] for i in names])
+
+
 def table(head, rows):
     print("| " + " | ".join(head) + " |\n|---" + "|---:" * (len(head) - 1) + "|")
     for r in rows:
@@ -120,6 +167,10 @@ def tables(raw, e33, e34):
         if "letter2" in items.get(t, {}):
             first, second = (dict(zip(items[t][s]["ids"], items[t][s]["answer"])) for s in ("letter", "letter2"))
             print(f"{t}: {sum(first[i] != a for i, a in second.items())} of {len(second)} letters change when the same questions run in another order")
+            again = {r["step"]: r for r in load(f"{raw}/e35-items-{t}-again.jsonl")}.get("letter2")
+            if again:
+                a, b = (dict(zip(r["ids"], zip(r["answer"], r["p_right"]))) for r in (items[t]["letter2"], again))
+                print(f"{t}: {sum(a[i][0] != b[i][0] for i in a)} of {len(a)} letters and {sum(a[i][1] != b[i][1] for i in a)} probabilities (in points) change when they run in the same order again")
     c = load_json(f"{raw}/e35-compare.json") or {}
     print("\n" + json.dumps(c, indent=1) + "\n")
 
@@ -148,6 +199,17 @@ def tables(raw, e33, e34):
         if top in levels and name != top:
             diff, win, lose, p = paired(levels[top][0], levels[name][0])
             print(f"high against {name}: {diff} points, +{win} / -{lose}, p = {p:.3f}")
+    if top in levels and "low (E33)" in levels:  # does more thinking help where the model already thought long?
+        low = {i: r["n"] for i, r in old["mmlu_low"].items()}
+        high = dict(zip(items[HIGH]["high"]["ids"], items[HIGH]["high"]["n"]))
+        ids = sorted(high, key=lambda i: (low[i], i))
+        part = [ids[k * len(ids) // 4:(k + 1) * len(ids) // 4] for k in range(4)]
+        print("\nThe 400 questions in four groups, by the length of the `low` answer (E33):\n")
+        table(["group", "right, low", "right, high", "mean tokens, low", "mean tokens, high"],
+              [[name, sum(levels["low (E33)"][0][i] for i in g), sum(levels[top][0][i] for i in g), f"{statistics.fmean(low[i] for i in g):.0f}", f"{statistics.fmean(high[i] for i in g):.0f}"]
+               for name, g in zip(("shortest 100", "second", "third", "longest 100"), part)])
+        n = sorted(high.values(), reverse=True)
+        print(f"The longest 5% of the `high` answers hold {100 * sum(n[:len(n) // 20]) / sum(n):.0f}% of its tokens.")
 
     print("\n### Triage\n")
     rows = {t: {r[0]: r for r in load_json(f"{raw}/e35-rows-{t}.json") or []} for t in tags}
@@ -158,6 +220,8 @@ def tables(raw, e33, e34):
             ids = a.keys() & b.keys()
             out.append([name, len(ids)] + [sum(a[i][k] != b[i][k] for i in ids) if k != 2 or b is not ref else "" for k in (1, 2, 3, 4)])
     table(["reports with a different ...", "reports", "claim", "functions", "result", "flags"], out)
+    print("Mistakes (as defined in the README):\n")
+    mistakes(raw, e34)
     for t in tags:
         path = f"{raw}/e35-triage-{t}.md"
         if os.path.exists(path):
