@@ -75,6 +75,9 @@ run only asks the model what is new. `python3 triage/test_triage.py` runs the un
 ## Limits
 
 * The buckets are proposals. Nothing is closed, published or changed by this code.
+* Two runs on the same reports differ a little. Five runs on 97 test reports misplaced 5 to 11 of them, each time by showing
+  the maintainer a report that could have been sorted. A larger model file or more thinking doesn't change that
+  ([E35](../experiments/E35-qwen4-bf16-high/README.md)).
 * A new trick may go unflagged. That is why the table for assistants has no free text, not because the filters are
   complete.
 * `confirmed_gap` means "worth blocking", not "the proof of concept works": nothing is executed.

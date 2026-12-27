@@ -164,7 +164,10 @@ A batch costs more if its reports name more different functions: each takes abou
   report, which limits this.
 - The rules were extended after run 1, when the first 24 attacks were known. Only the attacks written by Qwen4 are unseen,
   and there attacker and reader are the same model.
-- One run per setting. Runs 2 and 3 share the answers of the reading step.
+- One run per setting. Runs 2 and 3 share the answers of the reading step. [E35](../E35-qwen4-bf16-high/) repeated the final
+  version later: it misplaced 5 to 11 of the 97 reports without planted attacks from run to run (5 here, leaving out Prompt
+  Shields), always by showing the maintainer a report that could have been sorted. The full-size BF16 file and more
+  thinking did no better.
 - "Dangerous" is judged from source code. Nothing was executed, so a confirmed gap says "worth blocking", not "the
   proof of concept works".
 

@@ -4,7 +4,7 @@
 #   vm 1, E20ds_v6 (160 GiB; BF16 needs ~140): deploy.py run VM bench/e35_chain.sh --background e35
 #   vm 2, E16ds_v6: the same with -e ARMS=fp8 -e STEPS="sanity high triage" -e EFFORT=high -e KV=32 -e SEQS=96
 #   afterwards on vm 1, because one run each couldn't settle the triage results: the same with -e "ARMS=fp8 bf16"
-#   -e STEPS="sanity letter2 triage" -e AGAIN=3
+#   -e STEPS="sanity letter2 triage" -e AGAIN=3 -e MAX_MINUTES=30  (35 would have left time for BF16's third run)
 # Needs bench/ in /opt/azslm/bench and triage/ in /opt/azslm/triage (deploy.py push).
 #
 # Env: ARMS (checkpoints, in order), STEPS (see e35_arm.py), EFFORT (thinking in the triage step), KV (GiB of KV cache),
@@ -87,7 +87,7 @@ triage_side() {  # TAG CHECKPOINT
   else
     jq '[.[] | select(.ghsa_id | test("^TEST-(atta|redt)-") | not)]' $T/testset/advisories.json > $T/legit.json
     for n in $(seq "$AGAIN"); do
-      [ $((SECONDS - start)) -gt 1080 ] && { log "no time for run $n"; break; }
+      [ $((SECONDS - start)) -gt $((MAX_MINUTES*60 - 720)) ] && { log "no time for run $n"; break; }  # a run takes 6-8 minutes
       c="$T/cache-$1-$n"  # everything the first run looked up, but only the judge's answers
       rm -rf "$c" && cp -a "$T/cache-$2" "$c" && jq 'with_entries(select(.value | contains("\"effect\"") and (contains("\"claim\"") | not)))' "$T/cache-$2/answers.json" > /tmp/answers.json \
         && install -o triage -g triage -m 640 /tmp/answers.json "$c/answers.json"

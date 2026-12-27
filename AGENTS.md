@@ -114,6 +114,8 @@ ARM conventions:
   `language_model_only`, and `tokenizer_mode="hf"` with the checkpoint's `tokenizer-compat/`, or chat fails without
   repository code. When a model thinks, keep `skip_special_tokens=False`: vLLM otherwise drops `</think>` and the
   answer is glued to the reasoning.
+- Qwen4 in BF16 (E35) answers no better than FP8 and is as fast, but needs 137 GiB: an E20 size, whose 20 vCPUs are the
+  whole regional quota of a VM family. FP8's answers change a little with what else is in the batch.
 
 ## Advisory triage
 
@@ -136,6 +138,8 @@ orders to an AI, so for reports that aren't published:
   results after every step, and commit fetched results right away.
 - Identical VM sizes vary: two E16ds_v7 instances differed by 9–25% on the same llama.cpp runs
   (E08). Compare configurations on the same VM, or include a reference run on each VM.
+- Quality varies too: the same model misplaced 5 to 11 of 97 test reports from run to run (E35). Pair by question, and
+  repeat a run before believing a difference of a few items.
 - Being Owner doesn't include reading or writing blobs; that needs a role such as Storage Blob Data Contributor.
 - Azure Policy installs Microsoft Defender for Endpoint and monitoring agents on every VM. Check
   `top` before measuring, and note it.
