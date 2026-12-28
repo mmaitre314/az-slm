@@ -161,6 +161,44 @@ for r in rows["shared text"]:
 table("Writing: all requests share one text", ["requests", "tokens", "s per step, vLLM", "tok/s", "search s", "s per step, AMX", "tok/s", "search s", "faster"],
       [(n, f"{c:,}", p["vllm"]["model_s"], p["vllm"]["tok_s"], p["vllm"]["scan_s"], p["amx"]["model_s"], p["amx"]["tok_s"], p["amx"]["scan_s"], f"{p['vllm']['model_s'] / p['amx']['model_s']:.2f}×") for (n, c), p in sorted(pairs.items()) if len(p) == 2])
 
+# ---- whole jobs, calculated: reading at the speed of one text of that length, then writing at the step time measured for that many requests ----
+def reading(vm):  # seconds to read a text of n tokens with vLLM's search
+    if vm in {s["vm"] for s in steps}:
+        points = [(s["depth"] + n / 2, own / n) for s in steps if s["vm"] == vm and s["mode"] == "check" for n, _, own in [undisturbed([x for x in steps if x["vm"] == vm])[s["stage"], s["depth"]]]]
+    else:
+        points = [(r["depth"] + 4000, r["ms_per_token"] / 1000) for r in rows["read"] if r["vm"] == vm and r["search"] == "vllm" and r["tokens"] == 8000]
+    return lambda n: sum(at(points, x + n / 400) * n / 200 for x in (n * i / 200 for i in range(200)))
+
+
+writes = collections.defaultdict(lambda: collections.defaultdict(list))
+for r in rows["write"]:
+    if r["search"] == "vllm":
+        writes[r["vm"], r["requests"]][r["context"]].append(r["step_s"])
+out = []
+for vm in folders:
+    for prompt, many in ((740, 608), (6_500, 256), (17_380, 128), (39_140, 64), (82_020, 32), (270_180, 10), (522_500, 5), (1_047_500, 2)):
+        if (vm, many) not in writes or (vm, 1) not in writes or len(writes[vm, 1]) < 3:
+            continue
+        read = reading(vm)(prompt)
+        step = lambda n: at([(c, sum(v) / len(v)) for c, v in writes[vm, n].items()], prompt + 250) if len(writes[vm, n]) > 1 else sum(sum(v) / len(v) for v in writes[vm, n].values())
+        one, full = read + 500 * step(1), read + 500 * step(many) / many
+        out.append((vm, f"{prompt:,}", round(read, 1), round(500 * step(1), 1), f"{one / 3600 * usd * 1000:.2f}", many, round(500 * step(many) / many, 1), f"{full / 3600 * usd * 1000:.2f}", f"{one / full:.2f}×", f"{100 * read / full:.0f}%"))
+table("Whole jobs, calculated: a prompt and an answer of 500 tokens (vLLM's search)",
+      ["VM", "prompt tokens", "reading, s", "writing alone, s", "$ per 1,000 requests, one at a time", "as many as fit", "writing, s per request", "$ per 1,000 requests, together", "cheaper", "share of reading"], out)
+
+out = []
+for (vm, n), cases in sorted(writes.items()):
+    points = [(c, sum(v) / len(v)) for c, v in cases.items()]
+    longest = max(c for c, _ in points)
+    if len(points) < 2 or longest < 7000:
+        continue
+    answer = min(262144, longest - 1000)
+    seconds = sum(at(points, 1000 + answer * (i + 0.5) / 500) * answer / 500 for i in range(500))
+    hour = next(i for i in range(1, answer) if sum(at(points, 1000 + i * (j + 0.5) / 20) * i / 20 for j in range(20)) > 3600) if seconds > 3600 else None
+    out.append((vm, n, f"{answer:,}", round(seconds / 3600, 1), f"{seconds / 3600 * usd:.2f}", cost(n * answer / seconds), f"{hour:,}" if hour else None))
+table("Long answers, calculated: every request writes until its context is full, or 262,144 tokens, after a prompt of 1,000 tokens (vLLM's search)",
+      ["VM", "requests", "tokens each", "hours", "USD", "$/M", "tokens each in the first hour"], out)
+
 for d in folders:
     for name in sorted(os.listdir(os.path.join(raw, d))):
         if re.match(r"e37-profile-", name):
