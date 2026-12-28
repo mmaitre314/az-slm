@@ -1,46 +1,57 @@
 #!/usr/bin/env python3
-"""E36: chart of tokens per second by requests in the batch, as SVG.   e36_chart.py RAW_DIR OUT.svg"""
+"""E36: chart of tokens per second by tokens computed in one step, for prefill and decode, as SVG.   e36_chart.py RAW_DIR OUT.svg"""
 import json
 import math
 import sys
 
 rows = [r for r in map(json.loads, open(f"{sys.argv[1]}/e36-steps.jsonl")) if "tag" not in r]
-prefill = [(r["prompts"], r["tok_s"]) for r in rows if r["kind"] == "prefill" and r["length"] == 512]
+prefill = sorted((r["tokens"], r["tok_s"], r["prompts"]) for r in rows if r["kind"] == "prefill")
 decode = {r["requests"]: r["tok_s"] for r in rows if r["kind"] == "decode"}
 for r in rows:  # beyond the ladder: the largest whole job, while all its requests write
     if r["kind"] == "job" and r["requests"] > max(decode) and r["decode_tok_s"]:
         decode[r["requests"]] = r["decode_tok_s"]
-decode = sorted(decode.items())
+decode = sorted((n, v, n) for n, v in decode.items())
 
-W, H, L, R, T, B = 760, 430, 56, 24, 84, 58
-INK, SOFT, GRID, AXIS = "#191919", "#666666", "#ececec", "#c9c9c9"
-last = max(decode[-1][0], prefill[-1][0])
-top = math.ceil(max(v for _, v in prefill + decode) * 1.08 / 100) * 100
-X = lambda n: L + 10 + (W - L - R - 34) * math.log2(n) / math.log2(last)
+W, H, L, R, T, B = 760, 440, 56, 28, 84, 60
+INK, SOFT, GRID, AXIS, BLUE, ORANGE = "#191919", "#666666", "#ececec", "#c9c9c9", "#257de0", "#f47230"
+last, top = prefill[-1][0], math.ceil(max(v for _, v, _ in prefill) * 1.08 / 100) * 100
+X = lambda n: L + 12 + (W - L - R - 24) * math.log2(n) / math.log2(last)
 Y = lambda v: H - B - (H - B - T) * v / top
+many = lambda n, word: f"{n:,} {word}{'' if n == 1 else 's'}"
+
+
+def text(x, y, s, size=12, color=INK, anchor="start", weight=400):
+    return f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" fill="{color}" text-anchor="{anchor}" font-weight="{weight}">{s}</text>'
+
+
 out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-labelledby="t d" '
        'font-family="system-ui, -apple-system, \'Segoe UI\', Helvetica, Arial, sans-serif">',
-       '<title id="t">Tokens per second by batch size</title>',
-       '<desc id="d">' + "; ".join(f"{name}: " + ", ".join(f"{n} requests {v:.0f} tokens per second" for n, v in pts) for name, pts in (("Prefill", prefill), ("Decode", decode))) + "</desc>",
+       '<title id="t">Tokens per second by the number of tokens computed in one step</title>',
+       '<desc id="d">Prefill: ' + ", ".join(f"{n} tokens {v:.0f}" for n, v, _ in prefill) + ". Decode: " + ", ".join(f"{many(n, 'request')} {v:.0f}" for n, v, _ in decode) + "</desc>",
        f'<rect width="{W}" height="{H}" fill="#ffffff"/>',
-       f'<text x="{L - 40}" y="30" font-size="17" font-weight="600" fill="{INK}">Reading prompts hardly needs a batch, writing answers does</text>',
-       f'<text x="{L - 40}" y="51" font-size="13" fill="{SOFT}">Tokens per second, Qwen4-35B-A3B FP8 on 8 CPU cores (Standard_E16ds_v6), prompts of 512 tokens</text>']
-step = 100 if top <= 800 else 200
-for v in range(0, top + 1, step):
-    out.append(f'<line x1="{L}" x2="{W - R}" y1="{Y(v):.1f}" y2="{Y(v):.1f}" stroke="{AXIS if v == 0 else GRID}" stroke-width="1"/>'
-               f'<text x="{L - 8}" y="{Y(v) + 4:.1f}" font-size="12" fill="{SOFT}" text-anchor="end">{v}</text>')
-ticks = [n for n in (1, 2, 4, 8, 16, 32, 64, 128, 256) if n <= last] + ([last] if last > 256 else [])
-for n in ticks:
-    out.append(f'<text x="{X(n):.1f}" y="{H - B + 20}" font-size="12" fill="{SOFT}" text-anchor="middle">{n}</text>')
-out.append(f'<text x="{(L + W - R) / 2:.0f}" y="{H - 12}" font-size="13" fill="{SOFT}" text-anchor="middle">Requests in the batch</text>')
-for name, pts, color, at, shift in (("Reading prompts (prefill)", prefill, "#257de0", 8, 32), ("Writing answers (decode)", decode, "#f47230", 4, -44)):
-    out.append(f'<polyline points="{" ".join(f"{X(n):.1f},{Y(v):.1f}" for n, v in pts)}" fill="none" stroke="{color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>')
-    out += [f'<circle cx="{X(n):.1f}" cy="{Y(v):.1f}" r="4.5" fill="{color}" stroke="#ffffff" stroke-width="2"/>' for n, v in pts]
-    for n, v in pts:
-        if n in (1, 64, 128, 256, last):
-            out.append(f'<text x="{X(n):.1f}" y="{Y(v) - 12:.1f}" font-size="12" font-weight="600" fill="{INK}" text-anchor="middle">{v:.0f}</text>')
-    x, y = X(at), Y(dict(pts)[at]) + shift  # the name, next to a coloured line key
-    out.append(f'<line x1="{x - 14:.1f}" x2="{x + 4:.1f}" y1="{y - 4:.1f}" y2="{y - 4:.1f}" stroke="{color}" stroke-width="3" stroke-linecap="round"/>'
-               f'<text x="{x + 11:.1f}" y="{y:.1f}" font-size="13" fill="{INK}">{name}</text>')
+       text(L - 40, 30, "What counts is how many tokens share a step", 17, weight=600),
+       text(L - 40, 51, "Tokens per second, Qwen4-35B-A3B FP8 on 8 CPU cores (Standard_E16ds_v6)", 13, SOFT)]
+for v in range(0, top + 1, 100):
+    out.append(f'<line x1="{L}" x2="{W - R}" y1="{Y(v):.1f}" y2="{Y(v):.1f}" stroke="{AXIS if v == 0 else GRID}" stroke-width="1"/>' + text(L - 8, Y(v) + 4, v, color=SOFT, anchor="end"))
+out += [text(X(4 ** k), H - B + 20, f"{4 ** k:,}", color=SOFT, anchor="middle") for k in range(9) if 4 ** k <= last]
+out.append(text((L + W - R) / 2, H - 12, "Tokens computed in one step", 13, SOFT, "middle"))
+for pts, color in ((prefill, BLUE), (decode, ORANGE)):
+    out.append(f'<polyline points="{" ".join(f"{X(n):.1f},{Y(v):.1f}" for n, v, _ in pts)}" fill="none" stroke="{color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>')
+    out += [f'<circle cx="{X(n):.1f}" cy="{Y(v):.1f}" r="4.5" fill="{color}" stroke="#ffffff" stroke-width="2"/>' for n, v, _ in pts]
+best = max(prefill, key=lambda r: r[1])[0]
+for n, v, k in prefill:  # selected values: the best one above the line, others below it
+    if n == best:
+        out.append(text(X(n), Y(v) - 13, f"{many(k, 'prompt')}: {v:.0f}", anchor="middle"))
+    elif n == last:
+        out.append(text(X(n) + 6, Y(v) + 22, f"{many(k, 'prompt')}: {v:.0f}", anchor="end"))
+    elif n in (512, 4096):
+        out.append(text(X(n) + 8, Y(v) + 17, f"{many(k, 'prompt')}{' of 512 tokens' if k == 1 else ''}: {v:.0f}"))
+for n, v, k in decode:
+    if n in (1, 64, 256):
+        out.append(text(X(n) + (0 if n == 1 else 8), Y(v) + (-12 if n == 1 else 17), f"{many(k, 'request')}: {v:.0f}"))
+    elif n == decode[-1][0]:
+        out.append(text(X(n) + 10, Y(v) + 3, f"{many(k, 'request')}: {v:.0f}"))
+for x, y, color, name in ((X(16) - 34, Y(330), BLUE, "Reading prompts (prefill)"), (L + 12, Y(145), ORANGE, "Writing answers (decode)")):
+    out.append(f'<line x1="{x:.1f}" x2="{x + 18:.1f}" y1="{y - 4:.1f}" y2="{y - 4:.1f}" stroke="{color}" stroke-width="3" stroke-linecap="round"/>' + text(x + 25, y, name, 13, weight=600))
 out.append("</svg>")
 open(sys.argv[2], "w").write("\n".join(out) + "\n")

@@ -1,0 +1,12 @@
+{"test": "vllm", "threads": 8, "rows": 1, "tflops": 0.085, "weights_gb_s": 84.9}
+{"test": "vllm", "threads": 8, "rows": 2, "tflops": 0.145, "weights_gb_s": 72.3}
+{"test": "vllm", "threads": 8, "rows": 4, "tflops": 0.237, "weights_gb_s": 59.3}
+{"test": "vllm", "threads": 8, "rows": 8, "tflops": 0.812, "weights_gb_s": 101.5}
+{"test": "vllm", "threads": 8, "rows": 16, "tflops": 1.615, "weights_gb_s": 101.0}
+{"test": "vllm", "threads": 8, "rows": 32, "tflops": 2.589, "weights_gb_s": 80.9}
+{"test": "vllm", "threads": 8, "rows": 64, "tflops": 3.316, "weights_gb_s": 51.8}
+{"test": "vllm", "threads": 8, "rows": 128, "tflops": 4.846, "weights_gb_s": 37.9}
+{"test": "vllm", "threads": 8, "rows": 256, "tflops": 6.231, "weights_gb_s": 24.3}
+{"test": "vllm", "threads": 8, "rows": 512, "tflops": 7.247, "weights_gb_s": 14.2}
+{"test": "vllm", "threads": 8, "rows": 1024, "tflops": 8.161, "weights_gb_s": 8.0}
+{"test": "vllm", "threads": 8, "rows": 2048, "tflops": 8.637, "weights_gb_s": 4.2}

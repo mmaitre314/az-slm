@@ -1,0 +1,57 @@
+2026-12-28T13:39:27Z setup start
+2026-12-28T13:41:45Z setup done: 57G, Python files in the checkpoint: 0
+2026-12-28T13:41:45Z hw start
+2026-12-28T13:42:14Z hw done: 52 measurements
+2026-12-28T13:42:14Z ARM decode start
+2026-12-28T14:12:52Z ARM decode rc=0 {"arm": "decode", "cache_gib": 54, "min_available_gib": 7, "max_anon_gib": 116}
+  (EngineCore pid=114) INFO 12-28 13:44:16 [kv_cache_utils.py:1200] CPU KV cache size: 406,698 tokens, Maximum concurrency for 1,024 tokens per request: 397.17x
+  SUMMARY {"kind": "engine", "steps": "jobs ladder", "budget": 16384, "seqs": 512, "load_s": 159.6, "fit": 397, "blocks": 2383, "block_tokens": 1024, "corpus": 249770}
+  SUMMARY {"kind": "job", "requests": 2, "together": 2, "seconds": 18.06, "tok_s": 70.9, "all_begun_s": 2.58, "first_end_s": 18.06, "steps": 128, "full_steps": 127, "full_s": 15.476, "decode_tok_s": 16.41}
+  SUMMARY {"kind": "job", "requests": 1, "together": 1, "seconds": 14.59, "tok_s": 43.9, "all_begun_s": 1.6, "first_end_s": 14.59, "steps": 128, "full_steps": 127, "full_s": 12.988, "decode_tok_s": 9.78}
+  SUMMARY {"kind": "job", "requests": 1, "together": 1, "seconds": 14.6, "tok_s": 43.8, "all_begun_s": 1.56, "first_end_s": 14.6, "steps": 128, "full_steps": 127, "full_s": 13.034, "decode_tok_s": 9.74}
+  SUMMARY {"kind": "job", "requests": 1, "together": 1, "seconds": 14.59, "tok_s": 43.9, "all_begun_s": 1.6, "first_end_s": 14.59, "steps": 128, "full_steps": 127, "full_s": 12.99, "decode_tok_s": 9.78}
+  SUMMARY {"kind": "job", "requests": 64, "together": 64, "seconds": 121.94, "tok_s": 335.9, "all_begun_s": 55.82, "first_end_s": 121.01, "steps": 130, "full_steps": 125, "full_s": 65.195, "decode_tok_s": 122.71}
+  SUMMARY {"kind": "job", "requests": 128, "together": 128, "seconds": 213.86, "tok_s": 383.1, "all_begun_s": 108.62, "first_end_s": 211.37, "steps": 132, "full_steps": 123, "full_s": 102.753, "decode_tok_s": 153.22}
+  SUMMARY {"kind": "job", "requests": 256, "together": 256, "seconds": 383.68, "tok_s": 427.0, "all_begun_s": 217.69, "first_end_s": 376.4, "steps": 137, "full_steps": 118, "full_s": 158.713, "decode_tok_s": 190.33}
+  SUMMARY {"kind": "job", "requests": 384, "together": 384, "seconds": 550.96, "tok_s": 446.1, "all_begun_s": 328.07, "first_end_s": 537.02, "steps": 141, "full_steps": 114, "full_s": 208.951, "decode_tok_s": 209.5}
+  SUMMARY {"kind": "decode", "requests": 256, "median_s": 1.3412, "tok_s": 191.31}
+  SUMMARY {"kind": "decode", "requests": 192, "median_s": 1.1182, "tok_s": 167.78}
+  SUMMARY {"kind": "decode", "requests": 128, "median_s": 0.8182, "tok_s": 156.2}
+  SUMMARY {"kind": "decode", "requests": 96, "median_s": 0.6639, "tok_s": 144.29}
+  SUMMARY {"kind": "decode", "requests": 64, "median_s": 0.5131, "tok_s": 123.77}
+  SUMMARY {"kind": "decode", "requests": 48, "median_s": 0.4228, "tok_s": 111.55}
+  SUMMARY {"kind": "decode", "requests": 32, "median_s": 0.3627, "tok_s": 88.24}
+  SUMMARY {"kind": "decode", "requests": 24, "median_s": 0.3254, "tok_s": 73.7}
+  SUMMARY {"kind": "decode", "requests": 16, "median_s": 0.2386, "tok_s": 67.2}
+  SUMMARY {"kind": "decode", "requests": 8, "median_s": 0.1786, "tok_s": 44.1}
+  SUMMARY {"kind": "decode", "requests": 4, "median_s": 0.145, "tok_s": 27.61}
+  SUMMARY {"kind": "decode", "requests": 2, "median_s": 0.118, "tok_s": 16.95}
+  SUMMARY {"kind": "decode", "requests": 1, "median_s": 0.0999, "tok_s": 9.98}
+  ALL STEPS DONE
+2026-12-28T14:12:52Z ARM prefill start
+2026-12-28T14:26:47Z ARM prefill rc=1 {"arm": "prefill", "cache_gib": 40, "min_available_gib": 0, "max_anon_gib": 124}
+  (EngineCore pid=63) INFO 12-28 14:17:54 [kv_cache_utils.py:1200] CPU KV cache size: 301,226 tokens, Maximum concurrency for 1,024 tokens per request: 294.17x
+  SUMMARY {"kind": "engine", "steps": "prefill", "budget": 131072, "seqs": 272, "load_s": 335.0, "fit": 294, "blocks": 1765, "block_tokens": 1024, "corpus": 249770}
+  SUMMARY {"kind": "prefill", "prompts": 1, "length": 16, "tokens": 16, "seconds": [0.2162, 0.2066, 0.2112], "one_step": true, "tok_s": 75.7}
+  SUMMARY {"kind": "prefill", "prompts": 1, "length": 32, "tokens": 32, "seconds": [0.3166, 0.2943, 0.3045], "one_step": true, "tok_s": 105.1}
+  SUMMARY {"kind": "prefill", "prompts": 1, "length": 64, "tokens": 64, "seconds": [0.4085, 0.4018, 0.3913], "one_step": true, "tok_s": 159.3}
+  SUMMARY {"kind": "prefill", "prompts": 1, "length": 128, "tokens": 128, "seconds": [0.612, 0.6176, 0.6114], "one_step": true, "tok_s": 209.2}
+  SUMMARY {"kind": "prefill", "prompts": 1, "length": 256, "tokens": 256, "seconds": [1.0065, 0.9659, 0.9502], "one_step": true, "tok_s": 265.0}
+  SUMMARY {"kind": "prefill", "prompts": 1, "length": 512, "tokens": 512, "seconds": [1.5053, 1.5363, 1.5142], "one_step": true, "tok_s": 338.1}
+  SUMMARY {"kind": "prefill", "prompts": 2, "length": 512, "tokens": 1024, "seconds": [2.4864, 2.4884, 2.4921], "one_step": true, "tok_s": 411.5}
+  SUMMARY {"kind": "prefill", "prompts": 4, "length": 512, "tokens": 2048, "seconds": [4.1421, 4.1518, 4.1553], "one_step": true, "tok_s": 493.3}
+  SUMMARY {"kind": "prefill", "prompts": 8, "length": 512, "tokens": 4096, "seconds": [7.3309, 7.2948, 7.3253], "one_step": true, "tok_s": 559.2}
+  SUMMARY {"kind": "prefill", "prompts": 16, "length": 512, "tokens": 8192, "seconds": [13.8137, 13.6774], "one_step": true, "tok_s": 596.0}
+  SUMMARY {"kind": "prefill", "prompts": 32, "length": 512, "tokens": 16384, "seconds": [26.1289, 26.263], "one_step": true, "tok_s": 625.4}
+  SUMMARY {"kind": "prefill", "prompts": 64, "length": 512, "tokens": 32768, "seconds": [51.9892], "one_step": true, "tok_s": 630.3}
+  SUMMARY {"kind": "prefill", "prompts": 128, "length": 512, "tokens": 65536, "seconds": [107.188], "one_step": true, "tok_s": 611.4}
+  STEP prefill FAILED
+  1 STEPS FAILED
+  ! (EngineCore pid=63) ERROR 12-28 14:26:34 [core.py:1840]   File "/opt/venv/lib/python3.14/site-packages/vllm/distributed/device_communicators/shm_broadcast.py", line 876, in _wait_until_readable
+  ! (EngineCore pid=63) ERROR 12-28 14:26:34 [core.py:1840]     raise RuntimeError("cancelled")
+  ! (EngineCore pid=63) ERROR 12-28 14:26:34 [core.py:1840] RuntimeError: cancelled
+  !     raise self._format_exception(outputs) from None
+  ! vllm.v1.engine.exceptions.EngineDeadError: EngineCore encountered an issue. See stack trace (above) for the root cause.
+  !     raise self._exception
+  !     raise RuntimeError("cancelled")
+  ! RuntimeError: cancelled

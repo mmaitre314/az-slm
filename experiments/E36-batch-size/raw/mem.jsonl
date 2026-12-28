@@ -1,0 +1,2 @@
+{"arm": "decode", "cache_gib": 54, "min_available_gib": 7, "max_anon_gib": 116}
+{"arm": "prefill", "cache_gib": 40, "min_available_gib": 0, "max_anon_gib": 124}
