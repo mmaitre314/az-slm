@@ -26,12 +26,12 @@ P=/mnt/data/profiles
 HF=/opt/azslm/venv/bin/hf
 LOG=$R/chain.log
 CORES=$(lscpu -p=CPU,CORE | grep -v '^#' | sort -t, -k2,2n -u | cut -d, -f1 | paste -sd,)  # one CPU of each core
-mkdir -p $R $D $P /mnt/data/vllm-cache
 log() { echo "$(date -u +%FT%TZ) $*" | tee -a "$LOG"; }
 save() { bash $B/save_results.sh chain.log mem.jsonl vllm-image.txt model-revisions.txt vm-info.txt 'e37-*' >/dev/null 2>&1; }
 want() { [[ " $STEPS " == *" $1 "* ]]; }
 
 while [ ! -f /var/lib/azslm/setup-done ]; do sleep 3; done
+mkdir -p $R $D $P /mnt/data/vllm-cache  # not earlier: the disk is mounted during the setup
 { echo "vmSize $(curl -s --max-time 5 -H Metadata:true 'http://169.254.169.254/metadata/instance/compute/vmSize?api-version=2021-02-01&format=text')"
   lscpu | grep -E "Model name|^CPU\(s\)|Thread|Core|Socket|NUMA node\(s\)|L1d|L2|L3"; free -g | head -2; echo "cores $CORES"; } > $R/vm-info.txt 2>&1
 
