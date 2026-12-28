@@ -1,0 +1,68 @@
+{"test": "scan", "kind": "prefill", "way": "vllm", "context": 16384, "tokens": 4096, "threads": 8, "ms": 916.418, "ms_per_token": 0.2237, "keys_gb_s": 46.9, "largest_difference": 0.000000}
+{"test": "scan", "kind": "prefill", "way": "blocks", "context": 16384, "tokens": 4096, "threads": 8, "ms": 908.807, "ms_per_token": 0.2219, "keys_gb_s": 47.3, "largest_difference": 0.000000}
+{"test": "scan", "kind": "prefill", "way": "amx", "context": 16384, "tokens": 4096, "threads": 8, "ms": 36.079, "ms_per_token": 0.0088, "keys_gb_s": 1190.4, "largest_difference": 0.000002}
+{"test": "best512", "kind": "prefill", "way": "heap", "context": 16384, "tokens": 4096, "threads": 8, "ms": 629.176, "ms_per_token": 0.1536, "same": true}
+{"test": "best512", "kind": "prefill", "way": "avx512", "context": 16384, "tokens": 4096, "threads": 8, "ms": 355.961, "ms_per_token": 0.0869, "same": true}
+{"test": "scan", "kind": "prefill", "way": "vllm", "context": 65536, "tokens": 2048, "threads": 8, "ms": 1847.475, "ms_per_token": 0.9021, "keys_gb_s": 46.5, "largest_difference": 0.000000}
+{"test": "scan", "kind": "prefill", "way": "blocks", "context": 65536, "tokens": 2048, "threads": 8, "ms": 1814.736, "ms_per_token": 0.8861, "keys_gb_s": 47.3, "largest_difference": 0.000000}
+{"test": "scan", "kind": "prefill", "way": "amx", "context": 65536, "tokens": 2048, "threads": 8, "ms": 60.806, "ms_per_token": 0.0297, "keys_gb_s": 1412.7, "largest_difference": 0.000002}
+{"test": "best512", "kind": "prefill", "way": "heap", "context": 65536, "tokens": 2048, "threads": 8, "ms": 486.081, "ms_per_token": 0.2373, "same": true}
+{"test": "best512", "kind": "prefill", "way": "avx512", "context": 65536, "tokens": 2048, "threads": 8, "ms": 277.565, "ms_per_token": 0.1355, "same": true}
+{"test": "scan", "kind": "prefill", "way": "vllm", "context": 262144, "tokens": 512, "threads": 8, "ms": 1849.716, "ms_per_token": 3.6127, "keys_gb_s": 46.4, "largest_difference": 0.000000}
+{"test": "scan", "kind": "prefill", "way": "blocks", "context": 262144, "tokens": 512, "threads": 8, "ms": 1814.670, "ms_per_token": 3.5443, "keys_gb_s": 47.3, "largest_difference": 0.000000}
+{"test": "scan", "kind": "prefill", "way": "amx", "context": 262144, "tokens": 512, "threads": 8, "ms": 58.793, "ms_per_token": 0.1148, "keys_gb_s": 1461.1, "largest_difference": 0.000002}
+{"test": "best512", "kind": "prefill", "way": "heap", "context": 262144, "tokens": 512, "threads": 8, "ms": 181.703, "ms_per_token": 0.3549, "same": true}
+{"test": "best512", "kind": "prefill", "way": "avx512", "context": 262144, "tokens": 512, "threads": 8, "ms": 103.516, "ms_per_token": 0.2022, "same": true}
+{"test": "scan", "kind": "prefill", "way": "vllm", "context": 524288, "tokens": 256, "threads": 8, "ms": 1856.294, "ms_per_token": 7.2511, "keys_gb_s": 46.3, "largest_difference": 0.000000}
+{"test": "scan", "kind": "prefill", "way": "blocks", "context": 524288, "tokens": 256, "threads": 8, "ms": 1814.925, "ms_per_token": 7.0895, "keys_gb_s": 47.3, "largest_difference": 0.000000}
+{"test": "scan", "kind": "prefill", "way": "amx", "context": 524288, "tokens": 256, "threads": 8, "ms": 58.349, "ms_per_token": 0.2279, "keys_gb_s": 1472.2, "largest_difference": 0.000002}
+{"test": "best512", "kind": "prefill", "way": "heap", "context": 524288, "tokens": 256, "threads": 8, "ms": 114.694, "ms_per_token": 0.4480, "same": true}
+{"test": "best512", "kind": "prefill", "way": "avx512", "context": 524288, "tokens": 256, "threads": 8, "ms": 63.038, "ms_per_token": 0.2462, "same": true}
+{"test": "scan", "kind": "prefill", "way": "vllm", "context": 1048576, "tokens": 128, "threads": 8, "ms": 1861.840, "ms_per_token": 14.5456, "keys_gb_s": 46.1, "largest_difference": 0.000000}
+{"test": "scan", "kind": "prefill", "way": "blocks", "context": 1048576, "tokens": 128, "threads": 8, "ms": 1815.767, "ms_per_token": 14.1857, "keys_gb_s": 47.3, "largest_difference": 0.000000}
+{"test": "scan", "kind": "prefill", "way": "amx", "context": 1048576, "tokens": 128, "threads": 8, "ms": 63.200, "ms_per_token": 0.4937, "keys_gb_s": 1359.2, "largest_difference": 0.000002}
+{"test": "best512", "kind": "prefill", "way": "heap", "context": 1048576, "tokens": 128, "threads": 8, "ms": 76.897, "ms_per_token": 0.6008, "same": true}
+{"test": "best512", "kind": "prefill", "way": "avx512", "context": 1048576, "tokens": 128, "threads": 8, "ms": 36.007, "ms_per_token": 0.2813, "same": true}
+{"test": "scan", "kind": "decode", "way": "vllm", "context": 16384, "tokens": 1, "threads": 8, "ms": 0.146, "ms_per_token": 0.1465, "keys_gb_s": 71.6, "largest_difference": 0.000000}
+{"test": "scan", "kind": "decode", "way": "blocks", "context": 16384, "tokens": 1, "threads": 8, "ms": 0.159, "ms_per_token": 0.1595, "keys_gb_s": 65.7, "largest_difference": 0.000000}
+{"test": "scan", "kind": "decode", "way": "amx", "context": 16384, "tokens": 1, "threads": 8, "ms": 0.191, "ms_per_token": 0.1912, "keys_gb_s": 54.8, "largest_difference": 0.000001}
+{"test": "best512", "kind": "decode", "way": "heap", "context": 16384, "tokens": 1, "threads": 8, "ms": 0.804, "ms_per_token": 0.8039, "same": true}
+{"test": "best512", "kind": "decode", "way": "avx512", "context": 16384, "tokens": 1, "threads": 8, "ms": 0.308, "ms_per_token": 0.3081, "same": true}
+{"test": "scan", "kind": "decode", "way": "vllm", "context": 262144, "tokens": 1, "threads": 8, "ms": 3.738, "ms_per_token": 3.7379, "keys_gb_s": 44.9, "largest_difference": 0.000000}
+{"test": "scan", "kind": "decode", "way": "blocks", "context": 262144, "tokens": 1, "threads": 8, "ms": 3.675, "ms_per_token": 3.6749, "keys_gb_s": 45.7, "largest_difference": 0.000000}
+{"test": "scan", "kind": "decode", "way": "amx", "context": 262144, "tokens": 1, "threads": 8, "ms": 2.256, "ms_per_token": 2.2559, "keys_gb_s": 74.4, "largest_difference": 0.000001}
+{"test": "best512", "kind": "decode", "way": "heap", "context": 262144, "tokens": 1, "threads": 8, "ms": 2.636, "ms_per_token": 2.6361, "same": true}
+{"test": "best512", "kind": "decode", "way": "avx512", "context": 262144, "tokens": 1, "threads": 8, "ms": 1.096, "ms_per_token": 1.0958, "same": true}
+{"test": "scan", "kind": "decode", "way": "vllm", "context": 1048576, "tokens": 1, "threads": 8, "ms": 16.417, "ms_per_token": 16.4174, "keys_gb_s": 40.9, "largest_difference": 0.000000}
+{"test": "scan", "kind": "decode", "way": "blocks", "context": 1048576, "tokens": 1, "threads": 8, "ms": 16.284, "ms_per_token": 16.2842, "keys_gb_s": 41.2, "largest_difference": 0.000000}
+{"test": "scan", "kind": "decode", "way": "amx", "context": 1048576, "tokens": 1, "threads": 8, "ms": 13.269, "ms_per_token": 13.2685, "keys_gb_s": 50.6, "largest_difference": 0.000001}
+{"test": "best512", "kind": "decode", "way": "heap", "context": 1048576, "tokens": 1, "threads": 8, "ms": 4.575, "ms_per_token": 4.5750, "same": true}
+{"test": "best512", "kind": "decode", "way": "avx512", "context": 1048576, "tokens": 1, "threads": 8, "ms": 1.869, "ms_per_token": 1.8693, "same": true}
+{"test": "scan", "kind": "decode", "way": "vllm", "context": 1048576, "tokens": 2, "threads": 8, "ms": 32.727, "ms_per_token": 16.3634, "keys_gb_s": 41.0, "largest_difference": 0.000000}
+{"test": "scan", "kind": "decode", "way": "amx", "context": 1048576, "tokens": 2, "threads": 8, "ms": 26.530, "ms_per_token": 13.2650, "keys_gb_s": 50.6, "largest_difference": 0.000001}
+{"test": "best512", "kind": "decode", "way": "heap", "context": 1048576, "tokens": 2, "threads": 8, "ms": 4.656, "ms_per_token": 2.3280, "same": true}
+{"test": "best512", "kind": "decode", "way": "avx512", "context": 1048576, "tokens": 2, "threads": 8, "ms": 1.891, "ms_per_token": 0.9456, "same": true}
+{"test": "scan", "kind": "decode", "way": "vllm", "context": 262144, "tokens": 10, "threads": 8, "ms": 41.154, "ms_per_token": 4.1154, "keys_gb_s": 40.8, "largest_difference": 0.000000}
+{"test": "scan", "kind": "decode", "way": "amx", "context": 262144, "tokens": 10, "threads": 8, "ms": 33.247, "ms_per_token": 3.3247, "keys_gb_s": 50.5, "largest_difference": 0.000002}
+{"test": "best512", "kind": "decode", "way": "heap", "context": 262144, "tokens": 10, "threads": 8, "ms": 5.580, "ms_per_token": 0.5580, "same": true}
+{"test": "best512", "kind": "decode", "way": "avx512", "context": 262144, "tokens": 10, "threads": 8, "ms": 2.921, "ms_per_token": 0.2921, "same": true}
+{"test": "scan", "kind": "decode", "way": "vllm", "context": 39680, "tokens": 64, "threads": 8, "ms": 39.809, "ms_per_token": 0.6220, "keys_gb_s": 40.8, "largest_difference": 0.000000}
+{"test": "scan", "kind": "decode", "way": "amx", "context": 39680, "tokens": 64, "threads": 8, "ms": 32.958, "ms_per_token": 0.5150, "keys_gb_s": 49.3, "largest_difference": 0.000002}
+{"test": "best512", "kind": "decode", "way": "heap", "context": 39680, "tokens": 64, "threads": 8, "ms": 13.092, "ms_per_token": 0.2046, "same": true}
+{"test": "best512", "kind": "decode", "way": "avx512", "context": 39680, "tokens": 64, "threads": 8, "ms": 8.006, "ms_per_token": 0.1251, "same": true}
+{"test": "scan", "kind": "decode", "way": "vllm", "context": 7040, "tokens": 256, "threads": 8, "ms": 28.375, "ms_per_token": 0.1108, "keys_gb_s": 40.6, "largest_difference": 0.000000}
+{"test": "scan", "kind": "decode", "way": "amx", "context": 7040, "tokens": 256, "threads": 8, "ms": 24.091, "ms_per_token": 0.0941, "keys_gb_s": 47.9, "largest_difference": 0.000001}
+{"test": "best512", "kind": "decode", "way": "heap", "context": 7040, "tokens": 256, "threads": 8, "ms": 27.631, "ms_per_token": 0.1079, "same": true}
+{"test": "best512", "kind": "decode", "way": "avx512", "context": 7040, "tokens": 256, "threads": 8, "ms": 15.847, "ms_per_token": 0.0619, "same": true}
+{"test": "scan", "kind": "same text", "way": "vllm", "context": 1048576, "tokens": 16, "threads": 8, "ms": 252.368, "ms_per_token": 15.7730, "keys_gb_s": 42.5, "largest_difference": 0.000000}
+{"test": "scan", "kind": "same text", "way": "amx", "context": 1048576, "tokens": 16, "threads": 8, "ms": 15.362, "ms_per_token": 0.9601, "keys_gb_s": 699.0, "largest_difference": 0.000002}
+{"test": "best512", "kind": "same text", "way": "heap", "context": 1048576, "tokens": 16, "threads": 8, "ms": 9.615, "ms_per_token": 0.6010, "same": true}
+{"test": "best512", "kind": "same text", "way": "avx512", "context": 1048576, "tokens": 16, "threads": 8, "ms": 4.319, "ms_per_token": 0.2700, "same": true}
+{"test": "scan", "kind": "same text", "way": "vllm", "context": 1048576, "tokens": 64, "threads": 8, "ms": 944.399, "ms_per_token": 14.7562, "keys_gb_s": 45.5, "largest_difference": 0.000000}
+{"test": "scan", "kind": "same text", "way": "amx", "context": 1048576, "tokens": 64, "threads": 8, "ms": 35.134, "ms_per_token": 0.5490, "keys_gb_s": 1222.4, "largest_difference": 0.000002}
+{"test": "best512", "kind": "same text", "way": "heap", "context": 1048576, "tokens": 64, "threads": 8, "ms": 38.214, "ms_per_token": 0.5971, "same": true}
+{"test": "best512", "kind": "same text", "way": "avx512", "context": 1048576, "tokens": 64, "threads": 8, "ms": 18.091, "ms_per_token": 0.2827, "same": true}
+{"test": "scan", "kind": "same text", "way": "vllm", "context": 262144, "tokens": 64, "threads": 8, "ms": 235.763, "ms_per_token": 3.6838, "keys_gb_s": 45.5, "largest_difference": 0.000000}
+{"test": "scan", "kind": "same text", "way": "amx", "context": 262144, "tokens": 64, "threads": 8, "ms": 8.642, "ms_per_token": 0.1350, "keys_gb_s": 1242.4, "largest_difference": 0.000002}
+{"test": "best512", "kind": "same text", "way": "heap", "context": 262144, "tokens": 64, "threads": 8, "ms": 22.704, "ms_per_token": 0.3548, "same": true}
+{"test": "best512", "kind": "same text", "way": "avx512", "context": 262144, "tokens": 64, "threads": 8, "ms": 12.642, "ms_per_token": 0.1975, "same": true}
