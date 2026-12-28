@@ -92,6 +92,24 @@ def facts(stages, room, seed=37, avoid=frozenset()):
     return sorted(records), questions
 
 
+def undisturbed(steps):
+    """Seconds that each step of the real text would take alone, {(stage, depth): (tokens, AMX search, vLLM's search or None)}.
+
+    A step of mode "check" ran both searches and then compared their picks, which takes another 1 to 4 s. Its search and attention were timed
+    apart; for the rest of the step this takes the seconds per token of the steps before and after it."""
+    parts = lambda s: s["scan_s"] + s["best_s"] + s["attention_s"]
+    alone = sorted((s["depth"], (s["s"] - parts(s)) / s["tokens"]) for s in steps if s["mode"] != "check" and s["tokens"] > 16_000)
+    out = {}
+    for s in steps:
+        amx, own = s["s"], None
+        if s["mode"] == "check":
+            near = [p for p in alone if p[0] < s["depth"]][-1:] + [p for p in alone if p[0] > s["depth"]][:1]
+            amx = parts(s) + s["tokens"] * sum(r for _, r in near) / len(near)
+            own = amx - s["scan_s"] - s["best_s"] + s["vllm_scan_s"] + s["vllm_best_s"]
+        out[s["stage"], s["depth"]] = s["tokens"], amx, own
+    return out
+
+
 def score(kind, expected, text):
     """(share of the expected answers found, completely right, had an answer). Only the first paragraph counts: some answers go on with an
     explanation that contains other numbers. (During the run of 2026-12-28 the whole answer counted; e37_report.py scores the saved answers again.)"""

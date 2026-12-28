@@ -7,7 +7,7 @@ import os
 import re
 import sys
 
-from e37_context import score
+from e37_context import score, undisturbed
 
 raw = sys.argv[1]
 folders = sorted(d for d in os.listdir(raw) if os.path.isdir(os.path.join(raw, d))) or [""]
@@ -119,22 +119,23 @@ if steps:
     checked = [s for s in steps if s["mode"] == "check"]
     table("The real text: steps that searched both ways", ["earlier tokens", "tokens", "search s, vLLM", "AMX", "best 512 s, vLLM", "AMX", "rows with the same 512", "of", "same blocks %"],
           [(f"{s['depth']:,}", s["tokens"], s["vllm_scan_s"], s["scan_s"], s["vllm_best_s"], s["best_s"], s["same_rows"], s["checked_rows"], round(100 * s["same_picks"] / s["checked_picks"], 5)) for s in checked])
+    alone = undisturbed(steps)
+    table("The real text: tokens/s by depth (without the time that the comparison takes)", ["earlier tokens", "tokens", "s, vLLM", "tok/s", "$/M", "s, AMX", "tok/s", "$/M", "faster", "search and best 512, share with vLLM's", "with AMX"],
+          [(f"{s['depth']:,}", n, *(x for t in (own, amx) for x in (round(t, 1), round(n / t), cost(n / t))), f"{own / amx:.2f}×", f"{100 * (s['vllm_scan_s'] + s['vllm_best_s']) / own:.0f}%", f"{100 * (s['scan_s'] + s['best_s']) / amx:.0f}%")
+           for s in checked for n, amx, own in [alone[s["stage"], s["depth"]]]])
     slow = [(s["depth"] + s["tokens"] / 2, (s["vllm_scan_s"] + s["vllm_best_s"]) / s["tokens"]) for s in checked]
     done, spent, spent_vllm, out = 0, 0.0, 0.0, []
     for stage in sorted({s["stage"] for s in steps}):
         mine = [s for s in steps if s["stage"] == stage]
-        own = sum(s["s"] - (s.get("vllm_scan_s", 0) + s.get("vllm_best_s", 0)) for s in mine)
+        own = sum(alone[stage, s["depth"]][1] for s in mine)
         searched = sum(s["scan_s"] + s["best_s"] for s in mine)
-        other = own - searched + sum(s["tokens"] * at(slow, s["depth"] + s["tokens"] / 2) for s in mine) if len(slow) > 1 else None
-        n = stage - done
-        spent += own
-        spent_vllm += other or 0
-        last = [s for s in mine if s["tokens"] > 8000][-1]
-        out.append((f"{stage:,}", round(own / 60, 1), round(n / own), round(spent / 60, 1), f"{spent / 3600 * usd:.2f}", round(last["tokens"] / (last["s"] - last.get("vllm_scan_s", 0) - last.get("vllm_best_s", 0))),
-                    round(100 * searched / own), round(spent_vllm / 60, 1), round(n / other) if other else None, f"{spent_vllm / 3600 * usd:.2f}"))
+        other = own - searched + sum(s["tokens"] * at(slow, s["depth"] + s["tokens"] / 2) for s in mine)
+        spent, spent_vllm, n = spent + own, spent_vllm + other, stage - done
+        out.append((f"{stage:,}", round(sum(s["s"] for s in mine) / 60, 1), round(own / 60, 1), round(n / own), round(spent / 60, 1), f"{spent / 3600 * usd:.2f}", cost(stage / spent),
+                    round(other / 60, 1), round(n / other), round(spent_vllm / 60, 1), f"{spent_vllm / 3600 * usd:.2f}", cost(stage / spent_vllm)))
         done = stage
-    table("The real text, read in stages (the minutes with vLLM's search are calculated from the steps above)",
-          ["up to", "min for this stage", "tok/s", "min in all", "USD in all", "tok/s in the last long step", "search %", "min in all, vLLM", "tok/s, vLLM", "USD in all, vLLM"], out)
+    table("The real text, read in stages (min: without the comparison; vLLM's search calculated from the checked steps)",
+          ["up to", "min measured, with the comparison", "min for this stage", "tok/s", "min in all", "USD in all", "$/M", "vLLM: min for this stage", "tok/s", "min in all", "USD in all", "$/M"], out)
 
 if answers:
     kinds = ["code", "crates", "two records", "list", "absent"]
