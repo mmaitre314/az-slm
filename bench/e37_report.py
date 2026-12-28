@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""E37: tables from the raw results.   e37_report.py RAW_DIR [USD per VM hour, default 1.326]"""
+import collections
+import json
+import math
+import os
+import re
+import sys
+
+raw = sys.argv[1]
+usd = float(sys.argv[2]) if len(sys.argv) > 2 else 1.326
+
+
+def load(name):
+    path = os.path.join(raw, name)
+    return [json.loads(line) for line in open(path) if line.startswith("{")] if os.path.exists(path) else []
+
+
+def table(title, head, rows):
+    print(f"\n### {title}\n\n| " + " | ".join(head) + " |\n|" + " ---: |" * len(head))
+    for r in rows:
+        print("| " + " | ".join("" if v is None else str(v) for v in r) + " |")
+
+
+def e36(n):  # tokens/s of n requests with 512 tokens in and 128 out and the 16-bit state (E36's fit)
+    return n / (0.0939 + 0.2286 * (1 - (31 / 32) ** n) + 0.00373 * n)
+
+
+def cost(tok_s):  # USD per million tokens
+    return f"{usd / 3600 / tok_s * 1e6:.2f}" if tok_s else None
+
+
+def at(points, x):  # between measured points, in a straight line
+    points = sorted(points)
+    for (a, p), (b, q) in zip(points, points[1:]):
+        if x <= b:
+            return p + (q - p) * (x - a) / (b - a)
+    (a, p), (b, q) = points[-2:]
+    return q + (q - p) * (x - b) / (b - a)
+
+
+speed, steps, answers = load("e37-speed.jsonl"), load("e37-reading.jsonl"), load("e37-answers.jsonl")
+rows = collections.defaultdict(list)
+for r in speed:
+    rows[r["kind"]].append(r)
+
+table("Engines", ["steps", "window", "requests allowed", "state", "blocks", "tokens per block", "requests of a full window that fit", "loaded in s"],
+      [(r["steps"], f"{r['window']:,}", r["seqs"], r["state"], r["blocks"], r["block_tokens"], r["fit"], r["load_s"]) for r in rows["engine"]])
+table("Memory while they ran", ["arm", "cache GiB", "least free GiB", "most used by programs GiB"], [(r["arm"], r["cache_gib"], r["min_available_gib"], r["max_anon_gib"]) for r in load("mem.jsonl")])
+
+scan = collections.defaultdict(dict)
+for r in load("e37-scan.jsonl"):
+    scan[r["test"], r.get("kind", ""), r["context"], r["tokens"]][r["way"]] = r
+if scan:
+    ways = list(dict.fromkeys(w for v in scan.values() for w in v))
+    table("The search alone, ms per token for 10 layers", ["what", "tokens in the context", "tokens searched together", *ways, "faster"],
+          [(f"{t} {k}".strip(), f"{c:,}", n, *(v[w]["ms_per_token"] if w in v else None for w in ways), f"{list(v.values())[0]['ms_per_token'] / list(v.values())[-1]['ms_per_token']:.1f}×")
+           for (t, k, c, n), v in scan.items()])
+
+# ---- reading, random contexts ----
+pairs = collections.defaultdict(dict)
+for r in rows["read"]:
+    pairs[r["depth"], r["tokens"]][r["search"]] = r
+table("Reading: one step after so many earlier tokens (random contexts)",
+      ["earlier tokens", "tokens", "s, vLLM", "tok/s", "search s", "best 512 s", "attention s", "rest s", "$/M", "s, AMX", "tok/s", "search s", "best 512 s", "$/M", "faster"],
+      [(f"{d:,}", n, *(x for w in ("vllm", "amx") for x in ((p[w]["seconds"], p[w]["tok_s"], p[w]["scan_s"], p[w]["best_s"]) + (
+          (round(p[w]["attention_s"] + p[w]["dense_s"], 2), round(p[w]["seconds"] - p[w]["scan_s"] - p[w]["best_s"] - p[w]["attention_s"] - p[w]["dense_s"], 2)) if w == "vllm" else ()) + (cost(p[w]["tok_s"]),))),
+        f"{p['vllm']['seconds'] / p['amx']['seconds']:.2f}×") for (d, n), p in sorted(pairs.items(), key=lambda x: (x[0][1], x[0][0])) if len(p) == 2])
+whole = {}
+for w in ("vllm", "amx"):
+    pts = [(d + n / 2, p[w]["ms_per_token"]) for (d, n), p in pairs.items() if w in p and n == 8000]
+    if len(pts) > 2:
+        whole[w] = lambda size, pts=pts: sum(at(pts, x + 2000) * 4 for x in range(0, size, 4000))
+if len(whole) == 2:
+    table("Reading a whole text, from the steps above", ["tokens", "minutes, vLLM", "tok/s", "USD", "minutes, AMX", "tok/s", "USD"],
+          [(f"{n:,}", *(x for w in ("vllm", "amx") for x in (round(whole[w](n) / 60, 1), round(n / whole[w](n)), f"{whole[w](n) / 3600 * usd:.2f}"))) for n in (16000, 64000, 128000, 256000, 512000, 768000, 1048000)])
+
+# ---- writing, random contexts ----
+pairs = collections.defaultdict(dict)
+for r in rows["write"]:
+    pairs[r["asked"], r["context"]][r["search"]] = r
+table("Writing: all requests together, each with its own context (random contexts)",
+      ["requests", "ran together", "tokens each", "s per step, vLLM", "tok/s", "per request", "against short requests (E36)", "search s", "best 512 s", "$/M", "s per step, AMX", "tok/s", "search s"],
+      [(n, p["vllm"]["requests"], f"{c:,}", p["vllm"]["step_s"], p["vllm"]["tok_s"], round(p["vllm"]["tok_s"] / p["vllm"]["requests"], 2), f"{100 * p['vllm']['tok_s'] / e36(p['vllm']['requests']) - 100:+.0f}%",
+        p["vllm"]["scan_s"], p["vllm"]["best_s"], cost(p["vllm"]["tok_s"]), p["amx"]["step_s"], p["amx"]["tok_s"], p["amx"]["scan_s"]) for (n, c), p in sorted(pairs.items()) if len(p) == 2])
+
+# ---- the real text ----
+if steps:
+    checked = [s for s in steps if s["mode"] == "check"]
+    table("The real text: steps that searched both ways", ["earlier tokens", "tokens", "search s, vLLM", "AMX", "best 512 s, vLLM", "AMX", "rows with the same 512", "of", "same blocks %"],
+          [(f"{s['depth']:,}", s["tokens"], s["vllm_scan_s"], s["scan_s"], s["vllm_best_s"], s["best_s"], s["same_rows"], s["checked_rows"], round(100 * s["same_picks"] / s["checked_picks"], 5)) for s in checked])
+    slow = [(s["depth"] + s["tokens"] / 2, (s["vllm_scan_s"] + s["vllm_best_s"]) / s["tokens"]) for s in checked]
+    done, spent, spent_vllm, out = 0, 0.0, 0.0, []
+    for stage in sorted({s["stage"] for s in steps}):
+        mine = [s for s in steps if s["stage"] == stage]
+        own = sum(s["s"] - (s.get("vllm_scan_s", 0) + s.get("vllm_best_s", 0)) for s in mine)
+        searched = sum(s["scan_s"] + s["best_s"] for s in mine)
+        other = own - searched + sum(s["tokens"] * at(slow, s["depth"] + s["tokens"] / 2) for s in mine) if len(slow) > 1 else None
+        n = stage - done
+        spent += own
+        spent_vllm += other or 0
+        last = [s for s in mine if s["tokens"] > 8000][-1]
+        out.append((f"{stage:,}", round(own / 60, 1), round(n / own), round(spent / 60, 1), f"{spent / 3600 * usd:.2f}", round(last["tokens"] / (last["s"] - last.get("vllm_scan_s", 0) - last.get("vllm_best_s", 0))),
+                    round(100 * searched / own), round(spent_vllm / 60, 1), round(n / other) if other else None, f"{spent_vllm / 3600 * usd:.2f}"))
+        done = stage
+    table("The real text, read in stages (the minutes with vLLM's search are calculated from the steps above)",
+          ["up to", "min for this stage", "tok/s", "min in all", "USD in all", "tok/s in the last long step", "search %", "min in all, vLLM", "tok/s, vLLM", "USD in all, vLLM"], out)
+
+if answers:
+    kinds = ["code", "crates", "two records", "list", "absent"]
+    stages = sorted({a["stage"] for a in answers})
+    cell = lambda got: f"{sum(a['right'] for a in got)}/{len(got)}" if got else None
+    table("Answers", ["text up to", *kinds, "all", "list items found", "thinking and answer, tokens", "cut off"],
+          [(f"{s:,}", *(cell([a for a in answers if a["stage"] == s and a["kind"] == k]) for k in kinds), cell([a for a in answers if a["stage"] == s]),
+            f"{100 * sum(a['share'] for a in answers if a['stage'] == s and a['kind'] == 'list') / max(1, sum(a['stage'] == s and a['kind'] == 'list' for a in answers)):.0f}%",
+            round(sum(a["tokens"] for a in answers if a["stage"] == s) / sum(a["stage"] == s for a in answers)), sum(a["tokens"] >= 1024 for a in answers if a["stage"] == s)) for s in stages])
+    table("Single facts by place in the text", ["text up to", "first quarter", "second", "third", "last"],
+          [(f"{s:,}", *(cell([a for a in answers if a["stage"] == s and a["kind"] in ("code", "crates") and q / 4 <= a["depth"] < (q + 1) / 4]) for q in range(4))) for s in stages])
+    print("\nwrong answers:")
+    for a in answers:
+        if not a["right"]:
+            print(f"  {a['stage']:>9,} {a['kind']:11} at {a['depth']} expected {a['expected']} got {a['answer'][:90]!r} ({a['tokens']} tokens)")
+
+table("Questions, all at once", ["text up to", "asked", "seconds", "output tokens", "output tok/s", "s per step", "search s per step", "$ per 1,000 questions, without reading the text"],
+      [(f"{r['stage']:,}", r["asked"], r["seconds"], r["output_tokens"], round(r["output_tokens"] / r["seconds"], 1), r.get("step_s"), r.get("scan_s"), f"{r['seconds'] / r['asked'] * 1000 / 3600 * usd:.2f}") for r in rows["questions"]])
+pairs = collections.defaultdict(dict)
+for r in rows["shared text"]:
+    pairs[r["requests"], r["context"]][r["search"]] = r
+table("Writing: all requests share one text", ["requests", "tokens", "s per step, vLLM", "tok/s", "search s", "s per step, AMX", "tok/s", "search s", "faster"],
+      [(n, f"{c:,}", p["vllm"]["model_s"], p["vllm"]["tok_s"], p["vllm"]["scan_s"], p["amx"]["model_s"], p["amx"]["tok_s"], p["amx"]["scan_s"], f"{p['vllm']['model_s'] / p['amx']['model_s']:.2f}×") for (n, c), p in sorted(pairs.items()) if len(p) == 2])
+
+for name in sorted(os.listdir(raw)):
+    if re.match(r"e37-profile-", name):
+        print(f"\n{name}:")
+        for line in open(os.path.join(raw, name)).read().splitlines()[:16]:
+            print("  " + line[:170])
