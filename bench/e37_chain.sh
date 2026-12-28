@@ -1,6 +1,6 @@
 #!/bin/bash
 # E37 chain: what does a long context cost Qwen4 on this CPU, and does the model still find things in it? No agent in the loop.
-#   deploy.py push VM bench /opt/azslm/bench
+#   deploy.py push VM bench
 #   deploy.py run VM bench/e37_chain.sh --background e37 -e STEPS="scan long wide"      (E16ds_v6, about 45 minutes)
 #   deploy.py run VM2 bench/e37_chain.sh --background e37 -e STEPS=text                 (E16ds_v6, about 100 minutes)
 #

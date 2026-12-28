@@ -1,5 +1,5 @@
 // Searching the index of Qwen4's sparse attention with AMX, and picking the 512 best. amx_search.py puts it into vLLM.
-//   gcc -O3 -march=sapphirerapids -fopenmp -fPIC -c amx_search.c && gcc -shared -o amx_search.so amx_search.o
+//   gcc -O3 -march=sapphirerapids -fopenmp -fPIC -c amx_search.c && gcc -shared -o libamx_search.so amx_search.o
 //
 // Qwen4's sparse attention layers keep one key of 128 BF16 numbers for every 4 tokens. For each token that is computed, every
 // earlier key is compared with 4 queries, and the 512 best keys decide which 2,048 tokens the layer looks at. vLLM

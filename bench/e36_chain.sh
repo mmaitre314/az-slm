@@ -1,6 +1,6 @@
 #!/bin/bash
 # E36 chain: how do Qwen4's tokens per second depend on the batch size, for prefill and for decode? No agent in the loop.
-#   deploy.py push VM bench /opt/azslm/bench; deploy.py run VM bench/e36_chain.sh --background e36     (E16ds_v6, about 50 minutes)
+#   deploy.py push VM bench; deploy.py run VM bench/e36_chain.sh --background e36     (E16ds_v6, about 50 minutes)
 #
 # Env: STEPS, default all, in this order:
 #   hw       the VM itself: memory bandwidth, AMX arithmetic, and both together (e36_hw.c); then vLLM's own matrix

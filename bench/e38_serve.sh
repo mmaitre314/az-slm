@@ -1,6 +1,6 @@
 #!/bin/bash
 # Does amx_search/ work with `vllm serve`? Qwen4 reads a text of about 130,000 tokens without it and with it, and answers nine questions.
-#   deploy.py push VM bench /opt/azslm/bench && deploy.py push VM amx_search /opt/azslm/amx_search
+#   deploy.py push VM bench && deploy.py push VM amx_search --dest /opt/azslm/amx_search
 #   deploy.py run VM bench/e38_serve.sh --background serve            (E16ds_v6, about 20 minutes)
 set -uo pipefail
 IMAGE=vllm/vllm-openai-cpu@sha256:fa5a980ad4054b45f01a3168778167884615f6a61eb9ba98cdc9bd0470acfc7c

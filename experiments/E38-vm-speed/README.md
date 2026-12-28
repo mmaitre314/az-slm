@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Status | running |
-| VMs | `hx-a` (eastus2) and `hx-b` (westus3), both `Standard_E16ds_v6`: 8 cores, 16 vCPUs, Xeon Platinum 8573C, Regular |
+| VMs | `hx-a` (eastus2) and `hx-b` (westus3), both `Standard_E16ds_v6`: 8 cores, 16 vCPUs, Xeon Platinum 8573C, Regular. Eight `Standard_E4ds_v6` in as many regions |
 | Dates | 2026-12-28 |
 | Raw data | [`raw/`](raw/) |
 
@@ -47,6 +47,11 @@ Written and committed before the run.
 
 If all placements are within 10%, H1 is wrong, and the reason must be something that a move doesn't change.
 
+Added during the run, after the first three placements (two hosts in eastus2, both slow, and one in westus3, fast):
+
+- H7, it is the region after all: small VMs of the same series in other regions show the same speed in both of their placements, within
+  10%, and regions differ by 15% or more.
+
 ## Method
 
 `scripts/e38_hosts.py` deallocates and starts a VM again and again. After every start, `bench/e38_host.py` measures for 14 seconds, on
@@ -55,3 +60,6 @@ one core and on all: the clock (integer multiplications that wait for each other
 first letters of a hash of it, to see whether the VM has moved.
 
 `hx-b` first tests the [AMX search with `vllm serve`](../../amx_search/), and moves after that.
+
+For H7, `Standard_E4ds_v6` (2 cores on the same kind of host, a quarter of the price) in eight regions, two placements each. One core's
+AMX speed can be compared with that of the big VMs.
