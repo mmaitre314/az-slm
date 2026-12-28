@@ -79,11 +79,14 @@ Input + output tokens over the wall time of the whole batch. "16k": `max_num_bat
 | Qwen4-35B-A3B FP8 | mixed 512/128 | random | 64 | 345 | 69 | 1.07 | 0.68 |
 | Qwen4-35B-A3B FP8 | mixed 512/128 | text | 64 | 346 | 69 | 1.06 | 0.68 |
 | Qwen4-35B-A3B FP8 | mixed 512/128 | text | 128 | 384 | 77 | 0.96 | 0.61 |
-| Qwen4-35B-A3B FP8 | mixed 512/128 | text | 256 | 389 | 78 | 0.95 | 0.61 |
-| **Qwen4-35B-A3B FP8** | **mixed 512/128, 16k** | text | **256** | **406** | 81 | **0.91** | **0.58** |
+| Qwen4-35B-A3B FP8 | mixed 512/128 | text | 256* | 389 | 78 | 0.95 | 0.61 |
+| **Qwen4-35B-A3B FP8** | **mixed 512/128, 16k** | text | **256*** | **406** | 81 | **0.91** | **0.58** |
 | Qwen4-35B-A3B FP8, 3 draft tokens | mixed 512/128, 16k | text | 64 / 128 / 256 | 339 / 347 / 344 | 68–70 | 1.06–1.09 | 0.68–0.70 |
 | Qwen3.8-27B W8A8 | prefill 512/1 | random | 64 | 263 | | 1.40 | 0.72 |
 | Qwen3.8-27B W8A8 | mixed 512/128 | random | 64 | 154 | 31 | 2.39 | 1.53 |
+
+\* Not one batch of 256 (noticed in [E36](../E36-batch-size/)): the 32 GiB cache held about 235 requests, and the others waited
+until some were finished. E36 measures real batches from 1 to 384 requests, prefill and decode apart.
 
 ### Quality (same questions, paired; exact McNemar test)
 

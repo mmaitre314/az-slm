@@ -109,7 +109,9 @@ Input and output tokens per second over the whole batch, real text:
 |---|---:|---:|---:|---:|
 | 512 in, 1 out | 64 | 947 | 784 | +21% |
 | 512 in, 128 out | 64 | 430 | 430 | 0% |
-| 512 in, 128 out | 256 | 524 | 496 | +6% |
+| 512 in, 128 out | 256* | 524 | 496 | +6% |
+
+\* Submitted at once, but the 24 GiB cache held only about 175 of them; the others waited (noticed in [E36](../E36-batch-size/)).
 
 BF16 reads faster and writes slower: with 64 requests, about 134 against 152 tokens per second once all prompts were read.
 In the tests below, jobs that write text took the same time within 5%, and one-token answers took 17% less with BF16 (354
