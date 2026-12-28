@@ -9,6 +9,7 @@
   deploy.py fetch bench1 /mnt/data/results.tar.gz results/x.tar.gz
   deploy.py harvest bench1 experiments/E09-vllm-cpu/raw [--release]  # /var/lib/azslm/results
   deploy.py start bench1                                         # after a watchdog deallocation
+  deploy.py stop bench1                                          # deallocate; wipes /mnt/data
   deploy.py status
   deploy.py teardown --run bench1 [--all]
 
@@ -293,6 +294,12 @@ def cmd_start(args):
     out(f"start {args.vm}: HTTP {status}")
 
 
+def cmd_stop(args):
+    vm = f"{arm.rg_path()}/providers/Microsoft.Compute/virtualMachines/{args.vm}"
+    status, _ = arm.lro("POST", vm + "/deallocate", API["Microsoft.Compute/virtualMachines"])
+    out(f"stop {args.vm}: HTTP {status}")
+
+
 def cmd_status(args):
     _, vms = arm.request("GET", f"{arm.rg_path()}/providers/Microsoft.Compute/virtualMachines",
                          API["Microsoft.Compute/virtualMachines"])
@@ -376,6 +383,10 @@ def main():
     h.add_argument("--remote", default="/var/lib/azslm/results")
     h.add_argument("--release", action="store_true", help="then let the watchdog delete the VM")
     h.set_defaults(fn=cmd_harvest)
+    sp = sub.add_parser("stop", help="stop and deallocate a VM: no compute cost, wipes /mnt/data, may start on another host")
+    sp.add_argument("vm")
+    sp.set_defaults(fn=cmd_stop)
+
     st = sub.add_parser("start", help="start a deallocated VM")
     st.add_argument("vm")
     st.set_defaults(fn=cmd_start)
