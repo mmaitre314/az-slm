@@ -7,6 +7,9 @@
 #            multiplication for more and more rows (e36_matmul.py)
 #   decode   e36_batch.py "jobs ladder": whole jobs at 1, 64, 128, 256 and as many requests as fit, then decode alone at 256 to 1
 #   prefill  e36_batch.py "prefill": 16 to 131,072 prompt tokens computed in one step
+#   Not in the default:
+#   state16  "top ladder" with each request's state in 16 instead of 32 bits, so that nearly twice as many requests fit
+#   quality16 E35's GSM8K and MMLU questions with the 16-bit state (needs triage/ in /opt/azslm/triage)
 #   KV_DECODE, KV_PREFILL (GiB of cache; 54 leaves about 7 GiB of a 128 GiB VM free)
 set -uo pipefail
 STEPS=${STEPS:-"hw decode prefill"}
@@ -26,7 +29,7 @@ CORES=$(lscpu -p=CPU,CORE | grep -v '^#' | sort -t, -k2,2n -u | cut -d, -f1 | pa
 OTHERS=$(lscpu -p=CPU | grep -v '^#' | grep -vxF "$(tr ',' '\n' <<< "$CORES")" | paste -sd,)  # their hyperthreads
 mkdir -p $R $D $P /mnt/data/vllm-cache
 log() { echo "$(date -u +%FT%TZ) $*" | tee -a "$LOG"; }
-save() { bash $B/save_results.sh chain.log mem.jsonl vllm-image.txt model-revisions.txt vm-info.txt 'e36-*' >/dev/null 2>&1; }
+save() { bash $B/save_results.sh chain.log mem.jsonl vllm-image.txt model-revisions.txt vm-info.txt 'e36-*' 'e35-*' >/dev/null 2>&1; }
 want() { [[ " $STEPS " == *" $1 "* ]]; }
 container() { docker run --rm --name e36 --privileged --network none --shm-size 8g -v /mnt/data:/mnt/data -v $B:/bench:ro -v /mnt/data/vllm-cache:/root/.cache/vllm "$@"; }
 
@@ -59,8 +62,9 @@ if want hw; then
   save
 fi
 
-arm() {  # NAME, GiB of cache, tokens per step, requests at once, minutes, steps
-  local name=$1 kv=$2 budget=$3 seqs=$4 minutes=$5 steps=$6 rc
+arm() {  # NAME, GiB of cache, minutes, command inside the container
+  local name=$1 kv=$2 minutes=$3 rc
+  shift 3
   log "ARM $name start"
   docker rm -f e36 >/dev/null 2>&1
   { echo "== $name $(date -u +%T)"; top -bn1 -o %CPU | sed -n 1,10p; } >> $R/e36-top.txt
@@ -74,7 +78,7 @@ arm() {  # NAME, GiB of cache, tokens per step, requests at once, minutes, steps
   timeout -k 30 $((minutes*60)) docker run --rm --name e36 --privileged --network none --shm-size 8g -v /mnt/data:/mnt/data -v $B:/bench:ro \
     -v /mnt/data/vllm-cache:/root/.cache/vllm -e HF_HUB_OFFLINE=1 -e VLLM_NO_USAGE_STATS=1 -e VLLM_HOST_IP=127.0.0.1 \
     -e VLLM_CPU_KVCACHE_SPACE=$kv -e VLLM_CPU_OMP_THREADS_BIND="$CORES" \
-    --entrypoint python3 $IMAGE /bench/e36_batch.py $M --steps "$steps" --budget $budget --seqs $seqs 2>&1 | tr '\r' '\n' > "$R/e36-$name.log"
+    --entrypoint python3 $IMAGE "$@" 2>&1 | tr '\r' '\n' > "$R/e36-$name.log"
   rc=${PIPESTATUS[0]}
   kill $watch 2>/dev/null; wait $watch 2>/dev/null; cat /tmp/mem-last.json >> $R/mem.jsonl
   docker rm -f e36 >/dev/null 2>&1
@@ -84,9 +88,14 @@ arm() {  # NAME, GiB of cache, tokens per step, requests at once, minutes, steps
   [ "$rc" -ne 0 ] && grep -iE "error|exception|killed|not support" "$R/e36-$name.log" | tail -n 8 | cut -c1-300 | sed 's/^/  ! /' >> "$LOG"
   save
 }
-want decode && arm decode $KV_DECODE 16384 512 60 "jobs ladder"
-want prefill && arm prefill $KV_PREFILL 131072 272 40 "prefill"
+want decode && arm decode $KV_DECODE 60 /bench/e36_batch.py $M --steps "jobs ladder" --budget 16384 --seqs 512
+want prefill && arm prefill $KV_PREFILL 40 /bench/e36_batch.py $M --steps prefill --budget 131072 --seqs 272
+want state16 && arm state16 $KV_DECODE 60 /bench/e36_batch.py $M --steps "top ladder" --budget 16384 --seqs 1024 --state bfloat16 --tag state16
+if want quality16; then
+  cp /opt/azslm/triage/model.py $B/triage_model.py
+  arm quality16 32 60 /bench/e35_arm.py $M --tag state16 --steps "sanity gsm8k low" --engine '{"mamba_ssm_cache_dtype": "bfloat16"}'
+fi
 
-( cd $R && tar -cf - $(ls chain.log mem.jsonl vllm-image.txt model-revisions.txt vm-info.txt e36-*.jsonl e36-*.txt 2>/dev/null) | xz -9e ) > /var/lib/azslm/bundle.tar.xz
+( cd $R && tar -cf - $(ls chain.log mem.jsonl vllm-image.txt model-revisions.txt vm-info.txt e36-*.jsonl e36-*.txt e35-items-*.jsonl e35-sum-*.jsonl 2>/dev/null) | xz -9e ) > /var/lib/azslm/bundle.tar.xz
 log "chain done; $(stat -c 'bundle %s bytes' /var/lib/azslm/bundle.tar.xz)"
 save

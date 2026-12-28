@@ -9,7 +9,10 @@ It drives the engine step by step and times every step, so nothing has to be spl
   ladder   256 requests write together, then some are stopped, again and again, until one is left. Every rung is timed alone.
            After four rungs the PyTorch profiler shows which operations take the time.
 
+  top      one whole job with as many requests as fit
+
   e36_batch.py MODEL_DIR --steps "jobs ladder" [--budget 16384] [--seqs 512]     # one engine; --budget: tokens per step
+  e36_batch.py MODEL_DIR --steps "top ladder" --seqs 1024 --state bfloat16 --tag state16   # each request's state in 16 instead of 32 bits
 
 Appends JSON lines to --out/e36-steps.jsonl. Prompts are real text (GSM8K questions and answers, cut into pieces).
 """
@@ -32,8 +35,9 @@ class Bench:
         t = time.time()
         if llm is None:
             from vllm import LLM
+            more = {} if a.state == "auto" else {"mamba_ssm_cache_dtype": a.state}
             llm = LLM(model=a.model, tokenizer=f"{a.model}/tokenizer-compat", tokenizer_mode="hf", dtype="bfloat16", language_model_only=True,
-                      enable_prefix_caching=False, max_model_len=MODEL_LEN, max_num_seqs=a.seqs, max_num_batched_tokens=a.budget,
+                      enable_prefix_caching=False, max_model_len=MODEL_LEN, max_num_seqs=a.seqs, max_num_batched_tokens=a.budget, **more,
                       profiler_config={"profiler": "torch", "torch_profiler_dir": a.profiles, "torch_profiler_with_stack": False})
         self.llm, self.engine = llm, llm.llm_engine
         from vllm import SamplingParams
@@ -49,6 +53,8 @@ class Bench:
                   blocks=getattr(c, "num_gpu_blocks", None), block_tokens=getattr(c, "block_size", None), corpus=len(self.corpus))
 
     def save(self, **row):
+        if self.a.tag:
+            row = {"tag": self.a.tag, **row}
         with open(f"{self.a.out}/e36-steps.jsonl", "a") as f:
             f.write(json.dumps(row, separators=(",", ":")) + "\n")
         print("SUMMARY " + json.dumps({k: v for k, v in row.items() if k != "step_s"}), flush=True)
@@ -104,6 +110,7 @@ class Bench:
 
     # ---- decode ----
     def profile(self, name, work):
+        name = f"{self.a.tag}-{name}" if self.a.tag else name
         try:
             self.llm.start_profile(name)
             try:
@@ -136,9 +143,12 @@ class Bench:
         self.job(2)  # warm up; not used
         for n in (1, 1, 1, 64, 128, 256):
             self.job(n)
-        top = min(self.fit, self.a.seqs) // 32 * 32
-        if top > 256:
-            self.job(top)
+        self.top()
+
+    def top(self):
+        n = min(self.fit, self.a.seqs) // 32 * 32
+        if n > 256:
+            self.job(n)
 
     def ladder(self):
         ids = self.submit(RUNGS[0], IN, MODEL_LEN - IN - 8)
@@ -171,6 +181,8 @@ def main():
     ap.add_argument("--steps", required=True)
     ap.add_argument("--budget", type=int, default=16384)
     ap.add_argument("--seqs", type=int, default=512)
+    ap.add_argument("--state", default="auto", help="number format of each request's linear attention state; auto is float32")
+    ap.add_argument("--tag", default="", help="marks the rows of a variant")
     ap.add_argument("--text", default="/mnt/data/datasets/gsm8k_test.jsonl")
     ap.add_argument("--out", default="/mnt/data/results")
     ap.add_argument("--profiles", default="/mnt/data/profiles")

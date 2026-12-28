@@ -78,3 +78,19 @@ prefill gains more than a factor of 2 between one prompt and 32.
 
 Prompts are pieces of real text (GSM8K questions and answers). Answers are cut at a fixed length, so their content doesn't
 matter; E33 and E35 checked it with the same image and model.
+
+### Added after the first results: a smaller state
+
+Written on 2026-12-28 at 14:25 UTC, when the decode results were known and before this test ran. The profile showed that 1.3 of
+the 5.2 ms per request and step go into reading and writing each request's own state, at the speed of the memory. vLLM can
+store that state in 16 instead of 32 bits (`mamba_ssm_cache_dtype="bfloat16"`, idea R13). That tests the explanation, and more
+requests fit into the same cache. `bench/e36_chain.sh` with `STEPS=state16` runs one whole job with as many requests as fit, then
+the same decode test from 256 requests to 1.
+
+- H6: the state's share falls from 1.3 to 0.6 or 0.7 ms per request and step. Decode gets 10 to 15% faster with 256 requests and
+  stays the same (within 2%) with 1.
+- H7: 600 to 700 requests fit. With them, decode reaches 260 to 275 tokens/s and the whole job 475 to 490, so there's still no
+  maximum. If larger batches do hurt at some point, this is where it should show.
+
+If the whole job gets at least 5% faster, E35's GSM8K and MMLU questions (`STEPS=quality16`) have to show that the answers stay as
+good, before anybody uses this.

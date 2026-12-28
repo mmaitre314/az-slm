@@ -40,7 +40,7 @@ class Arm:
     def __init__(self, a):
         self.a = a
         t = time.time()
-        self.llm = triage_model.engine(a.model, max_model_len=MODEL_LEN, max_num_seqs=a.max_num_seqs, disable_log_stats=False)
+        self.llm = triage_model.engine(a.model, max_model_len=MODEL_LEN, max_num_seqs=a.max_num_seqs, disable_log_stats=False, **json.loads(a.engine))
         from vllm import SamplingParams
         self.SP = SamplingParams
         self.tok = self.llm.get_tokenizer()
@@ -193,6 +193,7 @@ def main():
     ap.add_argument("--data", default="/mnt/data/datasets")
     ap.add_argument("--queue", default="/mnt/data/triage/queue")
     ap.add_argument("--max-num-seqs", type=int, default=256)
+    ap.add_argument("--engine", default="{}", help="more engine settings, as JSON")
     ap.add_argument("--limit", type=int, default=0, help="questions per step, for a quick test")
     a = ap.parse_args()
     arm = Arm(a)
