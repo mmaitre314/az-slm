@@ -4,11 +4,12 @@
 READING.svg  tokens per second while a prompt is read, by the number of tokens before it, with vLLM's search and with the faster one
 FITS.svg     the longest context for each request, by the number of requests at once (calculated; a ring marks what was run)
 """
+import glob
 import json
 import math
 import sys
 
-rows = [json.loads(line) for line in open(f"{sys.argv[1]}/e37-speed.jsonl")]
+rows = [json.loads(line) for path in sorted(glob.glob(f"{sys.argv[1]}/*/e37-speed.jsonl")) for line in open(path)]
 W, H, L, R, T, B = 760, 440, 64, 28, 84, 60
 INK, SOFT, GRID, AXIS, BLUE, ORANGE = "#191919", "#666666", "#ececec", "#c9c9c9", "#257de0", "#f47230"
 

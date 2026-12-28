@@ -10,7 +10,8 @@
   e37_context.py MODEL_DIR --steps "read write" --cases long --window 1048576 --seqs 64 --state bfloat16
   e37_context.py MODEL_DIR --steps write --cases wide --window 17920 --seqs 640 --state bfloat16
   e37_context.py MODEL_DIR --steps text --window 1048576 --seqs 64
-  e37_context.py MODEL_DIR --steps "prompts control" --window 65536 --seqs 64 --state bfloat16
+  e37_context.py MODEL_DIR --steps "write prompts" --cases short --window 65536 --seqs 64 --state bfloat16
+  e37_context.py MODEL_DIR --steps control --window 65536 --seqs 64 --state bfloat16
 
 vLLM keeps 16 bytes per token of the window for each of the --seqs requests (token numbers and three positions), used or not. So a long
 window and many requests don't go together: 640 requests with a window of 1M tokens would take 10.7 GB for that alone.
@@ -32,7 +33,8 @@ K = 8  # steps per search and case
 CASES = {  # requests, tokens of context each. The last ones of a size fill the 54 GiB cache: (4289 blocks // requests - 5) * 640 tokens
     "long": [(1, 1_000), (1, 16_000), (1, 128_000), (1, 512_000), (1, 1_048_000), (2, 1_048_000), (5, 523_000), (10, 270_680), (32, 82_520),
              (64, 4_000), (64, 16_000), (64, 39_640)],
-    "wide": [(64, 1_000), (128, 1_000), (128, 17_880), (256, 1_000), (256, 7_000), (608, 1_240)]}
+    "wide": [(64, 1_000), (128, 1_000), (128, 17_880), (256, 1_000), (256, 7_000), (608, 1_240)],
+    "short": [(1, 1_000), (2, 1_000), (5, 1_000), (10, 1_000), (32, 1_000), (1, 4_000)]}
 PROFILED = {(1, 1_048_000), (64, 39_640)}
 PROMPTS = [(16, 1_240), (7, 7_000), (2, 17_880), (1, 39_640)]  # the full contexts of 608, 256, 128 and 64 requests; enough prompts for a few steps
 PARTS = ("scan_s", "best_s", "attention_s", "dense_s", "fill_s", "zero_s", "sample_s")

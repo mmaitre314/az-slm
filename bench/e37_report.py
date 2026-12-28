@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""E37: tables from the raw results.   e37_report.py RAW_DIR [USD per VM hour, default 1.326]"""
+"""E37: tables from the raw results.   e37_report.py RAW_DIR [USD per VM hour, default 1.326]      RAW_DIR has one folder per VM"""
 import collections
 import json
 import math
@@ -8,12 +8,13 @@ import re
 import sys
 
 raw = sys.argv[1]
+folders = sorted(d for d in os.listdir(raw) if os.path.isdir(os.path.join(raw, d))) or [""]
 usd = float(sys.argv[2]) if len(sys.argv) > 2 else 1.326
 
 
 def load(name):
-    path = os.path.join(raw, name)
-    return [json.loads(line) for line in open(path) if line.startswith("{")] if os.path.exists(path) else []
+    paths = [(d, os.path.join(raw, d, name)) for d in folders]
+    return [{"vm": d, **json.loads(line)} for d, path in paths if os.path.exists(path) for line in open(path) if line.startswith("{")]
 
 
 def table(title, head, rows):
@@ -44,18 +45,23 @@ rows = collections.defaultdict(list)
 for r in speed:
     rows[r["kind"]].append(r)
 
-table("Engines", ["steps", "window", "requests allowed", "state", "blocks", "tokens per block", "requests of a full window that fit", "loaded in s"],
-      [(r["steps"], f"{r['window']:,}", r["seqs"], r["state"], r["blocks"], r["block_tokens"], r["fit"], r["load_s"]) for r in rows["engine"]])
-table("Memory while they ran", ["arm", "cache GiB", "least free GiB", "most used by programs GiB"], [(r["arm"], r["cache_gib"], r["min_available_gib"], r["max_anon_gib"]) for r in load("mem.jsonl")])
+table("Engines", ["VM", "steps", "window", "requests allowed", "state", "blocks", "tokens per block", "requests of a full window that fit", "loaded in s"],
+      [(r["vm"], r["steps"], f"{r['window']:,}", r["seqs"], r["state"], r["blocks"], r["block_tokens"], r["fit"], r["load_s"]) for r in rows["engine"]])
+table("Memory while they ran", ["VM", "arm", "cache GiB", "least free GiB", "most used by programs GiB"], [(r["vm"], r["arm"], r["cache_gib"], r["min_available_gib"], r["max_anon_gib"]) for r in load("mem.jsonl")])
 
 scan = collections.defaultdict(dict)
 for r in load("e37-scan.jsonl"):
-    scan[r["test"], r.get("kind", ""), r["context"], r["tokens"]][r["way"]] = r
+    scan[r["vm"], r["test"], r.get("kind", ""), r["context"], r["tokens"]][r["way"]] = r
 if scan:
     ways = list(dict.fromkeys(w for v in scan.values() for w in v))
-    table("The search alone, ms per token for 10 layers", ["what", "tokens in the context", "tokens searched together", *ways, "faster"],
-          [(f"{t} {k}".strip(), f"{c:,}", n, *(v[w]["ms_per_token"] if w in v else None for w in ways), f"{list(v.values())[0]['ms_per_token'] / list(v.values())[-1]['ms_per_token']:.1f}×")
-           for (t, k, c, n), v in scan.items()])
+    table("The search alone, ms per token for 10 layers", ["VM", "what", "tokens in the context", "tokens searched together", *ways, "faster"],
+          [(vm, f"{t} {k}".strip(), f"{c:,}", n, *(v[w]["ms_per_token"] if w in v else None for w in ways), f"{list(v.values())[0]['ms_per_token'] / list(v.values())[-1]['ms_per_token']:.1f}×")
+           for (vm, t, k, c, n), v in scan.items()])
+hw = collections.defaultdict(dict)
+for r in load("e37-hw.jsonl"):
+    hw[r["vm"]][r["test"], r["threads"], r.get("rows")] = r.get("gb_s") or r.get("tflops")
+table("The VMs, 8 threads", ["VM", "read GB/s", "copy GB/s", "AMX TFLOPS", "with weights from memory, 1 row", "32 rows", "512 rows"],
+      [(vm, *(h.get(k) for k in (("read", 8, None), ("copy", 8, None), ("amx", 8, None), ("stream", 8, 1), ("stream", 8, 32), ("stream", 8, 512)))) for vm, h in hw.items()])
 
 # ---- reading, random contexts ----
 pairs = collections.defaultdict(dict)
@@ -77,19 +83,26 @@ if len(whole) == 2:
 
 pairs = collections.defaultdict(dict)
 for r in rows["prompts"]:
-    pairs[r["prompts"], r["length"]][r["search"]] = r
-table("Reading: several real prompts together", ["prompts", "tokens each", "seconds, vLLM", "tok/s", "search s", "best 512 s", "attention s", "$/M", "seconds, AMX", "tok/s", "$/M"],
-      [(n, f"{c:,}", p["vllm"]["seconds"], p["vllm"]["tok_s"], p["vllm"]["scan_s"], p["vllm"]["best_s"], round(p["vllm"]["attention_s"] + p["vllm"]["dense_s"], 2), cost(p["vllm"]["tok_s"]),
-        p["amx"]["seconds"], p["amx"]["tok_s"], cost(p["amx"]["tok_s"])) for (n, c), p in sorted(pairs.items(), key=lambda x: x[0][1]) if len(p) == 2])
+    pairs[r["vm"], r["prompts"], r["length"]][r["search"]] = r
+table("Reading: several real prompts together", ["VM", "prompts", "tokens each", "seconds, vLLM", "tok/s", "search s", "best 512 s", "attention s", "$/M", "seconds, AMX", "tok/s", "$/M"],
+      [(vm, n, f"{c:,}", p["vllm"]["seconds"], p["vllm"]["tok_s"], p["vllm"]["scan_s"], p["vllm"]["best_s"], round(p["vllm"]["attention_s"] + p["vllm"]["dense_s"], 2), cost(p["vllm"]["tok_s"]),
+        p["amx"]["seconds"], p["amx"]["tok_s"], cost(p["amx"]["tok_s"])) for (vm, n, c), p in sorted(pairs.items(), key=lambda x: (x[0][0], x[0][2])) if len(p) == 2])
 
 # ---- writing, random contexts ----
-pairs = collections.defaultdict(dict)
+pairs = collections.defaultdict(lambda: collections.defaultdict(list))
 for r in rows["write"]:
-    pairs[r["asked"], r["context"]][r["search"]] = r
-table("Writing: all requests together, each with its own context (random contexts)",
-      ["requests", "ran together", "tokens each", "s per step, vLLM", "tok/s", "per request", "against short requests (E36)", "search s", "best 512 s", "$/M", "s per step, AMX", "tok/s", "search s"],
-      [(n, p["vllm"]["requests"], f"{c:,}", p["vllm"]["step_s"], p["vllm"]["tok_s"], round(p["vllm"]["tok_s"] / p["vllm"]["requests"], 2), f"{100 * p['vllm']['tok_s'] / e36(p['vllm']['requests']) - 100:+.0f}%",
-        p["vllm"]["scan_s"], p["vllm"]["best_s"], cost(p["vllm"]["tok_s"]), p["amx"]["step_s"], p["amx"]["tok_s"], p["amx"]["scan_s"]) for (n, c), p in sorted(pairs.items()) if len(p) == 2])
+    pairs[r["vm"], r["asked"], r["context"]][r["search"]].append(r)
+mean = lambda rs, k: sum(r[k] for r in rs) / len(rs)
+short = {(vm, n): p["vllm"] for (vm, n, c), p in pairs.items() if c == 1000}
+table("Writing: all requests together, each with its own context (random contexts; repeated cases averaged)",
+      ["VM", "requests", "ran together", "tokens each", "runs", "s per step", "tok/s", "per request", "against 1,000 tokens", "against E36", "search s", "best 512 s", "attention s", "$/M", "AMX: s per step", "tok/s", "search s"],
+      [(vm, n, max(r["requests"] for r in p["vllm"]), f"{c:,}", len(p["vllm"]), round(mean(p["vllm"], "step_s"), 4), round(mean(p["vllm"], "tok_s"), 1), round(mean(p["vllm"], "tok_s") / n, 2),
+        f"{100 * mean(p['vllm'], 'tok_s') / mean(short[vm, n], 'tok_s') - 100:+.0f}%" if (vm, n) in short else None, f"{100 * mean(p['vllm'], 'tok_s') / e36(n) - 100:+.0f}%",
+        round(mean(p["vllm"], "scan_s"), 4), round(mean(p["vllm"], "best_s"), 4), round(mean(p["vllm"], "attention_s") + mean(p["vllm"], "dense_s"), 4), cost(mean(p["vllm"], "tok_s")),
+        round(mean(p["amx"], "step_s"), 4), round(mean(p["amx"], "tok_s"), 1), round(mean(p["amx"], "scan_s"), 4)) for (vm, n, c), p in sorted(pairs.items()) if len(p) == 2])
+table("Control: 64 requests write, random against real contexts", ["VM", "context", "real", "temperature", "s per step", "tok/s", "search s", "best 512 s", "attention s", "sampling s", "AMX: tok/s"],
+      [(r["vm"], f"{r['context']:,}", "real" if r["real"] else "random", r["temperature"], r["step_s"], r["tok_s"], r["scan_s"], r["best_s"], round(r["attention_s"] + r["dense_s"], 4), r["sample_s"],
+        next(o["tok_s"] for o in rows["control"] if o["search"] == "amx" and all(o[k] == r[k] for k in ("vm", "context", "real", "temperature")))) for r in rows["control"] if r["search"] == "vllm"])
 
 # ---- the real text ----
 if steps:
@@ -136,8 +149,9 @@ for r in rows["shared text"]:
 table("Writing: all requests share one text", ["requests", "tokens", "s per step, vLLM", "tok/s", "search s", "s per step, AMX", "tok/s", "search s", "faster"],
       [(n, f"{c:,}", p["vllm"]["model_s"], p["vllm"]["tok_s"], p["vllm"]["scan_s"], p["amx"]["model_s"], p["amx"]["tok_s"], p["amx"]["scan_s"], f"{p['vllm']['model_s'] / p['amx']['model_s']:.2f}×") for (n, c), p in sorted(pairs.items()) if len(p) == 2])
 
-for name in sorted(os.listdir(raw)):
-    if re.match(r"e37-profile-", name):
-        print(f"\n{name}:")
-        for line in open(os.path.join(raw, name)).read().splitlines()[:16]:
-            print("  " + line[:170])
+for d in folders:
+    for name in sorted(os.listdir(os.path.join(raw, d))):
+        if re.match(r"e37-profile-", name):
+            print(f"\n{d} {name}:")
+            for line in open(os.path.join(raw, d, name)).read().splitlines()[:16]:
+                print("  " + line[:170])
