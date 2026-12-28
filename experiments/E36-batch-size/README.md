@@ -109,6 +109,12 @@ the same decode test from 256 requests to 1.
 If the whole job gets at least 5% faster, E35's GSM8K and MMLU questions (`STEPS=quality16`) have to show that the answers stay as
 good, before anybody uses this.
 
+Added at 14:52 UTC, when the whole job had turned out 6.4% faster and before the quality test ran:
+
+- H8: the answers stay as good. With the same questions and settings, FP8 with the 32-bit state got 97.5% of 200 GSM8K questions
+  (without thinking) and 90.25% of 400 MMLU questions (with `low`) in E35. The 16-bit state passes if it loses at most 2 points on
+  each and writes at most 5% more tokens. A 16-bit state is rounded after every token, so long answers are the ones at risk.
+
 ## Measurements
 
 Tables: `python3 bench/e36_report.py experiments/E36-batch-size/raw`; chart: `bench/e36_chart.py`.
