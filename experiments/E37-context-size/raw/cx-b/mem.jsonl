@@ -1,1 +1,4 @@
 {"arm": "text", "cache_gib": 40, "min_available_gib": 16, "max_anon_gib": 106}
+{"arm": "wide", "cache_gib": 54, "min_available_gib": 8, "max_anon_gib": 115}
+{"arm": "prompts", "cache_gib": 54, "min_available_gib": 7, "max_anon_gib": 116}
+{"arm": "writes", "cache_gib": 54, "min_available_gib": 8, "max_anon_gib": 115}

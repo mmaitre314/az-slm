@@ -9,3 +9,36 @@ MiB Swap:      0.0 total,      0.0 free,      0.0 used. 124096.5 avail Mem
       1 root      20   0   22788  14300   9812 S   0.0   0.0   0:03.48 systemd
       2 root      20   0       0      0      0 S   0.0   0.0   0:00.00 kthreadd
       3 root      20   0       0      0      0 S   0.0   0.0   0:00.00 pool_wo+
+== wide 20:09:19
+top - 20:09:19 up  1:20,  0 user,  load average: 4.01, 4.86, 6.75
+Tasks: 267 total,   1 running, 266 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  0.0 us,  0.6 sy,  0.0 ni, 99.4 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st 
+MiB Mem : 128802.6 total, 109730.8 free,   2813.8 used,  17757.7 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used. 125988.8 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+      1 root      20   0   22976  14352   9744 S   0.0   0.0   0:06.49 systemd
+      2 root      20   0       0      0      0 S   0.0   0.0   0:00.01 kthreadd
+      3 root      20   0       0      0      0 S   0.0   0.0   0:00.00 pool_wo+
+== prompts 20:14:04
+top - 20:14:04 up  1:24,  0 user,  load average: 7.78, 6.12, 6.72
+Tasks: 262 total,   1 running, 261 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  0.0 us,  0.0 sy,  0.0 ni,100.0 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st 
+MiB Mem : 128802.6 total, 119062.1 free,   2052.9 used,   8863.1 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used. 126749.7 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+      1 root      20   0   22976  14280   9672 S   0.0   0.0   0:06.61 systemd
+      2 root      20   0       0      0      0 S   0.0   0.0   0:00.01 kthreadd
+      3 root      20   0       0      0      0 S   0.0   0.0   0:00.00 pool_wo+
+== writes 20:25:14
+top - 20:25:14 up  1:35,  0 user,  load average: 7.61, 7.35, 6.97
+Tasks: 257 total,   1 running, 256 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  0.0 us,  0.0 sy,  0.0 ni,100.0 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st 
+MiB Mem : 128802.6 total, 119821.9 free,   2058.4 used,   8068.2 buff/cache     
+MiB Swap:      0.0 total,      0.0 free,      0.0 used. 126744.2 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  15589 root      20   0 1250380 111904  27216 S  10.0   0.1   0:58.61 wdavdae+
+      1 root      20   0   22976  14256   9648 S   0.0   0.0   0:06.91 systemd
+      2 root      20   0       0      0      0 S   0.0   0.0   0:00.01 kthreadd
