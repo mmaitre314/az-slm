@@ -55,3 +55,23 @@
   !     raise self._exception
   !     raise RuntimeError("cancelled")
   ! RuntimeError: cancelled
+2026-12-28T14:26:47Z chain done; bundle 8136 bytes
+2026-12-28T14:29:35Z ARM state16 start
+2026-12-28T14:52:10Z ARM state16 rc=0 {"arm": "state16", "cache_gib": 54, "min_available_gib": 6, "max_anon_gib": 117}
+  (EngineCore pid=63) INFO 12-28 14:32:01 [kv_cache_utils.py:1200] CPU KV cache size: 627,419 tokens, Maximum concurrency for 1,024 tokens per request: 612.71x
+  SUMMARY {"tag": "state16", "kind": "engine", "steps": "top ladder", "budget": 16384, "seqs": 1024, "load_s": 191.0, "fit": 612, "blocks": 4289, "block_tokens": 640, "corpus": 249770}
+  SUMMARY {"tag": "state16", "kind": "job", "requests": 608, "together": 608, "seconds": 820.07, "tok_s": 474.5, "all_begun_s": 522.2, "first_end_s": 790.19, "steps": 148, "full_steps": 107, "full_s": 267.988, "decode_tok_s": 242.76}
+  SUMMARY {"tag": "state16", "kind": "decode", "requests": 256, "median_s": 1.2798, "tok_s": 199.62}
+  SUMMARY {"tag": "state16", "kind": "decode", "requests": 192, "median_s": 1.0706, "tok_s": 175.72}
+  SUMMARY {"tag": "state16", "kind": "decode", "requests": 128, "median_s": 0.8068, "tok_s": 158.05}
+  SUMMARY {"tag": "state16", "kind": "decode", "requests": 96, "median_s": 0.6523, "tok_s": 146.35}
+  SUMMARY {"tag": "state16", "kind": "decode", "requests": 64, "median_s": 0.5117, "tok_s": 125.26}
+  SUMMARY {"tag": "state16", "kind": "decode", "requests": 48, "median_s": 0.4266, "tok_s": 110.89}
+  SUMMARY {"tag": "state16", "kind": "decode", "requests": 32, "median_s": 0.3671, "tok_s": 87.29}
+  SUMMARY {"tag": "state16", "kind": "decode", "requests": 24, "median_s": 0.3274, "tok_s": 73.2}
+  SUMMARY {"tag": "state16", "kind": "decode", "requests": 16, "median_s": 0.2369, "tok_s": 67.58}
+  SUMMARY {"tag": "state16", "kind": "decode", "requests": 8, "median_s": 0.1797, "tok_s": 43.72}
+  SUMMARY {"tag": "state16", "kind": "decode", "requests": 4, "median_s": 0.1436, "tok_s": 27.88}
+  SUMMARY {"tag": "state16", "kind": "decode", "requests": 2, "median_s": 0.1187, "tok_s": 16.88}
+  SUMMARY {"tag": "state16", "kind": "decode", "requests": 1, "median_s": 0.0983, "tok_s": 10.11}
+  ALL STEPS DONE

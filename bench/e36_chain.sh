@@ -9,6 +9,7 @@
 #   prefill  e36_batch.py "prefill": 16 to 131,072 prompt tokens computed in one step
 #   Not in the default:
 #   state16  "top ladder" with each request's state in 16 instead of 32 bits, so that nearly twice as many requests fit
+#   state     vLLM's update of that state timed alone, in the cache and from memory
 #   quality16 E35's GSM8K and MMLU questions with the 16-bit state (needs triage/ in /opt/azslm/triage)
 #   KV_DECODE, KV_PREFILL (GiB of cache; 54 leaves about 7 GiB of a 128 GiB VM free)
 set -uo pipefail
@@ -59,6 +60,13 @@ if want hw; then
   /mnt/data/e36_hw 4 "$CORES,$OTHERS" > $R/e36-hw-all.jsonl 2>> $R/e36-hw.log
   container --cpuset-cpus "$CORES" -e OMP_NUM_THREADS=$(tr ',' '\n' <<< "$CORES" | wc -l) --entrypoint python3 $IMAGE /bench/e36_matmul.py > $R/e36-matmul.jsonl 2>> $R/e36-hw.log
   log "hw done: $(cat $R/e36-hw-cores.jsonl $R/e36-hw-all.jsonl $R/e36-matmul.jsonl | wc -l) measurements"
+  save
+fi
+
+if want state; then
+  log "state start"
+  container --cpuset-cpus "$CORES" -e OMP_NUM_THREADS=$(tr ',' '\n' <<< "$CORES" | wc -l) --entrypoint python3 $IMAGE /bench/e36_state.py > $R/e36-state.jsonl 2>> $R/e36-hw.log
+  log "state done: $(wc -l < $R/e36-state.jsonl) measurements"
   save
 fi
 

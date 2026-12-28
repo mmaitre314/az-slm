@@ -218,7 +218,9 @@ tokens of a step are spread out: with 64 requests an expert in use sees about 2 
   step the engine ran out of memory: 122 GiB were in use when Linux stopped it, although the cache had only 40 GiB. A larger limit
   per step than 32,768 tokens only costs memory.
 - Decode: not up to the largest batch that fits into memory. But each further request adds 4 ms to every step, so decode can't pass
-  about 250 tokens/s, however large the batch is. 384 requests reach more than 80% of that.
+  about 250 tokens/s, however large the batch is. 384 requests reach more than 80% of that. The 4 ms are work that no batch can
+  share: the experts' calculations for its token (35%), its own state (30%), the other matrix layers (20%) and hyper-connections
+  (11%).
 - Memory sets the end: 146 MB per request. If more requests are sent than fit, the others wait for their turn, so the real batch
   stays smaller (in E33 and E35 I didn't notice that). If running requests outgrow the cache, vLLM throws some out and computes them again
   ([vLLM's documentation](https://docs.vllm.ai/en/v0.10.0/configuration/optimization.html)); that wasn't tested here.
