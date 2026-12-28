@@ -172,7 +172,8 @@ $0.34 (free to explain) and $0.64 (light thinking). GSM8K with Qwen4: $0.79 per 
    per step.
 2. **H2 holds from 128 requests on** ($0.91–0.96/M); at 64 it's $1.06.
 3. **H3 rejected.** 256 requests give 1.13× the throughput of 64, and a 4× larger token budget per step 8% more
-   prefill. 128 requests are enough.
+   prefill. 128 requests are enough. (Corrected by [E36](../E36-batch-size/): with a real batch, 256 requests give 1.27× the
+   throughput of 64 and cost 10% less per token than 128. They need a 40 GiB cache.)
 4. **H4 holds:** real text and random tokens run at the same speed (within 1%), so E17/E18's random-token numbers
    are representative for this model too.
 5. **H5 rejected in both directions.** Without thinking, Qwen4 is better at arithmetic word problems (+4, p = 0.08)

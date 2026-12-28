@@ -2,11 +2,25 @@
 
 | | |
 | --- | --- |
-| Status | running |
+| Status | done, except the test with a 16-bit state (running) |
 | VM | `bs-a` (`Standard_E16ds_v6`: 8 cores, 16 vCPUs, 128 GiB; eastus2, Regular) |
 | Stack | vLLM 0.36.0rc1.dev666 CPU, image pinned as in [E33](../E33-qwen4-moe-cpu/) |
 | Model | `Qwen/Qwen4-35B-A3B-FP8` @ `96ea0a85` |
-| Dates | 2026-12-28 |
+| Dates | 2026-12-28, from 13:37 UTC |
+| Raw data | [`raw/`](raw/) |
+
+## In short
+
+- **Batching matters a lot, above all for writing.** From 1 to 256 requests at once, decode goes from 10 to 191 tokens per second
+  and a whole job (512 tokens in, 128 out) from 44 to 427. Prefill gains less than a factor of 2, from 338 to 630.
+- **The reason:** this CPU computes much faster than it can load the weights from memory. With one token per step, vLLM's matrix
+  multiplication reaches 1% of its best speed. So what counts is how many tokens share a step: a prompt brings hundreds at once,
+  a request that writes brings only one.
+- **Larger batches never made decode slower**, up to the 384 requests that fit into memory. But 384 are only 4% better than 256
+  for the whole job, and decode can't pass about 250 tokens per second with this setup. Prefill is best at 16,000 to 33,000 tokens per
+  step and loses 3% at 65,000. With 131,000 the engine ran out of memory and stopped.
+- **Cost:** $0.86 per million tokens with 256 requests, $0.83 with 384. E33's best was $0.91.
+- Still running: a test that stores each request's own state in 16 instead of 32 bits, so that more requests fit into memory.
 
 ## Question
 
@@ -16,8 +30,8 @@
 3. Is there a batch size beyond which throughput falls?
 
 Earlier experiments don't answer this. E33 measured prefill and decode apart only at 16 and 64 requests. Its rows with "256
-requests" weren't a batch of 256 either: the 32 GiB cache held about 230 of them, and the others waited until some were
-finished. (E35's cache had 24 GiB and held about 170.)
+requests" weren't a batch of 256 either: the 32 GiB cache held about 235 of them, and the others waited until some were
+finished. (E35's cache had 24 GiB and held about 175.)
 
 ## Two things called "batch"
 
@@ -34,7 +48,7 @@ Calculated from the model's configuration and vLLM's source:
 | --- | --- | --- |
 | Weights that every token needs | about 4 GB | yes: loaded once per step |
 | Experts (256 per layer, 8 used per token) | 1 GB for one token, 32 GB if all are used | partly: 40% of them are needed with 16 tokens in a step, 87% with 64, 98% with 128 |
-| State of the linear attention layers | 64 MB per request, read and written | **no**: each request has its own |
+| State of the linear attention layers | 63 MB per request, read and written | **no**: each request has its own |
 | KV cache of the sparse attention layers | 20 KB per earlier token | no |
 
 A core with AMX does up to 1,024 BF16 operations per clock cycle. At 3 GHz, eight cores reach about 25 trillion per second,
@@ -94,3 +108,144 @@ the same decode test from 256 requests to 1.
 
 If the whole job gets at least 5% faster, E35's GSM8K and MMLU questions (`STEPS=quality16`) have to show that the answers stay as
 good, before anybody uses this.
+
+## Measurements
+
+Tables: `python3 bench/e36_report.py experiments/E36-batch-size/raw`; chart: `bench/e36_chart.py`.
+
+### Tokens per second
+
+![Tokens per second by tokens computed in one step](tokens-per-step.svg)
+
+| requests at once | prefill, 512 tokens each | decode | seconds per decode step | decode per request | whole job, 512 in and 128 out | $ per million tokens |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 338 | 10.0 | 0.10 | 10.0 | 44 | 8.39 |
+| 2 | 412 | 17 | 0.12 | 8.5 | | |
+| 4 | 493 | 28 | 0.15 | 6.9 | | |
+| 8 | 559 | 44 | 0.18 | 5.5 | | |
+| 16 | 596 | 67 | 0.24 | 4.2 | | |
+| 32 | 625 | 88 | 0.36 | 2.8 | | |
+| 64 | **630** | 124 | 0.51 | 1.9 | 336 | 1.10 |
+| 128 | 611 | 156 | 0.82 | 1.2 | 383 | 0.96 |
+| 256 | out of memory | 191 | 1.34 | 0.75 | 427 | 0.86 |
+| 384 | | **210** | 1.83 | 0.55 | **446** | **0.83** |
+
+All rates in tokens per second. Prefill: all prompts computed in one step. Decode: only steps in which every request writes. The
+decode rates of the whole jobs agree with these within 2%; the row with 384 comes from the whole job. 397 requests of up to
+1,024 tokens fit into the 54 GiB cache (146 MB each), which left 7 GiB of the VM's memory free.
+
+One prompt in shorter pieces: 16 tokens in a step run at 76 tokens/s, 32 at 105, 64 at 159, 128 at 209, 256 at 265.
+
+### What the VM can do
+
+One thread per core. Reading from memory: 17 GB/s with 1 thread, 66 with 4, **124 with 8**. Hyperthreads add nothing (118 with
+16). Copying, with read and written bytes counted: 82 GB/s. AMX on data that is already in the cache, in a loop of my own: 10 trillion
+operations per second, against about 25 on paper.
+
+vLLM's own matrix multiplication with 4 GiB of BF16 weights, which don't fit into the caches:
+
+| rows of input per load of the weights | 1 | 4 | 16 | 32 | 64 | 128 | 256 | 512 | 2,048 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| trillion operations per second | 0.09 | 0.24 | 1.6 | 2.6 | 3.3 | 4.8 | 6.2 | 7.2 | **8.6** |
+| share of the best | 1% | 3% | 19% | 30% | 38% | 56% | 72% | 84% | 100% |
+| weights loaded, GB/s | 85 | 59 | 101 | 81 | 52 | 38 | 24 | 14 | 4 |
+
+16 rows take no longer than one: the time goes into loading. Half of the best speed needs about 100 rows.
+
+### Where the time goes in decode
+
+Milliseconds per step (PyTorch profiler, 5 steps each):
+
+| | 1 request | 16 | 64 | 256 | per request at 256 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| experts | 17 | 117 | 267 | 553 | 2.2 |
+| each request's state (linear attention) | 2 | 20 | 86 | 329 | 1.3 |
+| other matrix layers | 57 | 61 | 82 | 247 | 1.0 |
+| hyper-connections | 11 | 16 | 37 | 123 | 0.5 |
+| sparse attention | 1 | 3 | 10 | 32 | 0.1 |
+| rest | 12 | 19 | 26 | 46 | 0.2 |
+| **all** | **100** | **237** | **508** | **1,331** | **5.2** |
+
+## Cost per token
+
+At $1.326 per hour ([COST_MODEL.md](../COST_MODEL.md)), 512 tokens in and 128 out:
+
+| requests at once | $ per million input tokens | $ per million output tokens | $ per million tokens, whole job |
+| ---: | ---: | ---: | ---: |
+| 1 | 1.09 | 36.91 | 8.39 |
+| 64 | 0.58 | 2.98 | 1.10 |
+| 128 | 0.60 | 2.36 | 0.96 |
+| 256 | | 1.93 | 0.86 |
+| 384 | | 1.76 | **0.83** |
+
+E33's best was $0.91. Input and output are the pure phases; a whole job also has steps in which some requests still read and others
+write.
+
+## Analysis
+
+**Why batches help: loading the weights takes longer than computing with them.** vLLM's matrix multiplication reaches 8.6 trillion
+operations per second, and memory delivers 124 GB/s, so the CPU can do about 70 operations in the time that it takes to load one
+byte (on paper about 200). A token needs one operation per byte of a BF16 weight, or two per byte of FP8. With one token per load
+the CPU mostly waits. This isn't special to Intel: an H100 GPU has
+[989 trillion](https://inferencex.semianalysis.com/chips/h100) BF16 operations per second and
+[3.35 TB/s](https://www.nvidia.com/en-us/data-center/h100/), about 300 operations per byte.
+
+**Prefill and decode lie on almost the same curve, at different places.** What counts is the number of tokens in a step. A prompt
+brings 512 at once, so prefill is batched even with one request. A request that writes brings one, because each token depends on the
+one before. With 64 tokens in a step prefill runs at 159 tokens/s and decode at 124; with 256 at 265 and 191. Decode needs 1.5 to
+1.8 ms more per token, and 1.3 ms of that is each request's own state: 63 MB which have to be read and written back for every
+token. In prefill one load of the state serves all 512 tokens of the prompt.
+
+**Up to about 64 requests, decode runs at the speed of the memory.** With 16 and 64 requests the experts arrive at 110 and 105 GB/s, and the state moves at
+94 to 98 GB/s, close to what the memory can deliver. The other matrix layers take 57 ms per step with 1 request and 61 with 16, so
+the first 16 are almost free, as in the matrix test. With 256 requests the experts arrive at only 58 GB/s: there, computing takes
+most of the time, which is why the gain per doubling shrinks from 69% (1 to 2 requests) to 22% (128 to 256).
+
+**A mixture of experts needs larger batches than an ordinary model.** Each token goes through 8 of 256 experts per layer, so the
+tokens of a step are spread out: with 64 requests an expert in use sees about 2 tokens, with 256 about 8, with 16,384 prompt tokens
+512. vLLM uses AMX for an expert only from 5 tokens on. With 64 requests that's the case for 6% of the experts in use, with 256 for
+90%.
+
+**Is there a batch size that hurts?**
+
+- Prefill: yes, but only a little. It is flat from 16,384 tokens per step and falls by 3% at 65,536. With 131,072 tokens in one
+  step the engine ran out of memory: 122 GiB were in use when Linux stopped it, although the cache had only 40 GiB. A larger limit
+  per step than 32,768 tokens only costs memory.
+- Decode: not up to the largest batch that fits into memory. But each further request adds 4 ms to every step, so decode can't pass
+  about 250 tokens/s, however large the batch is. 384 requests reach more than 80% of that.
+- Memory sets the end: 146 MB per request. If more requests are sent than fit, the others wait for their turn, so the real batch
+  stays smaller (in E33 and E35 I didn't notice that). If running requests outgrow the cache, vLLM throws some out and computes them again
+  ([vLLM's documentation](https://docs.vllm.ai/en/v0.10.0/configuration/optimization.html)); that wasn't tested here.
+- What does get worse is the wait for one answer. 128 tokens take 13 s to write alone, about 3 minutes with 256 requests and 4 with
+  384.
+
+**A formula for this VM.** All 13 steps of the decode test fit 0.10 s + 0.21 s × (share of the experts in use) + 0.0040 s × requests
+within 7%, and the job with 384 requests, which wasn't used for the fit, within 1%.
+
+**Against the hypotheses:**
+
+- **H1 is half right.** One row reaches 1% of the best speed. But the memory is faster than I expected (124 GB/s), and half of the
+  best speed needs about 100 rows, not 16 to 32.
+- **H2 holds, except for the ends.** One prompt runs at 338 tokens/s instead of 350 to 400, and 131,072 tokens per step need too
+  much memory. The best is 630, and the 3% that prefill loses at 65,536 are within the limits that I had set.
+- **H3 is right for 1 and 64 requests and too optimistic above:** 156 instead of 168 with 128, 191 instead of 205 to 215 with 256,
+  210 instead of 225 to 240 with 384. The factors hold: 21 for decode, 1.9 for prefill.
+- **H4 holds**, with a lower limit than the 280 tokens/s I had estimated from E33.
+- **H5 is 4 to 5% too optimistic:** 336, 383 and 427 tokens/s. The largest batch adds 4%, as expected.
+
+## Threats to validity
+
+- One VM, and one run for whole jobs and for steps of 32,768 tokens or more. Memory bandwidth depends on the other VMs on the same
+  server, and E08 saw 9 to 25% between two VMs of the same size.
+- 512 tokens in and 128 out. Longer prompts give prefill more weight, so the number of requests matters less; longer answers give
+  decode more weight, so it matters more.
+- "No batching" is vLLM with one request. For a single request llama.cpp writes 19 tokens/s with a 4-bit file, and vLLM
+  16 with 3 draft tokens (both [E33](../E33-qwen4-moe-cpu/)).
+- How many experts are in use is calculated as if every token picked them at random. Real choices are less even.
+- The profiler's steps take as long as the steps without it (within about 1%).
+
+## What to use, and next steps
+
+- For bulk jobs on a 128 GiB VM: 256 requests at once with a 40 GiB cache, or 384 with 54 GiB (`VLLM_CPU_KVCACHE_SPACE`,
+  `max_num_seqs`), and 16,384 tokens per step. Requests with more than 1,024 tokens need more cache, so fewer fit.
+- The same batch on a size without a local disk ($1.058 per hour) would cost about $0.66 per million tokens (R53).

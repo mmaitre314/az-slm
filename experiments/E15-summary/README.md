@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | done for rounds 1–2 (2026-10-04 18:00 UTC); extended by the RESEARCH.md queue |
 | Owner | orchestrator |
-| Sources | E03, E05, E06, E09, E10, E12, E13, E16, E17, E18; decision jobs: E28–E32; Qwen4: E33, E35 |
+| Sources | E03, E05, E06, E09, E10, E12, E13, E16, E17, E18; decision jobs: E28–E32; Qwen4: E33, E35, E36 |
 
 > **Update 2026-12-23 ([E33](../E33-qwen4-moe-cpu/README.md)): Qwen4-35B-A3B-FP8 is now the cheapest generator, $0.91 per
 > million tokens** (512/128, 128–256 requests at once) against $2.39 for Qwen3.8-27B W8A8 on the same VM. Without
@@ -14,6 +14,9 @@
 > **Update 2026-12-27 ([E35](../E35-qwen4-bf16-high/README.md)): FP8 is good enough.** The full-size BF16 file answers equally
 > well at $0.88 per million tokens, but needs a 160 GiB VM. `high` thinking costs 2.4× as much per question as `low`
 > and gained 0.75 to 2.25 points on MMLU, too little to be sure of with 400 questions.
+>
+> **Update 2026-12-28 ([E36](../E36-batch-size/README.md)): batch size decides the cost.** One request at a time costs $8.39 per
+> million tokens, 64 at once $1.10, 256 $0.86 and 384 **$0.83**. No batch that fits into memory makes decode slower.
 
 ## Question
 
@@ -31,8 +34,8 @@ are what the same throughput would cost on an EA or pay-as-you-go subscription.
 
 | stack | configuration | VM | blended $/M, 512/128, on demand | Spot | quality evidence | source |
 | --- | --- | --- | ---: | ---: | --- | --- |
-| **vLLM nightly CPU, Qwen4-35B-A3B** | **FP8 (official), 256 prompts, 8 threads** | **E16ds_v6** | **0.91** | **0.18** | vs the 27B W8A8: GSM8K +4.0, MMLU −6.75 (no thinking) or +4.5 (light thinking) | E33 |
-| vLLM nightly CPU, Qwen4-35B-A3B | BF16 (official), 256 prompts, 10 threads | E20ds_v6 | 0.88 | 0.17 | = FP8 on GSM8K and MMLU | E35 |
+| **vLLM nightly CPU, Qwen4-35B-A3B** | **FP8 (official), 384 requests at once, 8 threads** | **E16ds_v6** | **0.83** | **0.16** | vs the 27B W8A8: GSM8K +4.0, MMLU −6.75 (no thinking) or +4.5 (light thinking) | E36, quality E33 |
+| vLLM nightly CPU, Qwen4-35B-A3B | BF16 (official), about 175 requests at once, 10 threads (FP8 in the same test: 0.93) | E20ds_v6 | 0.88 | 0.17 | = FP8 on GSM8K and MMLU | E35 |
 | vLLM 0.31.0 CPU | W8A8 (community), 64 prompts, 8 threads | E16ds_v6 | 2.39 | 0.47 | = BF16 on GSM8K; −2.75 points on MMLU (p = 0.035) | E18, E16 |
 | vLLM 0.31.0 CPU | W8A8, 64 prompts, 8 threads | E16ds_v7 (slow instance) | 3.47 | 0.67 | same | E17 |
 | vLLM 0.31.0 CPU | W8A8, 16 prompts | E16ds_v7 | 4.56 | 0.88 | same | E09 |

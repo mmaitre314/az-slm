@@ -101,7 +101,7 @@ E13, E12; 02:37–10:49), `bench-vllm` (westus3) and `bench-ov` (centralus), bot
 | [E33](E33-qwen4-moe-cpu/) | Qwen4-35B-A3B-FP8 (MoE, ~3B active) on vLLM CPU: generative 512/128 at 16–256 prompts, quality vs Qwen3.8-27B, MTP, decision readout, llama.cpp GGUF, serving an agent (R52) | q4-a | orchestrator | done: $0.91/M, 2.6× below the 27B; better at GSM8K, worse at MMLU unless it thinks briefly |
 | [E34](E34-advisory-triage/) | An application of Qwen4-35B-A3B: sorting untrusted security advisories. It fills in a fixed form, code checks the answers, planted attacks test it | tri-a | orchestrator | done: 159 test reports, every claim understood, 0 of 62 attacks changed an answer; ~$2 per 1,000 reports plus $0.18 per batch |
 | [E35](E35-qwen4-bf16-high/) | Qwen4-35B-A3B in BF16 against FP8 on the same VM (quality, agreement, speed), and `high` thinking against `low` (MMLU, E34's test reports) (R58) | bf-a, bf-b | orchestrator | done: no difference in quality, BF16 as fast ($0.88 against $0.93/M) but needs 160 GiB; `high` costs 2.4× for 1–2 points on MMLU and nothing on the reports |
-| [E36](E36-batch-size/) | Batch size against tokens per second for Qwen4-35B-A3B FP8, prefill and decode apart: 1 request to as many as fit, with the VM's memory and AMX speed measured next to it (R59) | bs-a | orchestrator | running |
+| [E36](E36-batch-size/) | Batch size against tokens per second for Qwen4-35B-A3B FP8, prefill and decode apart: 1 request to as many as fit, with the VM's memory and AMX speed measured next to it (R59) | bs-a | orchestrator | main part done: decode 10 → 191 → 210 tok/s at 1, 256 and 384 requests, whole job $8.39 → $0.86 → $0.83 per million tokens; 16-bit state running (R60) |
 
 Status values: planned, queued, running, done, blocked, candidate (only if earlier results warrant it).
 
@@ -197,3 +197,9 @@ Status values: planned, queued, running, done, blocked, candidate (only if earli
   same setup misplaced 5 to 11 of 97 reports from run to run, so the first runs met a decision rule by chance. Repeat a
   run before believing a difference of a few items. FP8's answers also change a little with the batch (25 of 400 letters
   when the order changes; BF16: 0).
+- 2026-12-28 (E36): **Send 256 to 384 requests at once.** Tokens per second depend on how many tokens share a step, because this
+  CPU computes much faster than it loads weights (vLLM's matrix multiplication reaches 1% of its best speed with one row of
+  input). Prefill has hundreds of tokens per step even with one request (338 tok/s, at best 630); decode has one per request (10
+  tok/s with 1 request, 124 with 64, 191 with 256, 210 with 384). Decode doesn't get slower up to the 384 requests that fit, but
+  each request's own state limits it to about 250 tok/s. Lesson: E33's and E35's "256 requests" were about 235 and 175, because
+  the cache held no more. Check what really runs together.
