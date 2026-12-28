@@ -5,11 +5,12 @@
   write   N requests write together, each with its own context, up to a full cache (random numbers again)
   text    a real text of 1,047,168 tokens with planted records is read in five stages; after each one the model answers 100 questions
   prompts several real prompts of 1,240 to 39,640 tokens are read together, as in a job with many requests
+  control 64 requests with real contexts of 1,000 and 4,000 tokens write together, against the same with random numbers
 
   e37_context.py MODEL_DIR --steps "read write" --cases long --window 1048576 --seqs 64 --state bfloat16
   e37_context.py MODEL_DIR --steps write --cases wide --window 17920 --seqs 640 --state bfloat16
   e37_context.py MODEL_DIR --steps text --window 1048576 --seqs 64
-  e37_context.py MODEL_DIR --steps prompts --window 65536 --seqs 64 --state bfloat16
+  e37_context.py MODEL_DIR --steps "prompts control" --window 65536 --seqs 64 --state bfloat16
 
 vLLM keeps 16 bytes per token of the window for each of the --seqs requests (token numbers and three positions), used or not. So a long
 window and many requests don't go together: 640 requests with a window of 1M tokens would take 10.7 GB for that alone.
@@ -220,11 +221,19 @@ class Bench:
         self.profile("read-0", lambda: self.one_read(0, "vllm", READ, save=False))
         self.profile("read-1032000", lambda: self.one_read(1_032_000, "vllm", READ, save=False))
 
-    def one_write(self, n, context):
-        self.modes(["vllm"] * (K + 2) + ["amx"] * K)  # the first two steps don't count: one fills the cache
-        profiled = (n, context) in PROFILED
+    def one_write(self, n, context, kind="write", real=False, temperature=1.0):
+        profiled = (n, context) in PROFILED and kind == "write"
         total = 2 * K + 2 + (5 if profiled else 0)
-        ids = [self.submit(self.words(context, i * 1000), total, context - 1) for i in range(n)]
+        if real:  # read the contexts first; the first requests already write meanwhile
+            self.modes(["amx"])
+            t, begun = time.perf_counter(), set()
+            ids = [self.submit(self.words(context, i * context), 200, temperature=temperature) for i in range(n)]
+            while len(begun) < n:
+                begun |= self.step()[1]
+            self.save(kind="control reading", requests=n, context=context, wall_s=round(time.perf_counter() - t, 1), tokens=sum(r["tokens"] for r in self.rows()))
+        self.modes(["vllm"] * (K + 2) + ["amx"] * K)  # the first two steps don't count: one fills the cache
+        if not real:
+            ids = [self.submit(self.words(context, i * 1000), total, context - 1, temperature) for i in range(n)]
         arrivals = []
         while len(arrivals) < 2 * K + 2:
             now, new = self.step()
@@ -246,7 +255,7 @@ class Bench:
                 continue
             med = lambda k: round(statistics.median(r.get(k, 0) for r in sel), 4)
             step = statistics.median(wall)
-            self.save(kind="write", asked=n, requests=together, context=context, search=mode, step_s=round(step, 4), tok_s=round(together / step, 2), steps=len(wall),
+            self.save(kind=kind, **({"real": real, "temperature": temperature} if kind != "write" else {}), asked=n, requests=together, context=context, search=mode, step_s=round(step, 4), tok_s=round(together / step, 2), steps=len(wall),
                       model_s=med("s"), **{p: med(p) for p in PARTS if p not in ("fill_s", "zero_s")}, first_step_s=first["s"], fill_s=first.get("fill_s", 0), zero_s=first.get("zero_s", 0))
 
     def write(self):
@@ -258,6 +267,12 @@ class Bench:
                 print(f"write {n} x {context} FAILED\n{traceback.format_exc()}", flush=True)
                 self.engine.abort_request([f"r{i}" for i in range(self.count)])
                 self.drain()
+
+    def control(self):
+        self.one_read(0, "vllm", 600, save=False)
+        for context in (1_000, 4_000):
+            for real, temperature in ((False, 1.0), (False, 0.0), (True, 0.0)):
+                self.one_write(64, context, "control", real, temperature)
 
     # ---- real prompts ----
     def prompts(self):
