@@ -46,7 +46,9 @@ can think briefly ([E33](experiments/E33-qwen4-moe-cpu/)). The full-size BF16 fi
 good answers at the same cost per token, but needs a larger VM, and more thinking than `low` rarely
 pays ([E35](experiments/E35-qwen4-bf16-high/)). Send as many requests at once as fit into memory: 256
 give 10 times the tokens per second of a single one, and no batch that fits is too large
-([E36](experiments/E36-batch-size/)). For Qwen3.8-27B: vLLM CPU with INT8 W8A8 weights on
+([E36](experiments/E36-batch-size/)). Long texts work up to the full window of 1M tokens, but only two of
+them fit at once, reading slows down with length ($2.23 for a text of 1M tokens, 1 hour and 41 minutes), and
+batches don't make it cheaper ([E37](experiments/E37-context-size/)). For Qwen3.8-27B: vLLM CPU with INT8 W8A8 weights on
 an E16ds_v6, 64+ requests in flight, one thread per physical core: ~$2.4 per million tokens on
 demand. Check quality on the actual task first; the 27B's BF16 file costs ~1.6× more. W4A16 is 4–6×
 slower and 16 threads halve throughput on this stack ([E17](experiments/E17-vllm-scaling-mtp/)). The

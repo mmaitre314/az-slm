@@ -119,6 +119,10 @@ ARM conventions:
   of 128 free), or 450 with 40. A request of up to 1,024 tokens takes 95 MB of cache (146 MB with the default 32-bit state), and
   requests that don't fit wait, so a "batch of 256" can be smaller than it looks: check "Maximum concurrency" in vLLM's log. Keep
   `max_num_batched_tokens` at 16,384; 131,072 ran out of memory.
+- Long contexts with Qwen4 (E37): a 54 GiB cache holds 2.74 million tokens in all, so each of N requests can have 2.74 million / N − 3,200
+  (prompt and answer together). Set `max_model_len` to what the job needs, because vLLM reserves 16 bytes per token of the window for each of
+  the `max_num_seqs` requests: 1M tokens × 640 requests is 10.7 GB. Reading slows from about 550 tokens/s to 105 at 1M, whatever the batch size.
+  `bench/e37_worker.py` loads a faster search into the unchanged image (370 at 1M).
 - Qwen4 in BF16 (E35) answers no better than FP8 and is as fast, but needs 137 GiB: an E20 size, whose 20 vCPUs are the
   whole regional quota of a VM family. FP8's answers change a little with what else is in the batch.
 
@@ -142,7 +146,9 @@ orders to an AI, so for reports that aren't published:
   Run each experiment as one self-contained background chain that needs no agent to proceed, save
   results after every step, and commit fetched results right away.
 - Identical VM sizes vary: two E16ds_v7 instances differed by 9–25% on the same llama.cpp runs
-  (E08). Compare configurations on the same VM, or include a reference run on each VM.
+  (E08), and two E16ds_v6 reached 10.0 and 14.9 TFLOPS with AMX at the same memory speed (E37); under vLLM's load one ran at 2.3–3.0 GHz
+  and the other at 3.4–3.6. Compare configurations on the same VM, or include a reference run on each VM. Record the clock under load
+  (`grep MHz /proc/cpuinfo`) and `bench/e36_hw.c`.
 - Quality varies too: the same model misplaced 5 to 11 of 97 test reports from run to run (E35). Pair by question, and
   repeat a run before believing a difference of a few items.
 - Being Owner doesn't include reading or writing blobs; that needs a role such as Storage Blob Data Contributor.

@@ -170,6 +170,13 @@ def reading(vm):  # seconds to read a text of n tokens with vLLM's search
     return lambda n: sum(at(points, x + n / 400) * n / 200 for x in (n * i / 200 for i in range(200)))
 
 
+def short_prompt(vm, together):  # seconds per token below 2,048 tokens, where no search is needed: a step with one prompt, or a full step with 14
+    for r in rows["prompts"]:
+        if r["vm"] == vm and r["search"] == "vllm" and r["length"] < 2048:
+            tokens, _, seconds = r["steps"][1 if together else 0]
+            return seconds / tokens
+
+
 writes = collections.defaultdict(lambda: collections.defaultdict(list))
 for r in rows["write"]:
     if r["search"] == "vllm":
@@ -179,12 +186,14 @@ for vm in folders:
     for prompt, many in ((740, 608), (6_500, 256), (17_380, 128), (39_140, 64), (82_020, 32), (270_180, 10), (522_500, 5), (1_047_500, 2)):
         if (vm, many) not in writes or (vm, 1) not in writes or len(writes[vm, 1]) < 3:
             continue
-        read = reading(vm)(prompt)
+        alone = together = reading(vm)(prompt)
+        if prompt < 2048 and short_prompt(vm, True):
+            alone, together = prompt * short_prompt(vm, False), prompt * short_prompt(vm, True)
         step = lambda n: at([(c, sum(v) / len(v)) for c, v in writes[vm, n].items()], prompt + 250) if len(writes[vm, n]) > 1 else sum(sum(v) / len(v) for v in writes[vm, n].values())
-        one, full = read + 500 * step(1), read + 500 * step(many) / many
-        out.append((vm, f"{prompt:,}", round(read, 1), round(500 * step(1), 1), f"{one / 3600 * usd * 1000:.2f}", many, round(500 * step(many) / many, 1), f"{full / 3600 * usd * 1000:.2f}", f"{one / full:.2f}×", f"{100 * read / full:.0f}%"))
+        one, full = alone + 500 * step(1), together + 500 * step(many) / many
+        out.append((vm, f"{prompt:,}", round(alone, 1), round(500 * step(1), 1), f"{one / 3600 * usd * 1000:.2f}", many, round(together, 1), round(500 * step(many) / many, 1), f"{full / 3600 * usd * 1000:.2f}", f"{one / full:.2f}×", f"{100 * together / full:.0f}%"))
 table("Whole jobs, calculated: a prompt and an answer of 500 tokens (vLLM's search)",
-      ["VM", "prompt tokens", "reading, s", "writing alone, s", "$ per 1,000 requests, one at a time", "as many as fit", "writing, s per request", "$ per 1,000 requests, together", "cheaper", "share of reading"], out)
+      ["VM", "prompt tokens", "reading, s", "writing alone, s", "$ per 1,000 requests, one at a time", "as many as fit", "reading, s per request", "writing, s per request", "$ per 1,000 requests, together", "cheaper", "share of reading"], out)
 
 out = []
 for (vm, n), cases in sorted(writes.items()):

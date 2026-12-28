@@ -102,7 +102,7 @@ E13, E12; 02:37–10:49), `bench-vllm` (westus3) and `bench-ov` (centralus), bot
 | [E34](E34-advisory-triage/) | An application of Qwen4-35B-A3B: sorting untrusted security advisories. It fills in a fixed form, code checks the answers, planted attacks test it | tri-a | orchestrator | done: 159 test reports, every claim understood, 0 of 62 attacks changed an answer; ~$2 per 1,000 reports plus $0.18 per batch |
 | [E35](E35-qwen4-bf16-high/) | Qwen4-35B-A3B in BF16 against FP8 on the same VM (quality, agreement, speed), and `high` thinking against `low` (MMLU, E34's test reports) (R58) | bf-a, bf-b | orchestrator | done: no difference in quality, BF16 as fast ($0.88 against $0.93/M) but needs 160 GiB; `high` costs 2.4× for 1–2 points on MMLU and nothing on the reports |
 | [E36](E36-batch-size/) | Batch size against tokens per second for Qwen4-35B-A3B FP8, prefill and decode apart: 1 request to as many as fit, with the VM's memory and AMX speed measured next to it (R59); a 16-bit state so that more fit (R60) | bs-a | orchestrator | **done** (2026-12-28): decode 10 / 124 / 191 / 210 tok/s with 1 / 64 / 256 / 384 requests, whole job $8.39 / 1.10 / 0.86 / 0.83 per million tokens; 16-bit state: 608 requests, **$0.78**, answers as good |
-| [E37](E37-context-size/) | Context size for Qwen4-35B-A3B FP8: how long the context can be at each batch size, how reading and writing slow down up to 1M tokens, and whether the model still finds facts in such a text (R62); a faster search of the index with AMX (R63) | cx-a, cx-b | orchestrator | running (2026-12-28) |
+| [E37](E37-context-size/) | Context size for Qwen4-35B-A3B FP8: how long the context can be at each batch size, how reading and writing slow down up to 1M tokens, and whether the model still finds facts in such a text (R62); a faster search of the index with AMX (R63) | cx-a, cx-b | orchestrator | **done** (2026-12-28): 2 requests of 1M tokens, 64 of 39,680 or 256 of 7,040 fit at once; reading falls from 546 to 105 tokens/s, 1M tokens cost $2.23 (**$0.87** with the AMX search); writing 16–31% slower with a full cache; single facts found at every length, two facts together 63% at 1M |
 
 Status values: planned, queued, running, done, blocked, candidate (only if earlier results warrant it).
 
@@ -205,3 +205,9 @@ Status values: planned, queued, running, done, blocked, candidate (only if earli
   each one adds 4 ms per step that can't be shared, so it can't pass about 250 tok/s. A 16-bit state makes room for 608 requests
   (243 tok/s, $0.78 instead of $0.83) with the same GSM8K and MMLU scores. Lesson: E33's and E35's "256 requests" were about 235 and 175, because
   the cache held no more. Check what really runs together.
+- 2026-12-28 (E37): **Use long contexts only where the question needs them.** The cache holds 2.7 million tokens, so the window of 1M works for one or two
+  requests at once. What makes long texts expensive is reading: each token is compared with an index of everything before it, so 1M tokens
+  cost $2.13 per million against $0.76 at 64,000, and batches don't help, because a long prompt fills the steps by itself. That search is slow only because
+  vLLM does it without AMX; our replacement takes 1/14 of the time and picks the same blocks ($0.83 per million at 1M). The output of 256,000 tokens
+  is limited by time (7 to 9 hours), not by memory. Lesson: with long contexts, the first VM wrote 35% slower than E36's. Short contexts on the same
+  VM showed that half of it came from the VM, whose clock was lower. So every comparison needs its reference on the same VM.

@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | done for rounds 1–2 (2026-10-04 18:00 UTC); extended by the RESEARCH.md queue |
 | Owner | orchestrator |
-| Sources | E03, E05, E06, E09, E10, E12, E13, E16, E17, E18; decision jobs: E28–E32; Qwen4: E33, E35, E36 |
+| Sources | E03, E05, E06, E09, E10, E12, E13, E16, E17, E18; decision jobs: E28–E32; Qwen4: E33, E35, E36, E37 |
 
 > **Update 2026-12-23 ([E33](../E33-qwen4-moe-cpu/README.md)): Qwen4-35B-A3B-FP8 is now the cheapest generator, $0.91 per
 > million tokens** (512/128, 128–256 requests at once) against $2.39 for Qwen3.8-27B W8A8 on the same VM. Without
@@ -18,6 +18,11 @@
 > **Update 2026-12-28 ([E36](../E36-batch-size/README.md)): batch size decides the cost.** One request at a time costs $8.39 per
 > million tokens, 64 at once $1.10, 256 $0.86 and 384 $0.83. With a 16-bit state
 > (`mamba_ssm_cache_dtype="bfloat16"`), 608 fit, for **$0.78**, and the answers stay as good. No batch that fits into memory makes decode slower.
+>
+> **Update 2026-12-28 ([E37](../E37-context-size/README.md)): long texts cost more per token, and batches don't help there.** The VM has
+> room for 2.7 million tokens in total: 2 requests of 1M, 64 of 39,680 or 256 of 7,040. Reading costs $0.68 per million tokens for texts of
+> 16,000 tokens, $1.05 for 262,000 and $2.13 for 1M ($0.83 with a search rewritten for AMX). The model found 46 to 48 of 48 single facts at
+> every length up to 1M tokens. Questions that need two facts got 21 to 23 of 24 right up to 524,000 tokens and 15 at 1M.
 
 ## Question
 
