@@ -7,6 +7,8 @@ import os
 import re
 import sys
 
+from e37_context import score
+
 raw = sys.argv[1]
 folders = sorted(d for d in os.listdir(raw) if os.path.isdir(os.path.join(raw, d))) or [""]
 usd = float(sys.argv[2]) if len(sys.argv) > 2 else 1.326
@@ -41,6 +43,9 @@ def at(points, x):  # between measured points, in a straight line
 
 
 speed, steps, answers = load("e37-speed.jsonl"), load("e37-reading.jsonl"), load("e37-answers.jsonl")
+as_run = collections.Counter((a["stage"], a["kind"]) for a in answers if a["right"])
+for a in answers:  # score again: the run counted every number in the answer, also those in an explanation after it
+    a["share"], a["right"], _ = score(a["kind"], a["expected"], "" if a["answer"].startswith("cut off:") else "</think>" + a["answer"])
 rows = collections.defaultdict(list)
 for r in speed:
     rows[r["kind"]].append(r)
@@ -134,6 +139,7 @@ if answers:
           [(f"{s:,}", *(cell([a for a in answers if a["stage"] == s and a["kind"] == k]) for k in kinds), cell([a for a in answers if a["stage"] == s]),
             f"{100 * sum(a['share'] for a in answers if a['stage'] == s and a['kind'] == 'list') / max(1, sum(a['stage'] == s and a['kind'] == 'list' for a in answers)):.0f}%",
             round(sum(a["tokens"] for a in answers if a["stage"] == s) / sum(a["stage"] == s for a in answers)), sum(a["tokens"] >= 1024 for a in answers if a["stage"] == s)) for s in stages])
+    table("Two records, with every number in the answer counted (as during the run)", ["text up to", "right"], [(f"{s:,}", as_run[s, "two records"]) for s in stages])
     table("Single facts by place in the text", ["text up to", "first quarter", "second", "third", "last"],
           [(f"{s:,}", *(cell([a for a in answers if a["stage"] == s and a["kind"] in ("code", "crates") and q / 4 <= a["depth"] < (q + 1) / 4]) for q in range(4))) for s in stages])
     print("\nwrong answers:")

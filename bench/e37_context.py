@@ -93,10 +93,11 @@ def facts(stages, room, seed=37, avoid=frozenset()):
 
 
 def score(kind, expected, text):
-    """(share of the expected answers found, completely right, had an answer)"""
+    """(share of the expected answers found, completely right, had an answer). Only the first paragraph counts: some answers go on with an
+    explanation that contains other numbers. (During the run of 2026-12-28 the whole answer counted; e37_report.py scores the saved answers again.)"""
     if "</think>" not in text:
         return 0.0, False, False
-    answer = re.sub(r"<\|[^|]*\|>", " ", text.rsplit("</think>", 1)[1])
+    answer = re.sub(r"<\|[^|]*\|>", " ", text.rsplit("</think>", 1)[1]).strip().split("\n\n")[0]
     found = {int(n) for n in re.findall(r"\d+", re.sub(r"(?<=\d),(?=\d{3}\b)", "", answer))}
     if kind == "absent":
         ok = "none" in answer.lower() and not found
