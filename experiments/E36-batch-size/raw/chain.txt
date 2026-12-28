@@ -75,3 +75,15 @@
   SUMMARY {"tag": "state16", "kind": "decode", "requests": 2, "median_s": 0.1187, "tok_s": 16.88}
   SUMMARY {"tag": "state16", "kind": "decode", "requests": 1, "median_s": 0.0983, "tok_s": 10.11}
   ALL STEPS DONE
+2026-12-28T14:52:10Z chain done; bundle 11464 bytes
+2026-12-28T14:53:10Z ARM quality16 start
+2026-12-28T15:12:06Z ARM quality16 rc=0 {"arm": "quality16", "cache_gib": 32, "min_available_gib": 29, "max_anon_gib": 94}
+  (EngineCore pid=79) INFO 12-28 14:55:28 [kv_cache_utils.py:1200] CPU KV cache size: 1,343,488 tokens, Maximum concurrency for 16,384 tokens per request: 82.00x
+  SUMMARY {"step": "load", "seconds": 182.3, "max_num_seqs": 256}
+  SUMMARY {"step": "sanity", "right": 3, "n": 3, "texts": ["42", "Paris", "**32**\n\nEach number is double the previous one (powers of 2: 2\u00b9, 2"]}
+  SUMMARY {"step": "gsm8k", "n": 200, "right": 194, "accuracy": 0.97, "seconds": 326.9, "tokens_in": 26391, "tokens_out": 37264, "no_answer": 0, "cut_off": 2}
+  SUMMARY {"step": "low", "n": 400, "right": 365, "accuracy": 0.9125, "seconds": 613.8, "tokens_in": 64359, "tokens_out": 37948, "no_answer": 3, "cut_off": 3}
+  ALL STEPS DONE
+2026-12-28T15:12:06Z chain done; bundle 14852 bytes
+2026-12-28T15:13:23Z state start
+2026-12-28T15:13:37Z state done: 6 measurements

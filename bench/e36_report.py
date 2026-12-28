@@ -85,6 +85,8 @@ model([r for r in steps if "tag" not in r], "")
 model([r for r in steps if r.get("tag") == "state16"], " with a 16-bit state")
 
 # ---- the same questions with E35's FP8 run (32-bit state) ----
+table("The update of the state alone, per request and step", ["state", "where", "what", "ms", "GB/s read and written"],
+      [(r["state"], r["where"], r.get("what", "vLLM's update"), r["ms"], r.get("gb_s", "")) for r in load("e36-state.jsonl")])
 mine = {r["step"]: r for r in load("e35-items-state16.jsonl")}
 reference = os.path.join(raw, "../../E35-qwen4-bf16-high/raw/e35-items-fp8.jsonl")
 if mine and os.path.exists(reference):

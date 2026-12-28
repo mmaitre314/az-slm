@@ -4,7 +4,9 @@ import json
 import math
 import sys
 
-rows = [r for r in map(json.loads, open(f"{sys.argv[1]}/e36-steps.jsonl")) if "tag" not in r]
+everything = [json.loads(line) for line in open(f"{sys.argv[1]}/e36-steps.jsonl")]
+rows = [r for r in everything if "tag" not in r]
+small = [(r["requests"], r["decode_tok_s"]) for r in everything if r.get("tag") == "state16" and r["kind"] == "job"]  # drawn as a ring
 prefill = sorted((r["tokens"], r["tok_s"], r["prompts"]) for r in rows if r["kind"] == "prefill")
 decode = {r["requests"]: r["tok_s"] for r in rows if r["kind"] == "decode"}
 for r in rows:  # beyond the ladder: the largest whole job, while all its requests write
@@ -27,7 +29,8 @@ def text(x, y, s, size=12, color=INK, anchor="start", weight=400):
 out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-labelledby="t d" '
        'font-family="system-ui, -apple-system, \'Segoe UI\', Helvetica, Arial, sans-serif">',
        '<title id="t">Tokens per second by the number of tokens computed in one step</title>',
-       '<desc id="d">Prefill: ' + ", ".join(f"{n} tokens {v:.0f}" for n, v, _ in prefill) + ". Decode: " + ", ".join(f"{many(n, 'request')} {v:.0f}" for n, v, _ in decode) + "</desc>",
+       '<desc id="d">Prefill: ' + ", ".join(f"{n} tokens {v:.0f}" for n, v, _ in prefill) + ". Decode: " + ", ".join(f"{many(n, 'request')} {v:.0f}" for n, v, _ in decode)
+       + "".join(f", with a 16-bit state {many(n, 'request')} {v:.0f}" for n, v in small) + "</desc>",
        f'<rect width="{W}" height="{H}" fill="#ffffff"/>',
        text(L - 40, 30, "What counts is how many tokens share a step", 17, weight=600),
        text(L - 40, 51, "Tokens per second, Qwen4-35B-A3B FP8 on 8 CPU cores (Standard_E16ds_v6)", 13, SOFT)]
@@ -50,7 +53,10 @@ for n, v, k in decode:
     if n in (1, 64, 256):
         out.append(text(X(n) + (0 if n == 1 else 8), Y(v) + (-12 if n == 1 else 17), f"{many(k, 'request')}: {v:.0f}"))
     elif n == decode[-1][0]:
-        out.append(text(X(n) + 10, Y(v) + 3, f"{many(k, 'request')}: {v:.0f}"))
+        out.append(text(X(n) + 10, Y(v) + (7 if small else 3), f"{many(k, 'request')}: {v:.0f}"))
+for n, v in small:
+    out.append(f'<line x1="{X(decode[-1][0]):.1f}" y1="{Y(decode[-1][1]):.1f}" x2="{X(n):.1f}" y2="{Y(v):.1f}" stroke="{ORANGE}" stroke-width="2" stroke-dasharray="4 3"/>'
+               f'<circle cx="{X(n):.1f}" cy="{Y(v):.1f}" r="4" fill="#ffffff" stroke="{ORANGE}" stroke-width="2"/>' + text(X(n) + 10, Y(v) + 1, f"{many(n, 'request')}, 16-bit state: {v:.0f}"))
 for x, y, color, name in ((X(16) - 34, Y(330), BLUE, "Reading prompts (prefill)"), (L + 12, Y(145), ORANGE, "Writing answers (decode)")):
     out.append(f'<line x1="{x:.1f}" x2="{x + 18:.1f}" y1="{y - 4:.1f}" y2="{y - 4:.1f}" stroke="{color}" stroke-width="3" stroke-linecap="round"/>' + text(x + 25, y, name, 13, weight=600))
 out.append("</svg>")

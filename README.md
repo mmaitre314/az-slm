@@ -19,7 +19,7 @@ $1.681/h on demand ($0.325/h Spot), E16ds_v6 $1.326/h ($0.260/h Spot), E20ds_v6 
 
 | Stack | Configuration | VM | On demand | Spot-equivalent | Quality evidence | Source |
 | --- | --- | --- | ---: | ---: | --- | --- |
-| **vLLM nightly CPU, Qwen4-35B-A3B** | **FP8 (official), 384 requests at once, 8 threads** | **E16ds_v6** | **0.83** | **0.16** | vs the 27B below: GSM8K +4.0; MMLU −6.75, or +4.5 with light thinking | [E36](experiments/E36-batch-size/), quality: [E33](experiments/E33-qwen4-moe-cpu/) |
+| **vLLM nightly CPU, Qwen4-35B-A3B** | **FP8 (official), 608 requests at once with a 16-bit state, 8 threads** (vLLM's default 32-bit state: 384 requests, 0.83) | **E16ds_v6** | **0.78** | **0.15** | vs the 27B below: GSM8K +4.0; MMLU −6.75, or +4.5 with light thinking | [E36](experiments/E36-batch-size/), quality: [E33](experiments/E33-qwen4-moe-cpu/) |
 | vLLM nightly CPU, Qwen4-35B-A3B | BF16 (official), about 175 requests at once, 10 threads (FP8 in the same test: 0.93) | E20ds_v6 | 0.88 | 0.17 | = FP8 on GSM8K and MMLU; needs 160 GiB instead of 128 | [E35](experiments/E35-qwen4-bf16-high/) |
 | vLLM 0.31.0 CPU | INT8 W8A8 (community quant), 64 prompts, 8 threads | E16ds_v6 | 2.39 | 0.47 | = BF16 on GSM8K; −2.75 points on MMLU | [E18](experiments/E18-vllm-emerald-rapids/), [E16](experiments/E16-task-quality/) |
 | vLLM 0.31.0 CPU | INT8 W8A8, 64 prompts | E16ds_v7 | 3.47 | 0.67 | same | [E17](experiments/E17-vllm-scaling-mtp/) |
@@ -44,8 +44,9 @@ Read these numbers with care:
 **Recommendation** ([E15](experiments/E15-summary/)): Qwen4-35B-A3B-FP8 for jobs that write text or
 can think briefly ([E33](experiments/E33-qwen4-moe-cpu/)). The full-size BF16 file gives equally
 good answers at the same cost per token, but needs a larger VM, and more thinking than `low` rarely
-pays ([E35](experiments/E35-qwen4-bf16-high/)). Send 256 to 384 requests at once: that gives 10 times
-the tokens per second of one request at a time ([E36](experiments/E36-batch-size/)). For Qwen3.8-27B: vLLM CPU with INT8 W8A8 weights on
+pays ([E35](experiments/E35-qwen4-bf16-high/)). Send as many requests at once as fit into memory: 256
+give 10 times the tokens per second of a single one, and no batch that fits is too large
+([E36](experiments/E36-batch-size/)). For Qwen3.8-27B: vLLM CPU with INT8 W8A8 weights on
 an E16ds_v6, 64+ requests in flight, one thread per physical core: ~$2.4 per million tokens on
 demand. Check quality on the actual task first; the 27B's BF16 file costs ~1.6× more. W4A16 is 4–6×
 slower and 16 threads halve throughput on this stack ([E17](experiments/E17-vllm-scaling-mtp/)). The

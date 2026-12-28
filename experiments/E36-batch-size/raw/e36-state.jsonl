@@ -1,0 +1,6 @@
+{"kind": "state", "state": "float32", "where": "memory", "mb_per_request": 62.9, "ms": 1.031, "gb_s": 122.0}
+{"kind": "state", "state": "float32", "where": "cache", "mb_per_request": 62.9, "ms": 0.491}
+{"kind": "state", "state": "float32", "where": "memory", "what": "plain in-place update", "ms": 0.927, "gb_s": 135.7}
+{"kind": "state", "state": "bfloat16", "where": "memory", "mb_per_request": 31.5, "ms": 0.927, "gb_s": 67.9}
+{"kind": "state", "state": "bfloat16", "where": "cache", "mb_per_request": 31.5, "ms": 0.541}
+{"kind": "state", "state": "bfloat16", "where": "memory", "what": "plain in-place update", "ms": 0.793, "gb_s": 79.3}

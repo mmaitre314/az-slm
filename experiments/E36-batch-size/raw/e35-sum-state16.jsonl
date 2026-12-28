@@ -1,0 +1,4 @@
+{"tag":"state16","step":"load","seconds":182.3,"max_num_seqs":256}
+{"tag":"state16","step":"sanity","right":3,"n":3,"texts":["42","Paris","**32**\n\nEach number is double the previous one (powers of 2: 2\u00b9, 2"]}
+{"tag":"state16","step":"gsm8k","n":200,"right":194,"accuracy":0.97,"seconds":326.9,"tokens_in":26391,"tokens_out":37264,"no_answer":0,"cut_off":2}
+{"tag":"state16","step":"low","n":400,"right":365,"accuracy":0.9125,"seconds":613.8,"tokens_in":64359,"tokens_out":37948,"no_answer":3,"cut_off":3}

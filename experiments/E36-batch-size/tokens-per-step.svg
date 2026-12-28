@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 440" width="760" height="440" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
 <title id="t">Tokens per second by the number of tokens computed in one step</title>
-<desc id="d">Prefill: 16 tokens 76, 32 tokens 105, 64 tokens 159, 128 tokens 209, 256 tokens 265, 512 tokens 338, 1024 tokens 412, 2048 tokens 493, 4096 tokens 559, 8192 tokens 596, 16384 tokens 625, 32768 tokens 630, 65536 tokens 611. Decode: 1 request 10, 2 requests 17, 4 requests 28, 8 requests 44, 16 requests 67, 24 requests 74, 32 requests 88, 48 requests 112, 64 requests 124, 96 requests 144, 128 requests 156, 192 requests 168, 256 requests 191, 384 requests 210</desc>
+<desc id="d">Prefill: 16 tokens 76, 32 tokens 105, 64 tokens 159, 128 tokens 209, 256 tokens 265, 512 tokens 338, 1024 tokens 412, 2048 tokens 493, 4096 tokens 559, 8192 tokens 596, 16384 tokens 625, 32768 tokens 630, 65536 tokens 611. Decode: 1 request 10, 2 requests 17, 4 requests 28, 8 requests 44, 16 requests 67, 24 requests 74, 32 requests 88, 48 requests 112, 64 requests 124, 96 requests 144, 128 requests 156, 192 requests 168, 256 requests 191, 384 requests 210, with a 16-bit state 608 requests 243</desc>
 <rect width="760" height="440" fill="#ffffff"/>
 <text x="16.0" y="30.0" font-size="17" fill="#191919" text-anchor="start" font-weight="600">What counts is how many tokens share a step</text>
 <text x="16.0" y="51.0" font-size="13" fill="#666666" text-anchor="start" font-weight="400">Tokens per second, Qwen4-35B-A3B FP8 on 8 CPU cores (Standard_E16ds_v6)</text>
@@ -58,7 +58,8 @@
 <text x="68.0" y="363.8" font-size="12" fill="#191919" text-anchor="start" font-weight="400">1 request: 10</text>
 <text x="320.5" y="344.7" font-size="12" fill="#191919" text-anchor="start" font-weight="400">64 requests: 124</text>
 <text x="402.0" y="316.1" font-size="12" fill="#191919" text-anchor="start" font-weight="400">256 requests: 191</text>
-<text x="427.8" y="294.4" font-size="12" fill="#191919" text-anchor="start" font-weight="400">384 requests: 210</text>
+<text x="427.8" y="298.4" font-size="12" fill="#191919" text-anchor="start" font-weight="400">384 requests: 210</text>
+<line x1="417.8" y1="291.4" x2="444.9" y2="277.3" stroke="#f47230" stroke-width="2" stroke-dasharray="4 3"/><circle cx="444.9" cy="277.3" r="4" fill="#ffffff" stroke="#f47230" stroke-width="2"/><text x="454.9" y="278.3" font-size="12" fill="#191919" text-anchor="start" font-weight="400">608 requests, 16-bit state: 243</text>
 <line x1="197.0" x2="215.0" y1="236.5" y2="236.5" stroke="#257de0" stroke-width="3" stroke-linecap="round"/><text x="222.0" y="240.5" font-size="13" fill="#191919" text-anchor="start" font-weight="600">Reading prompts (prefill)</text>
 <line x1="68.0" x2="86.0" y1="314.7" y2="314.7" stroke="#f47230" stroke-width="3" stroke-linecap="round"/><text x="93.0" y="318.7" font-size="13" fill="#191919" text-anchor="start" font-weight="600">Writing answers (decode)</text>
 </svg>

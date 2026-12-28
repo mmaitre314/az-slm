@@ -16,7 +16,8 @@
 > and gained 0.75 to 2.25 points on MMLU, too little to be sure of with 400 questions.
 >
 > **Update 2026-12-28 ([E36](../E36-batch-size/README.md)): batch size decides the cost.** One request at a time costs $8.39 per
-> million tokens, 64 at once $1.10, 256 $0.86 and 384 **$0.83**. No batch that fits into memory makes decode slower.
+> million tokens, 64 at once $1.10, 256 $0.86 and 384 $0.83. With a 16-bit state
+> (`mamba_ssm_cache_dtype="bfloat16"`), 608 fit, for **$0.78**, and the answers stay as good. No batch that fits into memory makes decode slower.
 
 ## Question
 
@@ -34,7 +35,7 @@ are what the same throughput would cost on an EA or pay-as-you-go subscription.
 
 | stack | configuration | VM | blended $/M, 512/128, on demand | Spot | quality evidence | source |
 | --- | --- | --- | ---: | ---: | --- | --- |
-| **vLLM nightly CPU, Qwen4-35B-A3B** | **FP8 (official), 384 requests at once, 8 threads** | **E16ds_v6** | **0.83** | **0.16** | vs the 27B W8A8: GSM8K +4.0, MMLU −6.75 (no thinking) or +4.5 (light thinking) | E36, quality E33 |
+| **vLLM nightly CPU, Qwen4-35B-A3B** | **FP8 (official), 608 requests at once with a 16-bit state, 8 threads** (32-bit state: 384 requests, 0.83) | **E16ds_v6** | **0.78** | **0.15** | vs the 27B W8A8: GSM8K +4.0, MMLU −6.75 (no thinking) or +4.5 (light thinking) | E36, quality E33 |
 | vLLM nightly CPU, Qwen4-35B-A3B | BF16 (official), about 175 requests at once, 10 threads (FP8 in the same test: 0.93) | E20ds_v6 | 0.88 | 0.17 | = FP8 on GSM8K and MMLU | E35 |
 | vLLM 0.31.0 CPU | W8A8 (community), 64 prompts, 8 threads | E16ds_v6 | 2.39 | 0.47 | = BF16 on GSM8K; −2.75 points on MMLU (p = 0.035) | E18, E16 |
 | vLLM 0.31.0 CPU | W8A8, 64 prompts, 8 threads | E16ds_v7 (slow instance) | 3.47 | 0.67 | same | E17 |

@@ -115,9 +115,10 @@ ARM conventions:
   repository code. When a model thinks, keep `skip_special_tokens=False`: vLLM otherwise drops `</think>` and the
   answer is glued to the reasoning.
 - Batch size decides the cost on these VMs (E36), because loading weights takes longer than computing with them. For bulk jobs
-  with Qwen4 send 256 requests at once with `VLLM_CPU_KVCACHE_SPACE=40`, or 384 with 54, which leaves 7 GiB of 128 free. A
-  request of up to 1,024 tokens takes 146 MB of cache, and requests that don't fit wait, so a "batch of 256" can be smaller than
-  it looks: check "Maximum concurrency" in vLLM's log. Keep `max_num_batched_tokens` at 16,384; 131,072 ran out of memory.
+  with Qwen4 set `mamba_ssm_cache_dtype="bfloat16"` and send 608 requests at once with `VLLM_CPU_KVCACHE_SPACE=54` (leaves 6 GiB
+  of 128 free), or 450 with 40. A request of up to 1,024 tokens takes 95 MB of cache (146 MB with the default 32-bit state), and
+  requests that don't fit wait, so a "batch of 256" can be smaller than it looks: check "Maximum concurrency" in vLLM's log. Keep
+  `max_num_batched_tokens` at 16,384; 131,072 ran out of memory.
 - Qwen4 in BF16 (E35) answers no better than FP8 and is as fast, but needs 137 GiB: an E20 size, whose 20 vCPUs are the
   whole regional quota of a VM family. FP8's answers change a little with what else is in the batch.
 
