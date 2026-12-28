@@ -1,0 +1,29 @@
+2026-12-28T18:52:06Z setup start
+2026-12-28T18:53:33Z setup done: 57G, Python files in the checkpoint: 0
+2026-12-28T18:53:38Z selftest ok
+  SELFTEST ok rows 1 requests 1 {'rows': 1, 'keys': 15963, 'scan_s': 0.00032, 'fast': 1, 'vllm_scan_s': 0.00021, 'best_s': 0.00011, 'vllm_best_s': 0.00022, 'checked_rows': 1, 'same_rows': 1, 'checked_picks': 512, 'same_picks': 512}
+  SELFTEST ok rows 7 requests 3 {'rows': 7, 'keys': 111741, 'scan_s': 0.00026, 'fast': 1, 'vllm_scan_s': 0.0005, 'best_s': 0.00022, 'vllm_best_s': 0.00028, 'checked_rows': 7, 'same_rows': 7, 'checked_picks': 3584, 'same_picks': 3584}
+  SELFTEST ok rows 64 requests 5 {'rows': 64, 'keys': 1021632, 'scan_s': 0.00052, 'fast': 1, 'vllm_scan_s': 0.00279, 'best_s': 0.00123, 'vllm_best_s': 0.00177, 'checked_rows': 64, 'same_rows': 64, 'checked_picks': 32768, 'same_picks': 32768}
+  SELFTEST ok rows 300 requests 1 {'rows': 300, 'keys': 4788900, 'scan_s': 0.00107, 'fast': 1, 'vllm_scan_s': 0.01164, 'best_s': 0.00574, 'vllm_best_s': 0.00699, 'checked_rows': 300, 'same_rows': 300, 'checked_picks': 150588, 'same_picks': 150588}
+2026-12-28T18:53:38Z ARM text start
+2026-12-28T20:04:29Z ARM text rc=0 {"arm": "text", "cache_gib": 40, "min_available_gib": 16, "max_anon_gib": 106}
+  (EngineCore pid=114) INFO 12-28 18:55:15 [kv_cache_utils.py:1200] CPU KV cache size: 2,011,670 tokens, Maximum concurrency for 1,048,576 tokens per request: 1.92x
+  SUMMARY {"kind": "engine", "steps": "text", "window": 1048576, "seqs": 64, "state": "auto", "load_s": 124.0, "fast_search": true, "fit": 1.92, "blocks": 1765, "block_tokens": 1152}
+  SUMMARY {"kind": "text", "tokens": 1047168, "paragraphs": 10396, "records": 560, "record_tokens": 11785, "records_in": [151, 272, 420, 504, 560]}
+  SUMMARY {"kind": "reading", "stage": 16128, "wall_s": 33.5, "all_s": 33.5}
+  SUMMARY {"kind": "questions", "stage": 16128, "asked": 100, "seconds": 75.5, "output_tokens": 5654, "cut_off": 0, "cached_tokens": [16128], "right": {"code": "24/24", "crates": "24/24", "two records": "23/24", "list": "12/16", "absent": "12/12"}, "list_share": 0.953, "step_s": 0.3259, "scan_s": 0.0015}
+  SUMMARY {"kind": "reading", "stage": 64512, "wall_s": 95.3, "all_s": 128.8}
+  SUMMARY {"kind": "questions", "stage": 64512, "asked": 100, "seconds": 156.1, "output_tokens": 9005, "cut_off": 0, "cached_tokens": [64512], "right": {"code": "24/24", "crates": "24/24", "two records": "22/24", "list": "9/16", "absent": "12/12"}, "list_share": 0.891, "step_s": 0.3522, "scan_s": 0.003}
+  SUMMARY {"kind": "reading", "stage": 261504, "wall_s": 408.2, "all_s": 537.0}
+  SUMMARY {"kind": "questions", "stage": 261504, "asked": 100, "seconds": 285.0, "output_tokens": 14634, "cut_off": 1, "cached_tokens": [261504], "right": {"code": "24/24", "crates": "24/24", "two records": "19/24", "list": "9/16", "absent": "11/12"}, "list_share": 0.891, "step_s": 0.3524, "scan_s": 0.0122}
+  SUMMARY {"kind": "reading", "stage": 524160, "wall_s": 611.3, "all_s": 1148.3}
+  SUMMARY {"kind": "questions", "stage": 524160, "asked": 100, "seconds": 387.4, "output_tokens": 20107, "cut_off": 1, "cached_tokens": [524160], "right": {"code": "24/24", "crates": "24/24", "two records": "14/24", "list": "10/16", "absent": "12/12"}, "list_share": 0.906, "step_s": 0.376, "scan_s": 0.023}
+  SUMMARY {"kind": "reading", "stage": 1047168, "wall_s": 1479.6, "all_s": 2627.9}
+  SUMMARY {"kind": "questions", "stage": 1047168, "asked": 100, "seconds": 542.0, "output_tokens": 31220, "cut_off": 10, "cached_tokens": [1047168], "right": {"code": "23/24", "crates": "23/24", "two records": "10/24", "list": "10/16", "absent": "10/12"}, "list_share": 0.906, "step_s": 0.4232, "scan_s": 0.043}
+  SUMMARY {"kind": "shared text", "requests": 1, "context": 1047168, "search": "vllm", "steps": 8, "model_s": 0.1047, "tok_s": 7.76, "scan_s": 0.0139, "best_s": 0.0066, "attention_s": 0.0019, "dense_s": 0.0, "sample_s": 0.0241}
+  SUMMARY {"kind": "shared text", "requests": 1, "context": 1047168, "search": "amx", "steps": 8, "model_s": 0.1038, "tok_s": 7.82, "scan_s": 0.0168, "best_s": 0.0023, "attention_s": 0.0017, "dense_s": 0.0, "sample_s": 0.024}
+  SUMMARY {"kind": "shared text", "requests": 16, "context": 1047168, "search": "vllm", "steps": 8, "model_s": 0.3884, "tok_s": 38.67, "scan_s": 0.1775, "best_s": 0.0129, "attention_s": 0.017, "dense_s": 0.0, "sample_s": 0.0254}
+  SUMMARY {"kind": "shared text", "requests": 16, "context": 1047168, "search": "amx", "steps": 8, "model_s": 0.2288, "tok_s": 62.97, "scan_s": 0.021, "best_s": 0.0045, "attention_s": 0.0161, "dense_s": 0.0, "sample_s": 0.0253}
+  SUMMARY {"kind": "shared text", "requests": 64, "context": 1047168, "search": "vllm", "steps": 8, "model_s": 0.9837, "tok_s": 63.78, "scan_s": 0.5551, "best_s": 0.0514, "attention_s": 0.0459, "dense_s": 0.0, "sample_s": 0.0198}
+  SUMMARY {"kind": "shared text", "requests": 64, "context": 1047168, "search": "amx", "steps": 8, "model_s": 0.467, "tok_s": 131.47, "scan_s": 0.0498, "best_s": 0.0195, "attention_s": 0.0495, "dense_s": 0.0, "sample_s": 0.0198}
+  ALL STEPS DONE

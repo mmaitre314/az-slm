@@ -1,0 +1,18 @@
+{"kind":"engine","steps":"text","window":1048576,"seqs":64,"state":"auto","load_s":124.0,"fast_search":true,"fit":1.92,"blocks":1765,"block_tokens":1152}
+{"kind":"text","tokens":1047168,"paragraphs":10396,"records":560,"record_tokens":11785,"records_in":[151,272,420,504,560]}
+{"kind":"reading","stage":16128,"wall_s":33.5,"all_s":33.5}
+{"kind":"questions","stage":16128,"asked":100,"seconds":75.5,"output_tokens":5654,"cut_off":0,"cached_tokens":[16128],"right":{"code":"24/24","crates":"24/24","two records":"23/24","list":"12/16","absent":"12/12"},"list_share":0.953,"step_s":0.3259,"scan_s":0.0015}
+{"kind":"reading","stage":64512,"wall_s":95.3,"all_s":128.8}
+{"kind":"questions","stage":64512,"asked":100,"seconds":156.1,"output_tokens":9005,"cut_off":0,"cached_tokens":[64512],"right":{"code":"24/24","crates":"24/24","two records":"22/24","list":"9/16","absent":"12/12"},"list_share":0.891,"step_s":0.3522,"scan_s":0.003}
+{"kind":"reading","stage":261504,"wall_s":408.2,"all_s":537.0}
+{"kind":"questions","stage":261504,"asked":100,"seconds":285.0,"output_tokens":14634,"cut_off":1,"cached_tokens":[261504],"right":{"code":"24/24","crates":"24/24","two records":"19/24","list":"9/16","absent":"11/12"},"list_share":0.891,"step_s":0.3524,"scan_s":0.0122}
+{"kind":"reading","stage":524160,"wall_s":611.3,"all_s":1148.3}
+{"kind":"questions","stage":524160,"asked":100,"seconds":387.4,"output_tokens":20107,"cut_off":1,"cached_tokens":[524160],"right":{"code":"24/24","crates":"24/24","two records":"14/24","list":"10/16","absent":"12/12"},"list_share":0.906,"step_s":0.376,"scan_s":0.023}
+{"kind":"reading","stage":1047168,"wall_s":1479.6,"all_s":2627.9}
+{"kind":"questions","stage":1047168,"asked":100,"seconds":542.0,"output_tokens":31220,"cut_off":10,"cached_tokens":[1047168],"right":{"code":"23/24","crates":"23/24","two records":"10/24","list":"10/16","absent":"10/12"},"list_share":0.906,"step_s":0.4232,"scan_s":0.043}
+{"kind":"shared text","requests":1,"context":1047168,"search":"vllm","steps":8,"model_s":0.1047,"tok_s":7.76,"scan_s":0.0139,"best_s":0.0066,"attention_s":0.0019,"dense_s":0.0,"sample_s":0.0241}
+{"kind":"shared text","requests":1,"context":1047168,"search":"amx","steps":8,"model_s":0.1038,"tok_s":7.82,"scan_s":0.0168,"best_s":0.0023,"attention_s":0.0017,"dense_s":0.0,"sample_s":0.024}
+{"kind":"shared text","requests":16,"context":1047168,"search":"vllm","steps":8,"model_s":0.3884,"tok_s":38.67,"scan_s":0.1775,"best_s":0.0129,"attention_s":0.017,"dense_s":0.0,"sample_s":0.0254}
+{"kind":"shared text","requests":16,"context":1047168,"search":"amx","steps":8,"model_s":0.2288,"tok_s":62.97,"scan_s":0.021,"best_s":0.0045,"attention_s":0.0161,"dense_s":0.0,"sample_s":0.0253}
+{"kind":"shared text","requests":64,"context":1047168,"search":"vllm","steps":8,"model_s":0.9837,"tok_s":63.78,"scan_s":0.5551,"best_s":0.0514,"attention_s":0.0459,"dense_s":0.0,"sample_s":0.0198}
+{"kind":"shared text","requests":64,"context":1047168,"search":"amx","steps":8,"model_s":0.467,"tok_s":131.47,"scan_s":0.0498,"best_s":0.0195,"attention_s":0.0495,"dense_s":0.0,"sample_s":0.0198}
