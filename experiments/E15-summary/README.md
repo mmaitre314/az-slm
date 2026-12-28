@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | done for rounds 1–2 (2026-10-04 18:00 UTC); extended by the RESEARCH.md queue |
 | Owner | orchestrator |
-| Sources | E03, E05, E06, E09, E10, E12, E13, E16, E17, E18; decision jobs: E28–E32; Qwen4: E33, E35, E36, E37 |
+| Sources | E03, E05, E06, E09, E10, E12, E13, E16, E17, E18; decision jobs: E28–E32; Qwen4: E33, E35, E36, E37, E38 |
 
 > **Update 2026-12-23 ([E33](../E33-qwen4-moe-cpu/README.md)): Qwen4-35B-A3B-FP8 is now the cheapest generator, $0.91 per
 > million tokens** (512/128, 128–256 requests at once) against $2.39 for Qwen3.8-27B W8A8 on the same VM. Without
@@ -23,6 +23,11 @@
 > room for 2.7 million tokens in total: 2 requests of 1M, 64 of 39,680 or 256 of 7,040. Reading costs $0.68 per million tokens for texts of
 > 16,000 tokens, $1.05 for 262,000 and $2.13 for 1M ($0.83 with a search rewritten for AMX). The model found 46 to 48 of 48 single facts at
 > every length up to 1M tokens. Questions that need two facts got 21 to 23 of 24 right up to 524,000 tokens and 15 at 1M.
+> With [amx_search/](../../amx_search/) that search also works in `vllm serve`.
+>
+> **Update 2026-12-28 ([E38](../E38-vm-speed/README.md)): the same VM size is 26 to 29% faster on some physical hosts,** at the same price.
+> 8 of 24 placements were on such a host, all 4 in northcentralus and swedencentral among them. Check a VM before loading a model, and
+> move it if it's slow. Most v6 costs here come from eastus2 and westus2, where fast hosts were rare, so they are probably on the high side.
 
 ## Question
 

@@ -103,7 +103,7 @@ E13, E12; 02:37–10:49), `bench-vllm` (westus3) and `bench-ov` (centralus), bot
 | [E35](E35-qwen4-bf16-high/) | Qwen4-35B-A3B in BF16 against FP8 on the same VM (quality, agreement, speed), and `high` thinking against `low` (MMLU, E34's test reports) (R58) | bf-a, bf-b | orchestrator | done: no difference in quality, BF16 as fast ($0.88 against $0.93/M) but needs 160 GiB; `high` costs 2.4× for 1–2 points on MMLU and nothing on the reports |
 | [E36](E36-batch-size/) | Batch size against tokens per second for Qwen4-35B-A3B FP8, prefill and decode apart: 1 request to as many as fit, with the VM's memory and AMX speed measured next to it (R59); a 16-bit state so that more fit (R60) | bs-a | orchestrator | **done** (2026-12-28): decode 10 / 124 / 191 / 210 tok/s with 1 / 64 / 256 / 384 requests, whole job $8.39 / 1.10 / 0.86 / 0.83 per million tokens; 16-bit state: 608 requests, **$0.78**, answers as good |
 | [E37](E37-context-size/) | Context size for Qwen4-35B-A3B FP8: how long the context can be at each batch size, how reading and writing slow down up to 1M tokens, and whether the model still finds facts in such a text (R62); a faster search of the index with AMX (R63) | cx-a, cx-b | orchestrator | **done** (2026-12-28): 2 requests of 1M tokens, 64 of 39,680 or 256 of 7,040 fit at once; reading falls from 546 to 105 tokens/s, 1M tokens cost $2.23 (**$0.87** with the AMX search); writing 16–31% slower with a full cache; single facts found at every length, two facts together 63% at 1M |
-| [E38](E38-vm-speed/) | Why VMs of the same size are not equally fast: one VM per region, moved between physical hosts, with clock, AMX and memory speed on each (R64) | hx-a, hx-b | orchestrator | running (2026-12-28) |
+| [E38](E38-vm-speed/) | Why VMs of the same size are not equally fast: the same VM on several hosts, small VMs in eight regions (R64); the AMX search as an add-on for `vllm serve` | hx-a, hx-b, 8 × E4ds_v6 | orchestrator | **done** (2026-12-28): it's the physical host. With AMX, slow hosts run at 2.3 GHz and fast ones at 3.4, at the same price; 8 of 24 placements were fast, 4 of 4 in northcentralus and swedencentral. [amx_search/](../amx_search/) works in the unchanged vLLM image |
 
 Status values: planned, queued, running, done, blocked, candidate (only if earlier results warrant it).
 
@@ -212,3 +212,8 @@ Status values: planned, queued, running, done, blocked, candidate (only if earli
   vLLM does it without AMX; our replacement takes 1/14 of the time and picks the same blocks ($0.83 per million at 1M). The output of 256,000 tokens
   is limited by time (7 to 9 hours), not by memory. Lesson: with long contexts, the first VM wrote 35% slower than E36's. Short contexts on the same
   VM showed that half of it came from the VM, whose clock was lower. So every comparison needs its reference on the same VM.
+- 2026-12-28 (E38): **Check the host before loading a model.** VMs of the same size and price run AMX at 2.3 or 3.4 GHz, depending on the
+  physical host, and vLLM is 26 to 29% faster on a fast one. The clock is steady, so 15 seconds are enough to know, and stopping and
+  starting a VM moves it to another host in 2 minutes. northcentralus and swedencentral had only fast hosts (4 of 4 placements); eastus2
+  and westus2, where most v6 experiments ran, 2 of 11. So their costs per token are probably on the high side; E36's VM was a slow one.
+  Lesson: moving a VM told four explanations apart within half an hour, for the price of one more benchmark run.

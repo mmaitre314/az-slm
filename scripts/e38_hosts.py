@@ -4,6 +4,7 @@
     python3 scripts/deploy.py push VM bench
     python3 scripts/e38_hosts.py VM PLACEMENTS OUT.jsonl [--repeat N]     # about 3 minutes per placement
     python3 scripts/e38_hosts.py VM PLACEMENTS OUT.jsonl --region westus2 --size Standard_E4ds_v6     # creates the VM and deletes it
+    python3 scripts/e38_hosts.py VM 5 /dev/null --until 3.2      # moves the VM until AMX runs at 3.2 GHz or more, 5 hosts at most
 
 One JSON line per measurement; "moved_s" is the time from the order to stop until the VM answers again.
 """
@@ -34,13 +35,13 @@ def measure(vm, label):
     raise SystemExit(f"{vm}: no measurement")
 
 
-def cli(*args):  # deploy.py as a command, three attempts
-    for attempt in range(3):
+def cli(*args):  # deploy.py as a command. Several deployments at once can collide, because they all update the watchdog's role
+    for attempt in range(5):
         p = subprocess.run([sys.executable, str(HERE / "deploy.py"), *args], capture_output=True, text=True, cwd=HERE.parent)
         if p.returncode == 0:
             return
         print("retry:", args[0], (p.stdout + p.stderr)[-300:], flush=True)
-        time.sleep(10)
+        time.sleep(20)
     raise SystemExit(f"{args[0]} failed")
 
 
@@ -61,12 +62,13 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--repeat", type=int, default=1, help="measurements per placement")
     ap.add_argument("--move-first", action="store_true", help="move before the first measurement as well")
+    ap.add_argument("--until", type=float, help="stop on the first host where AMX on all cores reaches this clock, in GHz")
     ap.add_argument("--region", help="create the VM in this region first and delete it at the end")
     ap.add_argument("--size", default="Standard_E4ds_v6")
     a = ap.parse_args()
-    if a.region:
-        create(a.vm, a.region, a.size)
-    try:
+    try:  # also deletes what a failed deployment left behind
+        if a.region:
+            create(a.vm, a.region, a.size)
         moves(a)
     finally:
         if a.region:
@@ -89,6 +91,11 @@ def moves(a):
                 f.write(json.dumps(row) + "\n")
             print(f"{row['time']} {a.vm} host {row['host']} AMX {row['amx']} TFLOPS at {row['amx_ghz']} GHz, one core {row['amx_1']}, "
                   f"clock {row['clock']}, memory {row['memory']} GB/s, moved in {row['moved_s']} s", flush=True)
+            if a.until and row["amx_ghz"] >= a.until:
+                print(f"{a.vm} is on a fast host, after {i + a.move_first} moves", flush=True)
+                return
+    if a.until:
+        raise SystemExit(f"{a.vm}: no fast host in {a.placements} placements")
 
 
 if __name__ == "__main__":

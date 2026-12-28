@@ -289,6 +289,8 @@ E36's VM reached 10.0 TFLOPS and 124 GB/s. The clock of `cx-b` was recorded ever
 lower, down to 2.7 GHz), that of `cx-a` read by hand during one run. The other programs on the VMs, such as Defender, took 2 to 3%
 of a core.
 
+[E38](../E38-vm-speed/) found the reason: it's the physical host, and a VM can be moved to a faster one.
+
 ## Cost per token
 
 At $1.326 per hour ([COST_MODEL.md](../COST_MODEL.md)), vLLM as it is. Reading costs $0.68 per million tokens for texts of 16,000
@@ -423,11 +425,12 @@ On this VM, with `mamba_ssm_cache_dtype="bfloat16"`, `VLLM_CPU_KVCACHE_SPACE=54`
 - **Ask all questions about a long text together,** while it is in the cache. Reading it is the expensive part.
 - **Read first, then write.** While a long text is read, each step takes 30 to 150 s, and vLLM gives every other request one token
   per step (by its design; not measured here).
-- **For texts of more than about 100,000 tokens, use the faster search:** `bench/e37_worker.py` loads it into the unchanged vLLM image.
+- **For texts of more than about 16,000 tokens, use the faster search:** [amx_search/](../../amx_search/) loads it into the unchanged
+  vLLM image, also with `vllm serve`.
 - **Don't trust a list to be complete.** 30 of 80 missed an item or had a wrong one, at any length.
-- **Look at the clock of a new VM** (`grep MHz /proc/cpuinfo` while it works). If it stays well below 3.4 GHz, another VM of the
-  same size may be a quarter faster.
+- **Check a new VM before loading a model.** Some hosts are a quarter slower at the same price, and moving the VM helps
+  ([E38](../E38-vm-speed/)).
 
-Next: whether starting several VMs and keeping the fastest one pays (R64), offering the faster search to vLLM (R65), storing a
+Next: whether starting several VMs and keeping the fastest one pays (R64, done in E38), offering the faster search to vLLM (R65), storing a
 text that has been read on the local disk (R66), a faster attention for writing (R67), and harder questions with more room for
 thinking (R68).

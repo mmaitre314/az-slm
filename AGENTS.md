@@ -94,7 +94,9 @@ ARM conventions:
   - `bench/save_results.sh <files>` (on the VM) copies results to `/var/lib/azslm/results` on the OS
     disk; `deploy.py harvest <vm> <local-dir> [--release]` fetches and unpacks them. Call it after
     every step of a job chain.
-  - `deploy.py start <vm>` restarts a VM the watchdog deallocated.
+  - `deploy.py start <vm>` restarts a VM the watchdog deallocated; `deploy.py stop <vm>` deallocates one (wipes `/mnt/data`).
+  - Several `deploy.py deploy` at the same moment can fail with `RoleDefinitionUpdateConflict`, because all of them update the watchdog's
+    role. Repeat the one that failed.
   - `deploy.py teardown --run <vm>` deletes everything tagged `azslm-run=<vm>`.
 - VMs have Internet access through their Standard public IP (no inbound rules), so they download
   models from Hugging Face directly (~1 GB/s observed) even though the sandbox cannot.
@@ -122,7 +124,8 @@ ARM conventions:
 - Long contexts with Qwen4 (E37): a 54 GiB cache holds 2.74 million tokens in all, so each of N requests can have 2.74 million / N − 3,200
   (prompt and answer together). Set `max_model_len` to what the job needs, because vLLM reserves 16 bytes per token of the window for each of
   the `max_num_seqs` requests: 1M tokens × 640 requests is 10.7 GB. Reading slows from about 550 tokens/s to 105 at 1M, whatever the batch size.
-  `bench/e37_worker.py` loads a faster search into the unchanged image (370 at 1M).
+  [amx_search/](amx_search/README.md) loads a faster search into the unchanged image (370 at 1M): `--worker-extension-cls amx_search.Worker`.
+  It pays for prompts above about 16,000 tokens.
 - Qwen4 in BF16 (E35) answers no better than FP8 and is as fast, but needs 137 GiB: an E20 size, whose 20 vCPUs are the
   whole regional quota of a VM family. FP8's answers change a little with what else is in the batch.
 
@@ -145,10 +148,11 @@ orders to an AI, so for reports that aren't published:
 - Subagents share a 5-hour usage limit and can stop mid-task (twice on 2026-10-04, losing results).
   Run each experiment as one self-contained background chain that needs no agent to proceed, save
   results after every step, and commit fetched results right away.
-- Identical VM sizes vary: two E16ds_v7 instances differed by 9–25% on the same llama.cpp runs
-  (E08), and two E16ds_v6 reached 10.0 and 14.9 TFLOPS with AMX at the same memory speed (E37); under vLLM's load one ran at 2.3–3.0 GHz
-  and the other at 3.4–3.6. Compare configurations on the same VM, or include a reference run on each VM. Record the clock under load
-  (`grep MHz /proc/cpuinfo`) and `bench/e36_hw.c`.
+- Identical VM sizes vary by the physical host they land on (E38): with AMX on all cores, slow v6 hosts run at 2.3 GHz and fast ones at 3.4
+  (3.0 and 3.6 for ordinary work), at the same price. vLLM is 26–29% faster on a fast one. Fast were 4 of 4 placements in northcentralus and
+  swedencentral, 2 of 3 in westus3, 2 of 9 in eastus2, 0 of 8 in centralus, eastus, southcentralus and westus2. Before loading a model:
+  `deploy.py push <vm> bench`, then `python3 scripts/e38_hosts.py <vm> 5 /dev/null --until 3.2`, which moves the VM until it's on a fast host.
+  Compare configurations on the same VM, or include a reference run on each VM. Two E16ds_v7 differed by 9–25%, too (E08).
 - Quality varies too: the same model misplaced 5 to 11 of 97 test reports from run to run (E35). Pair by question, and
   repeat a run before believing a difference of a few items.
 - Being Owner doesn't include reading or writing blobs; that needs a role such as Storage Blob Data Contributor.

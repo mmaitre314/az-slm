@@ -48,7 +48,9 @@ pays ([E35](experiments/E35-qwen4-bf16-high/)). Send as many requests at once as
 give 10 times the tokens per second of a single one, and no batch that fits is too large
 ([E36](experiments/E36-batch-size/)). Long texts work up to the full window of 1M tokens, but only two of
 them fit at once, reading slows down with length ($2.23 for a text of 1M tokens, 1 hour and 41 minutes), and
-batches don't make it cheaper ([E37](experiments/E37-context-size/)). For Qwen3.8-27B: vLLM CPU with INT8 W8A8 weights on
+batches don't make it cheaper ([E37](experiments/E37-context-size/)); [amx_search/](amx_search/) reads such a text 2.5 times as
+fast. The same VM size is a quarter faster on some physical hosts, so check a new VM for 15 seconds before
+loading a model ([E38](experiments/E38-vm-speed/)). For Qwen3.8-27B: vLLM CPU with INT8 W8A8 weights on
 an E16ds_v6, 64+ requests in flight, one thread per physical core: ~$2.4 per million tokens on
 demand. Check quality on the actual task first; the 27B's BF16 file costs ~1.6× more. W4A16 is 4–6×
 slower and 16 threads halve throughput on this stack ([E17](experiments/E17-vllm-scaling-mtp/)). The
@@ -172,7 +174,7 @@ spend are in [PLAN.md](experiments/PLAN.md).
 | [`.claude/agents/`](.claude/agents/) | Subagent role files: experiment-runner, experiment-reporter, progress-tracker |
 | [`scripts/arm.py`](scripts/arm.py) | Standard-library ARM client |
 | [`scripts/check_azure_access.py`](scripts/check_azure_access.py) | Re-validates env vars, resource group access and Owner permissions |
-| [`scripts/deploy.py`](scripts/deploy.py) | `deploy`, `run`, `push`, `job`, `fetch`, `harvest`, `start`, `status`, `teardown` |
+| [`scripts/deploy.py`](scripts/deploy.py) | `deploy`, `run`, `push`, `job`, `fetch`, `harvest`, `start`, `stop`, `status`, `teardown` |
 | [`scripts/triage.py`](scripts/triage.py) | Runs the advisory triage on a VM: `setup`, `test`, `real`, `stop`, `log`, `table` |
 | [`scripts/spot_amx.py`](scripts/spot_amx.py) | Ranks regions by Spot price for AMX VM sizes; writes `results/spot_amx_<date>.csv` |
 | [`scripts/summarize_bench.py`](scripts/summarize_bench.py) | Markdown tables with USD per million tokens from benchmark JSONL |
@@ -182,6 +184,8 @@ spend are in [PLAN.md](experiments/PLAN.md).
 | [`infra/triage.bicep`](infra/triage.bicep) | Shared pieces of the advisory triage: private storage, Prompt Shields, an identity for the VM |
 | [`bench/`](bench/) | Scripts that run on the VM (see below) |
 | [`triage/`](triage/) | The advisory triage: steps, prompts, tests, and the maintainer's script to hand reports over |
+| [`amx_search/`](amx_search/) | An add-on for vLLM's CPU image that makes Qwen4 read long texts up to 2.5 times as fast |
+| [`scripts/e38_hosts.py`](scripts/e38_hosts.py) | Checks how fast a VM's physical host is, and moves the VM until it's on a fast one |
 | [`data/amx_families.json`](data/amx_families.json) | AMX support of 170 ARM VM families, classified from Microsoft Learn (E01) |
 | [`results/spot_amx_2026-10-04.csv`](results/spot_amx_2026-10-04.csv) | Spot and pay-as-you-go prices, quotas and eviction rates per region and AMX size (E01) |
 | [`experiments/`](experiments/) | One directory per experiment, plus the plan, research queue, cost model and template |
