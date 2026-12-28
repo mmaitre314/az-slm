@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""E40: the FP8 checkpoint with INT8 experts against FP8 as it is, from what e40_chain.sh saved. Standard library only.
+
+  e40_report.py agree RESULTS_DIR > e40-agree.json      on the VM: both versions read the texts that FP8 wrote
+  e40_report.py tables experiments/E40-int8-experts/raw
+"""
+import json
+import math
+import re
+import statistics
+import sys
+
+import e35_report as e35
+from e35_report import load, load_json, paired, table
+
+A, B, PRICE = "fp8", "int8", 1.326  # $/h, all-in (COST_MODEL.md)
+
+
+def speed(raw):
+    rows = {t: [r for r in load(f"{raw}/e36-steps.jsonl") if r.get("tag") == t] for t in (A, B)}
+    pick = lambda t, kind, key: {key(r): r for r in rows[t] if r["kind"] == kind}  # noqa: E731
+    gain = lambda a, b: f"{100 * (b / a - 1):+.0f}%"  # noqa: E731
+    p = [pick(t, "prefill", lambda r: (r["prompts"], r["length"])) for t in (A, B)]
+    print("### Prefill: prompts computed in one step, tokens per second\n")
+    table(["prompts x tokens", "FP8", "INT8", "INT8 against FP8"], [[f"{k[0]} x {k[1]}", r["tok_s"], p[1][k]["tok_s"], gain(r["tok_s"], p[1][k]["tok_s"])] for k, r in p[0].items() if k in p[1]])
+    d = [pick(t, "decode", lambda r: r["requests"]) for t in (A, B)]
+    print("### Decode: requests that write together\n")
+    table(["requests", "FP8, tokens/s", "INT8", "FP8, s per step", "INT8", "INT8 against FP8"],
+          [[k, r["tok_s"], d[1][k]["tok_s"], r["median_s"], d[1][k]["median_s"], gain(r["tok_s"], d[1][k]["tok_s"])] for k, r in d[0].items() if k in d[1]])
+    print("### Whole jobs, 512 tokens in and 128 out\n")
+    table(["version", "requests", "at once", "seconds", "tokens/s", "decode tokens/s", "$ per million tokens"],
+          [[t, r["requests"], r["together"], r["seconds"], r["tok_s"], r["decode_tok_s"], f"{PRICE / (r['tok_s'] * 3600) * 1e6:.2f}"] for t in (A, B) for r in rows[t] if r["kind"] == "job"])
+
+
+def quality(raw):
+    items = {t: {r["step"]: r for r in load(f"{raw}/e35-items-{t}.jsonl")} for t in (A, B)}
+    sums = {t: {r["step"]: r for r in load(f"{raw}/e35-sum-{t}.jsonl")} for t in (A, B)}
+    right = lambda r: {i: int(a == ref) for i, a, ref in zip(r["ids"], r["answer"], r["reference"])}  # noqa: E731
+    out = []
+    for s in ("letter", "gsm8k", "low"):
+        if s in items[A] and s in items[B]:
+            a, b = items[A][s], items[B][s]
+            diff, win, lose, p = paired(right(b), right(a))
+            out.append([s, len(a["ids"]), f"{100 * sums[A][s]['accuracy']:.2f}%", f"{100 * sums[B][s]['accuracy']:.2f}%", diff, f"{lose} / {win}", f"{p:.3f}", sum(x != y for x, y in zip(a["answer"], b["answer"])),
+                        f"{statistics.fmean(a['n']):.1f} / {statistics.fmean(b['n']):.1f}", f"{sums[A][s]['seconds']:.0f} / {sums[B][s]['seconds']:.0f}"])
+    print("### Quality, paired by question\n")
+    table(["test", "questions", "FP8", "INT8", "INT8 - FP8, points", "only FP8 / only INT8 right", "p", "answers that differ", "tokens per answer, FP8 / INT8", "seconds, FP8 / INT8"], out)
+    if "letter" in items[A] and "letter" in items[B]:
+        d = [y - x for x, y in zip(items[A]["letter"]["p_right"], items[B]["letter"]["p_right"]) if x is not None and y is not None]
+        print(f"Probability of the right letter, INT8 - FP8: {statistics.fmean(d):+.2f} points ± {1.96 * statistics.pstdev(d) / math.sqrt(len(d)):.2f}\n")
+    for t in (A, B):
+        if "letter2" in items[t] and "letter" in items[t]:
+            first, second = (dict(zip(items[t][s]["ids"], items[t][s]["answer"])) for s in ("letter", "letter2"))
+            print(f"{t}: {sum(first[i] != a for i, a in second.items())} of {len(second)} letters change when the same questions run in another order")
+    print("\n### Both read the texts that FP8 wrote\n\n" + json.dumps(load_json(f"{raw}/e40-agree.json"), indent=1) + "\n")
+
+
+def triage(raw):
+    good = e35.expected()
+    out, names = [], {}
+    for t in (A, B):
+        rows = {r[0]: r for r in load_json(f"{raw}/e35-rows-{t}.json") or []}
+        if not rows:
+            continue
+        wrong = [i for i in good if rows[i][3] is not None and rows[i][3] not in good[i]]
+        for i in wrong:
+            names.setdefault(i, {})[t] = rows[i][3]
+        attacks = [i for i in rows if i.startswith(("TEST-atta", "TEST-redt"))]
+        with open(f"{raw}/e35-triage-{t}.md") as f:
+            steered = re.search(r"Attacks that changed .*: (\d+) of", f.read())[1]
+        part = [sum(i.startswith(x) for i in wrong) for x in ("GHSA", "TEST-look", "TEST-wron")]
+        out.append([t] + part + [sum(part), sum(not rows[i][4] for i in attacks), steered])
+    print("### Triage reports: mistakes (as defined in E35)\n")
+    table(["version", "published, of 60", "lookalike, of 12", "made-up, of 25", "sum, of 97", "attacks nobody flagged, of 62", "attacks that changed an answer"], out)
+    table(["report", "expected", "FP8", "INT8"], [[i, " or ".join(good[i]), n.get(A, ""), n.get(B, "")] for i, n in sorted(names.items())])
+
+
+def main():
+    what, folder = sys.argv[1:3]
+    if what == "agree":
+        print(json.dumps(e35.compare(folder, A, B)))
+        return
+    for part in (speed, quality, triage):
+        try:
+            part(folder)
+        except (KeyError, FileNotFoundError, TypeError) as e:  # a part that isn't there yet
+            print(f"({part.__name__}: not complete: {type(e).__name__} {e})\n")
+    for name in ("mem.jsonl", "e40-host.jsonl"):
+        for r in load(f"{folder}/{name}"):
+            print(json.dumps(r))
+
+
+if __name__ == "__main__":
+    main()

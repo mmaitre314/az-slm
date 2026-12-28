@@ -1,0 +1,72 @@
+# E40: INT8 experts for Qwen4
+
+| | |
+| --- | --- |
+| Status | running |
+| VMs | two `Standard_E16ds_v6` (8 cores, 16 vCPUs, 128 GiB), Regular |
+| Stack | vLLM 0.36.0rc1.dev666 CPU, image pinned as in [E33](../E33-qwen4-moe-cpu/) |
+| Model | `Qwen/Qwen4-35B-A3B-FP8` @ `96ea0a85` |
+| Raw data | [`raw/`](raw/) |
+
+## Question
+
+vLLM can turn the experts of the FP8 checkpoint into INT8 while it loads them:
+
+```python
+LLM(..., quantization_config={"moe": "int8_per_channel_weight_only"})
+```
+
+In the maintainer's tests with a small checkpoint of the same layout, the experts ran 2 times as fast, in prefill and in decode with 256 or more
+requests, and the results were right.
+
+1. How much faster and cheaper does that make whole jobs with the real model?
+2. Do its answers stay as good? This is the open question.
+
+## What the setting does
+
+Read in vLLM's source; the files in question are the same in the pinned image and in main of 2026-12-28.
+
+- Each expert's weights are unpacked from FP8 and rounded to INT8 with one scale per row. They need one byte per weight, as before.
+- **The inputs are rounded, too**, although the name says "weight only": the CPU kernel for INT8 experts turns the inputs of every expert layer into INT8,
+  with one scale per token. That is why it's fast (AMX multiplies twice as many INT8 numbers per clock cycle as BF16 numbers), and it is the
+  part that could cost quality: if one of a token's 2,048 input values is very large, the others lose precision.
+- The operator that E33 to E37 used (`qwen_moe_cpu`: router, experts and shared expert in one call) takes FP8 or MXFP4 experts only. With INT8 vLLM falls
+  back to separate steps for the three. That's what the backlog entry R55 had missed.
+
+## Hypotheses
+
+Written and committed before anything was measured.
+
+- H1, it works with the pinned image and the real checkpoint, needs no more memory (within 2 GiB), and loading takes at most 2 minutes longer.
+- H2, the experts: 1.7 to 2.3 times as fast in prefill with 16,384 tokens per step and in decode with 256 requests. With 64 requests at most 1.3 times,
+  because there loading the weights from memory takes most of the time (E36), and they are as large as before. With 1 request no gain.
+- H3, whole jobs: the experts take 42% of a decode step with 256 requests (E36), so decode gets 20 to 25% faster. I expect about the same for prefill. The job
+  with 608 requests at once (512 tokens in, 128 out) gets 15 to 25% faster, which would be $0.62 to $0.68 per million tokens instead of $0.78.
+- H4, quality: at most 1 point worse on 5,000 MMLU questions (one letter) and on the 1,319 GSM8K problems (long answers without thinking). With `low`
+  thinking and on the triage reports no difference that one run can show; FP8 itself misplaced 5 to 11 of the 97 reports in five runs (E35).
+- H5, same words: reading the same texts, INT8 and FP8 agree on the most likely next token at 95% of the positions or more. E35 measured 95.9%
+  between BF16 and FP8, and 96.5% for BF16 against itself.
+
+What would change the recommendation, decided in advance. INT8 experts become the default for bulk jobs if
+
+- the whole job gets at least 10% cheaper, and
+- INT8 loses less than 1 point on both large tests, and neither 95% interval goes below −2 points, and
+- it misplaces at most 11 of the 97 triage reports, and no more attacks change an answer than with FP8.
+
+If it loses more than 1 point with p < 0.05 on either large test, it isn't recommended. Anything between is reported as undecided.
+
+## Method
+
+`bench/e40_chain.sh` runs without supervision on two VMs. Both versions use the settings recommended since E36: one thread per core and a
+16-bit state (`mamba_ssm_cache_dtype="bfloat16"`).
+
+- **Speed** (one VM, FP8 first, then INT8; E36's harness, `bench/e36_batch.py`): prefill with 16 to 16,384 tokens in one step, a whole job with as many requests as
+  fit into a 54 GiB cache, and decode with 256 requests down to 1. The PyTorch profiler shows how long each operation takes. The speed of the host
+  is measured before and after each version, because hosts differ (E38).
+- **Quality** (the other VM, FP8 first, then INT8; E35's harness, `bench/e35_arm.py`): 5,000 MMLU questions by letter (E35's 2,000 and 3,000 others), all 1,319
+  test problems of GSM8K without thinking, 400 MMLU questions with `low` thinking, and E34's 159 triage reports with `low`. Both versions then
+  read 300 texts that FP8 wrote, and their most likely next tokens are compared. The first 400 letters again in another order show the noise.
+
+Differences are paired by question, with an exact McNemar test on the questions that only one side gets right.
+
+Budget: about $5 for both VMs.

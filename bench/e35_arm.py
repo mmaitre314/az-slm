@@ -5,11 +5,11 @@ Runs inside the vLLM container (entrypoint python3, no network), started by e35_
 fails, that is logged and the next one still runs:
   sanity     three short questions; the script stops with exit code 3 if the answers are nonsense
   speed      real text: 512 tokens in and 1 out for 64 prompts, 512 in and 128 out for 64 and for 256 prompts
-  letter     MMLU by forced choice (one token, the most likely of A-D): E16's 400 questions and 1,600 others
+  letter     MMLU by forced choice (one token, the most likely of A-D): E16's 400 questions and 1,600 others (--letters)
   letter2    E16's 400 again in another order: how many answers change although only the batches differ?
-  gsm8k      E16's 200 word problems without thinking
+  gsm8k      E16's 200 word problems without thinking (or the first --gsm8k of them)
   low, high  E16's 400 MMLU questions with that reasoning effort
-  agree      reads what the BF16 model wrote in gsm8k and low, and notes the most likely token at each position
+  agree      reads what the BF16 model (or the arm --reference) wrote in gsm8k and low, and notes the most likely token at each position
   triage     answers the questions of triage/pipeline.py (E34's test reports), which runs outside this container
 
   e35_arm.py MODEL_DIR --tag bf16 --steps "sanity speed letter gsm8k low agree letter2 triage"
@@ -120,7 +120,7 @@ class Arm:
         return items
 
     def letter(self, step="letter"):
-        items = self.mmlu(2000 if step == "letter" else 400)
+        items = self.mmlu(self.a.letters if step == "letter" else 400)
         if step == "letter2":
             random.Random(2).shuffle(items)
         res, secs = self.chat(items, self.SP(temperature=0.0, max_tokens=1, logprobs=20), enable_thinking=False)
@@ -135,10 +135,10 @@ class Arm:
         self.score(step, items, res, secs, [q.letter_choice(r.outputs[0]) for r in res], p_right=share)
 
     def gsm8k(self):
-        items, limit = q.build_gsm8k(self.a.data, self.a.limit)
+        items, limit = q.build_gsm8k(self.a.data, self.a.limit or self.a.gsm8k)
         res, secs = self.chat(items, self.SP(temperature=0.0, max_tokens=limit), enable_thinking=False)
         self.score("gsm8k", items, res, secs, [q.extract_gsm8k(r.outputs[0].text)[0] for r in res])
-        self.keep_texts("gsm8k", items, res)
+        self.keep_texts("gsm8k", items[:200], res)
 
     def think(self, effort):
         items = self.mmlu(400)
@@ -154,7 +154,7 @@ class Arm:
             self.keep_texts(effort, items, res)
 
     def agree(self):
-        docs = q.read_jsonl(f"{self.a.out}/e35-texts-bf16.jsonl")[::2]
+        docs = q.read_jsonl(f"{self.a.out}/e35-texts-{self.a.reference}.jsonl")[::2]
         groups, size = [[]], 0
         for d in docs:  # the scores of the whole vocabulary take 1 MB per token: at most 4,096 tokens at once
             if size + len(d["p"]) + len(d["o"]) > 4096 and groups[-1]:
@@ -194,6 +194,9 @@ def main():
     ap.add_argument("--queue", default="/mnt/data/triage/queue")
     ap.add_argument("--max-num-seqs", type=int, default=256)
     ap.add_argument("--engine", default="{}", help="more engine settings, as JSON")
+    ap.add_argument("--letters", type=int, default=2000)
+    ap.add_argument("--gsm8k", type=int, default=200)
+    ap.add_argument("--reference", default="bf16")
     ap.add_argument("--limit", type=int, default=0, help="questions per step, for a quick test")
     a = ap.parse_args()
     arm = Arm(a)

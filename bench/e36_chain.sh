@@ -11,6 +11,7 @@
 #   state16  "top ladder" with each request's state in 16 instead of 32 bits, so that nearly twice as many requests fit
 #   state     vLLM's update of that state timed alone, in the cache and from memory
 #   quality16 E35's GSM8K and MMLU questions with the 16-bit state (needs triage/ in /opt/azslm/triage)
+#   e40-fp8, e40-int8  prefill, the largest whole job and decode with FP8 and with INT8 experts, both with the 16-bit state (E40)
 #   KV_DECODE, KV_PREFILL (GiB of cache; 54 leaves about 7 GiB of a 128 GiB VM free)
 set -uo pipefail
 STEPS=${STEPS:-"hw decode prefill"}
@@ -99,6 +100,13 @@ arm() {  # NAME, GiB of cache, minutes, command inside the container
 want decode && arm decode $KV_DECODE 60 /bench/e36_batch.py $M --steps "jobs ladder" --budget 16384 --seqs 512
 want prefill && arm prefill $KV_PREFILL 40 /bench/e36_batch.py $M --steps prefill --budget 131072 --seqs 272
 want state16 && arm state16 $KV_DECODE 60 /bench/e36_batch.py $M --steps "top ladder" --budget 16384 --seqs 1024 --state bfloat16 --tag state16
+for v in fp8 int8; do
+  want e40-$v || continue
+  engine="{}"; [ $v = int8 ] && engine='{"quantization_config": {"moe": "int8_per_channel_weight_only"}}'
+  /opt/azslm/venv/bin/python $B/e38_host.py "before $v" 2>/dev/null | jq -c "del(.host)" >> $R/e40-host.jsonl
+  arm e40-$v $KV_DECODE 60 /bench/e36_batch.py $M --steps "prefill top ladder" --budget 16384 --seqs 1024 --state bfloat16 --tag $v --engine "$engine"
+  /opt/azslm/venv/bin/python $B/e38_host.py "after $v" 2>/dev/null | jq -c "del(.host)" >> $R/e40-host.jsonl
+done
 if want quality16; then
   cp /opt/azslm/triage/model.py $B/triage_model.py
   arm quality16 32 60 /bench/e35_arm.py $M --tag state16 --steps "sanity gsm8k low" --engine '{"mamba_ssm_cache_dtype": "bfloat16"}'

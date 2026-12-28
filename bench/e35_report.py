@@ -47,33 +47,34 @@ def paired(a, b):
     return f"{100 * mean:+.2f} [{100 * (mean - half):+.2f}, {100 * (mean + half):+.2f}]", win, lose, mcnemar(win, lose)
 
 
-def compare(folder):
-    texts = {t: {(r["step"], r["id"]): r for r in load(f"{folder}/e35-texts-{t}.jsonl")} for t in (BF, FP)}
+def compare(folder, a=BF, b=FP):
+    """How close b is to a, which wrote the texts that both read."""
+    texts = {t: {(r["step"], r["id"]): r for r in load(f"{folder}/e35-texts-{t}.jsonl")} for t in (a, b)}
     out = {"written": {}}
-    for step in dict.fromkeys(k[0] for k in texts[BF]):  # each model's own answer to the same question
-        pairs = [(a["o"], texts[FP][k]["o"]) for k, a in texts[BF].items() if k[0] == step and k in texts[FP]]
+    for step in dict.fromkeys(k[0] for k in texts[a]):  # each model's own answer to the same question
+        pairs = [(w["o"], texts[b][k]["o"]) for k, w in texts[a].items() if k[0] == step and k in texts[b]]
         if pairs:
-            parts = [next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b))) for a, b in pairs if a != b]
+            parts = [next((i for i, (x, y) in enumerate(zip(v, w)) if x != y), min(len(v), len(w))) for v, w in pairs if v != w]
             out["written"][step] = {"texts": len(pairs), "identical": len(pairs) - len(parts), "median_token_where_they_part": statistics.median(parts) if parts else None,
-                                    "median_length": statistics.median(len(a) for a, _ in pairs)}
-    read = {t: load_json(f"{folder}/e35-agree-{t}.json") for t in (BF, FP)}
-    if read[BF] and read[FP]:  # the same text, read by both
+                                    "median_length": statistics.median(len(v) for v, _ in pairs)}
+    read = {t: load_json(f"{folder}/e35-agree-{t}.json") for t in (a, b)}
+    if read[a] and read[b]:  # the same text, read by both
         n = again = same = 0
-        lp = {BF: 0.0, FP: 0.0}
+        lp = {a: 0.0, b: 0.0}
         sure = [[0, 0] for _ in SURE]
-        for x, y in zip(read[BF], read[FP]):
+        for x, y in zip(read[a], read[b]):
             assert (x["step"], x["id"]) == (y["step"], y["id"])
-            for token, tx, ty, lx, ly in zip(texts[BF][x["step"], x["id"]]["o"], x["top"], y["top"], x["lp"], y["lp"]):
+            for token, tx, ty, lx, ly in zip(texts[a][x["step"], x["id"]]["o"], x["top"], y["top"], x["lp"], y["lp"]):
                 n += 1
                 again += tx == token
                 same += tx == ty
-                lp[BF] += lx
-                lp[FP] += ly
+                lp[a] += lx
+                lp[b] += ly
                 k = next(i for i, (lo, hi) in enumerate(SURE) if lo <= math.exp(lx) < hi)
                 sure[k][0] += 1
                 sure[k][1] += tx == ty
-        out["read"] = {"texts": len(read[BF]), "positions": n, "bf16_again": round(again / n, 5), "same_top_token": round(same / n, 5),
-                       "by_bf16_probability": [{"from": lo, "to": min(hi, 1), "positions": c, "same": s} for (lo, hi), (c, s) in zip(SURE, sure)],
+        out["read"] = {"texts": len(read[a]), "positions": n, f"{a}_again": round(again / n, 5), "same_top_token": round(same / n, 5),
+                       f"by_{a}_probability": [{"from": lo, "to": min(hi, 1), "positions": c, "same": s} for (lo, hi), (c, s) in zip(SURE, sure)],
                        "mean_log_probability": {k: round(v / n, 5) for k, v in lp.items()}}
     return out
 

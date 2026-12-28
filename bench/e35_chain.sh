@@ -9,7 +9,8 @@
 #
 # Env: ARMS (checkpoints, in order), STEPS (see e35_arm.py), EFFORT (thinking in the triage step), KV (GiB of KV cache),
 #      SEQS (requests at once), MAX_MINUTES (per checkpoint), AGAIN (after a complete run: read the reports without planted
-#      attacks this many times more; the judge's answers are reused). No code from the model repositories is run: *.py files are not
+#      attacks this many times more; the judge's answers are reused), VARIANT and ENGINE (E40: a name and more engine settings as JSON),
+#      ARGS (more options for e35_arm.py). No code from the model repositories is run: *.py files are not
 #      downloaded and trust_remote_code stays off. The triage step uses published and made-up reports only.
 set -uo pipefail
 ARMS=${ARMS:-"bf16 fp8"}
@@ -19,6 +20,7 @@ KV=${KV:-24}
 SEQS=${SEQS:-256}
 MAX_MINUTES=${MAX_MINUTES:-110}
 AGAIN=${AGAIN:-0}
+ENGINE=${ENGINE:-"{}"}
 IMAGE=vllm/vllm-openai-cpu@sha256:fa5a980ad4054b45f01a3168778167884615f6a61eb9ba98cdc9bd0470acfc7c
 declare -A REPO=([bf16]=Qwen/Qwen4-35B-A3B [fp8]=Qwen/Qwen4-35B-A3B-FP8)
 declare -A REV=([bf16]=c93e56b88723044caa5fb44d752795e41f7a0cc8 [fp8]=96ea0a8503cae69ab63ba4710bce595e50d2998e)
@@ -99,7 +101,7 @@ triage_side() {  # TAG CHECKPOINT
 }
 
 for a in $ARMS; do
-  tag=$a; [ "$EFFORT" = low ] || tag=$a-$EFFORT; [ "$AGAIN" = 0 ] || tag=$tag-again
+  tag=${VARIANT:-$a}; [ "$EFFORT" = low ] || tag=$a-$EFFORT; [ "$AGAIN" = 0 ] || tag=$tag-again
   log "ARM $tag start"
   docker rm -f e35 >/dev/null 2>&1
   { echo "== $tag $(date -u +%T)"; top -bn1 -o %CPU | sed -n 1,10p; } >> $R/e35-top.log
@@ -118,7 +120,7 @@ for a in $ARMS; do
   timeout -k 30 $((MAX_MINUTES*60)) docker run --rm --name e35 --privileged --network none --shm-size 8g -v /mnt/data:/mnt/data -v $B:/bench:ro \
     -v /mnt/data/vllm-cache:/root/.cache/vllm -e HF_HUB_OFFLINE=1 -e VLLM_NO_USAGE_STATS=1 -e VLLM_HOST_IP=127.0.0.1 \
     -e VLLM_CPU_KVCACHE_SPACE=$KV -e VLLM_CPU_OMP_THREADS_BIND="$BIND" \
-    --entrypoint python3 $IMAGE /bench/e35_arm.py $M/${REPO[$a]} --tag "$tag" --steps "$STEPS" --max-num-seqs $SEQS --queue $Q 2>&1 \
+    --entrypoint python3 $IMAGE /bench/e35_arm.py $M/${REPO[$a]} --tag "$tag" --steps "$STEPS" --max-num-seqs $SEQS --queue $Q --engine "$ENGINE" ${ARGS:-} 2>&1 \
     | tr '\r' '\n' > "$R/e35-$tag.log"
   rc=${PIPESTATUS[0]}
   if [ -n "$side" ]; then touch $Q/failed; wait $side; fi  # the pipeline doesn't wait for an engine that is gone
@@ -131,7 +133,7 @@ for a in $ARMS; do
 done
 
 # ---- compare the texts here, because they are too large to fetch, and pack the rest ----
-python3 $B/e35_report.py compare $R > $R/e35-compare.json 2> $R/e35-compare.err
+[ -f $R/e35-texts-bf16.jsonl ] && python3 $B/e35_report.py compare $R > $R/e35-compare.json 2> $R/e35-compare.err
 [ -s $R/e35-compare.err ] || rm -f $R/e35-compare.err
 ( cd $R && tar -cf - $(ls chain.log mem.jsonl vllm-image.txt model-revisions.txt vm-info.txt e35-top.log e35-compare.* e35-sum-* e35-items-* e35-examples-* e35-rows-* e35-triage-* \
     e35-pipeline-* 2>/dev/null) | xz -9e ) > /var/lib/azslm/bundle.tar.xz
