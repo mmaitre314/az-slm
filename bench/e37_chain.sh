@@ -11,6 +11,7 @@
 #   text   e37_context.py "text": a real text of 1M tokens and 500 questions about it
 #   prompts  e37_context.py "write prompts": 1 to 32 requests with short contexts, for comparison; then several real prompts at once (15 minutes)
 #   control  e37_context.py "control": 64 requests write, real against random contexts (15 minutes)
+#   writes   e37_context.py "write" with the cases of `long`, without its reading part (7 minutes)
 #   KV, KV_TEXT (GiB of cache; 54 leaves about 6 GiB of a 128 GiB VM free)
 set -uo pipefail
 STEPS=${STEPS:-"scan long wide"}
@@ -73,6 +74,7 @@ arm() {  # NAME, GiB of cache, minutes, command inside the container
   { echo "== $name $(date -u +%T)"; top -bn1 -o %CPU | sed -n 1,10p; } >> $R/e37-top.txt
   ( lo=999999999; hi=0; n=0
     while sleep 2; do
+      [ $((n % 10)) = 0 ] && awk -F: -v a="$name" -v c=",$CORES," '/^processor/ {p=$2+0} /MHz/ && index(c, "," p ",") {s+=$2; k++} END {printf "{\"arm\": \"%s\", \"mhz\": %.0f}\n", a, s/k}' /proc/cpuinfo >> $R/e37-clock.jsonl
       read -r m a < <(awk '/^MemAvailable/ {m=$2} /^AnonPages/ {a=$2} END {print m, a}' /proc/meminfo)
       [ "$m" -lt $lo ] && lo=$m; [ "$a" -gt $hi ] && hi=$a
       echo "{\"arm\": \"$name\", \"cache_gib\": $kv, \"min_available_gib\": $((lo/1048576)), \"max_anon_gib\": $((hi/1048576))}" > /tmp/mem-last.json
@@ -92,6 +94,7 @@ want long && arm long $KV 60 /bench/e37_context.py $M --steps "'read write'" --c
 want wide && arm wide $KV 25 /bench/e37_context.py $M --steps write --cases wide --window 17920 --seqs 640 --state bfloat16
 want prompts && arm prompts $KV 30 /bench/e37_context.py $M --steps "'write prompts'" --cases short --window 65536 --seqs 64 --state bfloat16
 want control && arm control $KV 30 /bench/e37_context.py $M --steps control --window 65536 --seqs 64 --state bfloat16
+want writes && arm writes $KV 25 /bench/e37_context.py $M --steps write --cases long --window 1048576 --seqs 64 --state bfloat16
 want text && arm text $KV_TEXT 130 /bench/e37_context.py $M --steps text --window 1048576 --seqs 64
 
 ( cd $R && tar -cf - $(ls chain.log mem.jsonl vllm-image.txt model-revisions.txt vm-info.txt e37-*.jsonl e37-*.txt e37-selftest.log 2>/dev/null) | xz -9e ) > /var/lib/azslm/bundle.tar.xz

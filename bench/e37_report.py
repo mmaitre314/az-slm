@@ -54,6 +54,11 @@ table("Engines", ["VM", "steps", "window", "requests allowed", "state", "blocks"
       [(r["vm"], r["steps"], f"{r['window']:,}", r["seqs"], r["state"], r["blocks"], r["block_tokens"], r["fit"], r["load_s"]) for r in rows["engine"]])
 table("Memory while they ran", ["VM", "arm", "cache GiB", "least free GiB", "most used by programs GiB"], [(r["vm"], r["arm"], r["cache_gib"], r["min_available_gib"], r["max_anon_gib"]) for r in load("mem.jsonl")])
 
+clock = collections.defaultdict(list)
+for r in load("e37-clock.jsonl"):
+    clock[r["vm"], r["arm"]].append(r["mhz"])
+table("CPU clock while they ran, one value every 20 s", ["VM", "arm", "values", "lowest", "median", "highest"], [(vm, a, len(v), min(v), sorted(v)[len(v) // 2], max(v)) for (vm, a), v in clock.items()])
+
 scan = collections.defaultdict(dict)
 for r in load("e37-scan.jsonl"):
     scan[r["vm"], r["test"], r.get("kind", ""), r["context"], r["tokens"]][r["way"]] = r
