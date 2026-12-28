@@ -4,7 +4,7 @@ import json
 import math
 import sys
 
-rows = [json.loads(line) for line in open(f"{sys.argv[1]}/e36-steps.jsonl")]
+rows = [r for r in map(json.loads, open(f"{sys.argv[1]}/e36-steps.jsonl")) if "tag" not in r]
 prefill = [(r["prompts"], r["tok_s"]) for r in rows if r["kind"] == "prefill" and r["length"] == 512]
 decode = {r["requests"]: r["tok_s"] for r in rows if r["kind"] == "decode"}
 for r in rows:  # beyond the ladder: the largest whole job, while all its requests write

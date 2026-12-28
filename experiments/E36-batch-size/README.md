@@ -81,7 +81,7 @@ matter; E33 and E35 checked it with the same image and model.
 
 ### Added after the first results: a smaller state
 
-Written on 2026-12-28 at 14:25 UTC, when the decode results were known and before this test ran. The profile showed that 1.3 of
+Written on 2026-12-28 at 14:23 UTC, when the decode results were known and before this test ran. The profile showed that 1.3 of
 the 5.2 ms per request and step go into reading and writing each request's own state, at the speed of the memory. vLLM can
 store that state in 16 instead of 32 bits (`mamba_ssm_cache_dtype="bfloat16"`, idea R13). That tests the explanation, and more
 requests fit into the same cache. `bench/e36_chain.sh` with `STEPS=state16` runs one whole job with as many requests as fit, then
