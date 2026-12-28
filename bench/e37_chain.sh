@@ -9,6 +9,7 @@
 #   long   e37_context.py "read write": random contexts, up to 1M tokens each, up to 64 requests, up to a full cache
 #   wide   e37_context.py "write": 64 to 608 requests with up to 17,900 tokens each
 #   text   e37_context.py "text": a real text of 1M tokens and 500 questions about it
+#   prompts  e37_context.py "prompts": several real prompts of 1,240 to 39,640 tokens at once (10 minutes)
 #   KV, KV_TEXT (GiB of cache; 54 leaves about 6 GiB of a 128 GiB VM free)
 set -uo pipefail
 STEPS=${STEPS:-"scan long wide"}
@@ -88,6 +89,7 @@ arm() {  # NAME, GiB of cache, minutes, command inside the container
 }
 want long && arm long $KV 60 /bench/e37_context.py $M --steps "'read write'" --cases long --window 1048576 --seqs 64 --state bfloat16
 want wide && arm wide $KV 25 /bench/e37_context.py $M --steps write --cases wide --window 17920 --seqs 640 --state bfloat16
+want prompts && arm prompts $KV 30 /bench/e37_context.py $M --steps prompts --window 65536 --seqs 64 --state bfloat16
 want text && arm text $KV_TEXT 130 /bench/e37_context.py $M --steps text --window 1048576 --seqs 64
 
 ( cd $R && tar -cf - $(ls chain.log mem.jsonl vllm-image.txt model-revisions.txt vm-info.txt e37-*.jsonl e37-*.txt e37-selftest.log 2>/dev/null) | xz -9e ) > /var/lib/azslm/bundle.tar.xz

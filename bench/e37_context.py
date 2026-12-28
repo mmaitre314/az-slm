@@ -4,10 +4,12 @@
   read    one step of 8,000 prompt tokens after 0 to 1,032,000 earlier ones; the earlier ones are random numbers in the cache (e37_worker.py)
   write   N requests write together, each with its own context, up to a full cache (random numbers again)
   text    a real text of 1,047,168 tokens with planted records is read in five stages; after each one the model answers 100 questions
+  prompts several real prompts of 1,240 to 39,640 tokens are read together, as in a job with many requests
 
   e37_context.py MODEL_DIR --steps "read write" --cases long --window 1048576 --seqs 64 --state bfloat16
   e37_context.py MODEL_DIR --steps write --cases wide --window 17920 --seqs 640 --state bfloat16
   e37_context.py MODEL_DIR --steps text --window 1048576 --seqs 64
+  e37_context.py MODEL_DIR --steps prompts --window 65536 --seqs 64 --state bfloat16
 
 vLLM keeps 16 bytes per token of the window for each of the --seqs requests (token numbers and three positions), used or not. So a long
 window and many requests don't go together: 640 requests with a window of 1M tokens would take 10.7 GB for that alone.
@@ -31,6 +33,7 @@ CASES = {  # requests, tokens of context each. The last ones of a size fill the 
              (64, 4_000), (64, 16_000), (64, 39_640)],
     "wide": [(64, 1_000), (128, 1_000), (128, 17_880), (256, 1_000), (256, 7_000), (608, 1_240)]}
 PROFILED = {(1, 1_048_000), (64, 39_640)}
+PROMPTS = [(16, 1_240), (7, 7_000), (2, 17_880), (1, 39_640)]  # the full contexts of 608, 256, 128 and 64 requests; enough prompts for a few steps
 PARTS = ("scan_s", "best_s", "attention_s", "dense_s", "fill_s", "zero_s", "sample_s")
 
 STAGES = [16_384, 65_536, 262_144, 524_288, 1_047_276]  # rounded down to whole cache blocks: only there can another request go on
@@ -255,6 +258,24 @@ class Bench:
                 print(f"write {n} x {context} FAILED\n{traceback.format_exc()}", flush=True)
                 self.engine.abort_request([f"r{i}" for i in range(self.count)])
                 self.drain()
+
+    # ---- real prompts ----
+    def prompts(self):
+        self.one_read(0, "vllm", 600, save=False)
+        at = 0
+        for n, size in PROMPTS:
+            for mode in ("vllm", "amx"):
+                self.modes([mode])
+                t = time.perf_counter()
+                for _ in range(n):
+                    self.submit(self.words(size, at), 1)
+                    at += size
+                self.drain()
+                wall = time.perf_counter() - t
+                rows = self.rows()
+                secs = sum(r["s"] + r.get("sample_s", 0) for r in rows)
+                self.save(kind="prompts", prompts=n, length=size, search=mode, tokens=sum(r["tokens"] for r in rows), steps=[(r["tokens"], r["requests"], r["s"]) for r in rows],
+                          seconds=round(secs, 2), wall_s=round(wall, 2), tok_s=round(sum(r["tokens"] for r in rows) / secs, 1), **{p: round(sum(r.get(p, 0) for r in rows), 2) for p in PARTS})
 
     # ---- a real text ----
     def build(self, stages):

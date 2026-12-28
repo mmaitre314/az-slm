@@ -75,6 +75,13 @@ if len(whole) == 2:
     table("Reading a whole text, from the steps above", ["tokens", "minutes, vLLM", "tok/s", "USD", "minutes, AMX", "tok/s", "USD"],
           [(f"{n:,}", *(x for w in ("vllm", "amx") for x in (round(whole[w](n) / 60, 1), round(n / whole[w](n)), f"{whole[w](n) / 3600 * usd:.2f}"))) for n in (16000, 64000, 128000, 256000, 512000, 768000, 1048000)])
 
+pairs = collections.defaultdict(dict)
+for r in rows["prompts"]:
+    pairs[r["prompts"], r["length"]][r["search"]] = r
+table("Reading: several real prompts together", ["prompts", "tokens each", "seconds, vLLM", "tok/s", "search s", "best 512 s", "attention s", "$/M", "seconds, AMX", "tok/s", "$/M"],
+      [(n, f"{c:,}", p["vllm"]["seconds"], p["vllm"]["tok_s"], p["vllm"]["scan_s"], p["vllm"]["best_s"], round(p["vllm"]["attention_s"] + p["vllm"]["dense_s"], 2), cost(p["vllm"]["tok_s"]),
+        p["amx"]["seconds"], p["amx"]["tok_s"], cost(p["amx"]["tok_s"])) for (n, c), p in sorted(pairs.items(), key=lambda x: x[0][1]) if len(p) == 2])
+
 # ---- writing, random contexts ----
 pairs = collections.defaultdict(dict)
 for r in rows["write"]:
