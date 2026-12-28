@@ -216,18 +216,18 @@ def cmd_run(args):
 def cmd_push(args):
     """Copy a small local directory (e.g. bench/) to the VM, for scripts that call each other."""
     buf = io.BytesIO()
-    with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+    with tarfile.open(fileobj=buf, mode="w:xz", preset=9) as tar:  # Run Command takes about 200 KB
         for f in sorted(pathlib.Path(args.src).iterdir()):
             if f.is_file():
                 tar.add(f, arcname=f.name)
     b64 = base64.encodebytes(buf.getvalue()).decode()
-    if len(b64) > 200_000:
+    if len(b64) > 190_000:  # 200,000 failed without a message
         fail(f"{args.src} is too large to push via Run Command ({len(b64)} bytes base64)")
     dest = shlex.quote(args.dest)
     stdout, _, code = run_script(args.vm, f"""mkdir -p {dest}
-base64 -d > /tmp/azslm-push.tgz <<'AZSLM_PUSH_EOF'
+base64 -d > /tmp/azslm-push.txz <<'AZSLM_PUSH_EOF'
 {b64}AZSLM_PUSH_EOF
-tar xzf /tmp/azslm-push.tgz -C {dest} && rm -f /tmp/azslm-push.tgz && chmod +x {dest}/*.sh 2>/dev/null
+tar xJf /tmp/azslm-push.txz -C {dest} && rm -f /tmp/azslm-push.txz && chmod +x {dest}/*.sh 2>/dev/null
 ls {dest} | tr '\\n' ' '""")
     out(stdout)
     if code != 0:
