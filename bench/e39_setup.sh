@@ -1,5 +1,5 @@
 #!/bin/bash
-# E39: vLLM's CPU backend from source at a fixed commit, for testing a change to its C++ kernels. About 15 minutes on an E16ds_v6.
+# E39: vLLM's CPU backend from source at a fixed commit, for testing a change to its C++ kernels. About 8 minutes on an E16ds_v6.
 #   deploy.py run VM bench/e39_setup.sh --background setup [-e COMMIT=...]
 # Afterwards: /mnt/data/vllm (source, editable install in .venv), /mnt/data/build (CMake), /mnt/data/lib/base.so (kernels without the change)
 set -uo pipefail

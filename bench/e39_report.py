@@ -38,18 +38,29 @@ def ms(values):
 
 
 def kernels(raw):
-    for isa, new in (("amx", ("search", "both")), ("avx512", ("both",))):
+    """Each build on its own. A build that leaves a function as it is shows how much the times vary by chance."""
+    labels = {"base": "main", "search": "patch 1", "topk": "patch 2", "both": "both"}
+    for isa in ("amx", "avx512"):
         data = rows(f"{raw}/kernels-{isa}.jsonl")
-        print(f"\n{isa}: milliseconds per call, median (fastest to slowest); the first call of each process isn't counted\n")
-        print("| case | search, main | patch 1 | | top-512, main | patch 2 | |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: |")
-        for case, name in NAMES.items():
-            cells = []
-            for what, old_builds, new_builds in (("search_all", ("base",), new), ("best_all", ("base",) + (("search",) if isa == "amx" else ()), ("both",))):
-                old = [v for r in data if r["case"] == case and r["build"] in old_builds for v in r[what][1:]]
-                now = [v for r in data if r["case"] == case and r["build"] in new_builds for v in r[what][1:]]
-                cells += [f"{ms(old)} ({ms([min(old)])}–{ms([max(old)])})", f"{ms(now)} ({ms([min(now)])}–{ms([max(now)])})",
-                          f"{statistics.median(old) / statistics.median(now):.1f}×"]
-            print(f"| {name} | " + " | ".join(cells) + " |")
+        builds = [b for b in labels if any(r["build"] == b for r in data)]
+        for title, get in (("the search", lambda r: r["search_all"][1:]), ("the choice of the 512", lambda r: r["best_all"][1:]),
+                           ("both functions together", lambda r: [x + y for x, y in zip(r["search_all"][1:], r["best_all"][1:])])):
+            print(f"\n{isa}, {title}: milliseconds per call, median (fastest to slowest); the first 2 calls of each case and process aren't counted\n")
+            print("| case | " + " | ".join(labels[b] + ("" if b == "base" else " | ") for b in builds) + " |\n| --- |" + " ---: |" * (2 * len(builds) - 1))
+            for case, name in NAMES.items():
+                values = {b: [v for r in data if r["case"] == case and r["build"] == b for v in get(r)] for b in builds}
+                cells = []
+                for b in builds:
+                    cells.append(f"{ms(values[b])} ({ms([min(values[b])])}–{ms([max(values[b])])})")
+                    if b != "base":
+                        cells.append(f"{statistics.median(values['base']) / statistics.median(values[b]):.2f}×")
+                print(f"| {name} | " + " | ".join(cells) + " |")
+    if os.path.exists(f"{raw}/worst.jsonl"):
+        print("\nthe choice with other orders of the scores, 1,024 rows × 32,768 scores: milliseconds per call\n\n| order | main | patch 2 | |\n| --- | ---: | ---: | ---: |")
+        data = rows(f"{raw}/worst.jsonl")
+        for order in dict.fromkeys(r["order"] for r in data):
+            old, new = ([v for r in data if r["order"] == order and r["build"] == b for v in r["all_ms"][1:]] for b in ("base", "topk"))
+            print(f"| {order} | {ms(old)} | {ms(new)} | {statistics.median(old) / statistics.median(new):.1f}× |")
     for f in sorted(glob.glob(f"{raw}/same-*.jsonl")):
         r = rows(f)
         print(f"\n{os.path.basename(f)}: the same picks in {sum(x['rows with the same picks'] for x in r)} of {sum(x['rows'] for x in r)} rows; scores differ by at most",

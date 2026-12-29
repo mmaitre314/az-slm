@@ -57,7 +57,29 @@ All hooks of vLLM's `pre-commit` that apply to the changed files passed (18), an
 
 ### Kernels alone
 
-@@KERNELS@@
+Milliseconds per call, medians (`e39_report.py kernels` prints the ranges, too):
+
+| case | search: main | patch 1 | patch 1 without AMX | choice of the 512: main | patch 2 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| reading 8,192 tokens, 16,000 tokens of context | 80.9 | **4.79 (16.9×)** | 33.1 (2.4×) | 108 | **28.9 (3.7×)** |
+| reading 1,024 tokens, 131,000 of context | 91.8 | **5.41 (17.0×)** | 41.8 (2.2×) | 30.6 | **8.78 (3.5×)** |
+| reading 128 tokens, 1M of context | 93.8 | **6.26 (15.0×)** | 41.7 (2.3×) | 10.9 | **3.07 (3.6×)** |
+| writing, 64 requests about the same 1M | 46.9 | **2.98 (15.7×)** | 21.1 (2.2×) | 5.71 | **1.37 (4.2×)** |
+| writing, 1 request with 1M | 0.77 | 0.70 | 0.94 | 0.64 | 0.14 |
+| writing, 1 request with 16,000 | 0.018 | 0.021 | 0.03 | 0.10 | 0.01 |
+| writing, 64 requests with 40,000 each | 1.95 | 1.94 | 2.40 | 1.23 | 0.36 |
+| writing, 256 requests with 7,000 each | 1.37 | 1.28 | 1.58 | 2.29 | 0.56 |
+| writing, 64 requests of mixed length, up to 40,000 | 1.36 | 0.93 | 1.33 | 1.03 | 0.31 |
+| writing, 256 requests of mixed length, up to 7,000 | 0.77 | 0.76 | 1.01 | 1.51 | 0.34 |
+| writing, 8 requests of mixed length, up to 262,000 | 1.41 | 0.94 | 1.28 | 0.31 | 0.08 |
+| DeepSeek V4's layout, reading | 722 | **9.48 (76×)** | 81.5 (8.8×) | 3.15 | 3.11 |
+| DeepSeek V4's layout, writing, 16 requests | 22.6 | **0.94 (24×)** | 3.20 (7.0×) | 0.25 | 0.24 |
+| DeepSeek V4's layout, writing, 1 request | 5.63 | **0.22 (26×)** | 0.80 (7.1×) | 0.19 | 0.19 |
+
+A step that writes makes 10 calls of each function, one per layer with sparse attention. Main takes the same time with and without AMX.
+
+The picks were the same in 603 of 603 rows, with patch 1 alone and with both, with and without AMX. The scores differ by at most 0.3
+millionths of the largest one in the row.
 
 ### The model
 

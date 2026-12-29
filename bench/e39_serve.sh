@@ -18,7 +18,8 @@ fewshot_config: {sampler: first_n, split: train}
 YAML
 cp "$(python -c 'import lm_eval, os; print(os.path.dirname(lm_eval.__file__))')/tasks/gsm8k/gsm8k.yaml" /mnt/data/tasks/
 bench() {  # name, input tokens, output tokens, prompts
-  timeout 7200 vllm bench serve --backend openai --base-url http://127.0.0.1:8000 --model qwen4 --tokenizer $T --tokenizer-mode hf --dataset-name random --seed 39 \
+  # Every length needs its own seed: with the same one, the longer prompts begin with the shorter ones, which are in the prefix cache by then.
+  timeout 7200 vllm bench serve --backend openai --base-url http://127.0.0.1:8000 --model qwen4 --tokenizer $T --tokenizer-mode hf --dataset-name random --seed $2 \
     --random-input-len $2 --random-output-len $3 --num-prompts $4 --max-concurrency 1 --ignore-eos --temperature 0 --ready-check-timeout-sec 0 --disable-tqdm \
     --percentile-metrics ttft,tpot,e2el --save-result --save-detailed --result-dir $R --result-filename e39-$1-$2.json > $R/e39-$1-$2.txt 2>&1
   log "$1, $4 x $2 tokens: $(grep -E 'Mean TTFT|Mean TPOT|Benchmark duration' $R/e39-$1-$2.txt | tr -s ' ' | paste -sd';')"
@@ -29,7 +30,7 @@ gsm8k() {  # name, questions, file
     --gen_kwargs temperature=0,max_gen_toks=512 > $R/e39-gsm-$1-$2.txt 2>&1
   log "$1: GSM8K, $2 questions: $(grep -E 'exact_match' $R/e39-gsm-$1-$2.txt | tr -s ' |' ' ' | paste -sd';')"
 }
-for arm in ${ARMS:-both base search topk}; do
+for arm in ${ARMS:-base both search topk}; do
   cp /mnt/data/lib/$arm.so vllm/_C.abi3.so
   log "$arm: start, _C $(sha256sum vllm/_C.abi3.so | cut -c1-12)"
   LD_PRELOAD=$preload vllm serve $M --served-model-name qwen4 --tokenizer $T --tokenizer-mode hf --language-model-only --dtype bfloat16 --mamba-ssm-cache-dtype bfloat16 \

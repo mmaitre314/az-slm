@@ -1,6 +1,7 @@
 """E39: time the two kernels of Qwen4's sparse attention search in one build of vLLM's CPU extension, and keep what they return.
 
     python e39_kernels.py LIBRARY OUT.pt [REPEATS]        one line of JSON per case; OUT.pt gets the scores and picks for e39_same.py
+                                                          (writing takes a few milliseconds, so those cases get 5 times as many calls)
 
 Every case is one call as vLLM makes it. Qwen4: BF16 keys, 4 queries per token, one key per 4 tokens, pages of 160 keys. DeepSeek V4 (made-up
 data in its layout): FP8 keys with a scale each, 64 weighted queries per token, pages of 64 keys, one row of the page table per token.
@@ -34,7 +35,7 @@ def run(name, q, cache, weight, visible, table, page_keys, columns, scaled, fact
     raw = torch.empty((q.shape[0], 512), dtype=torch.int32)
     pages_out = None if row_req is not None else torch.empty_like(raw)
     times = []
-    for i in range(repeats + 1):  # the first call also creates the multiplication kernels
+    for i in range((repeats if "read" in name else 5 * repeats) + 1):  # the first call also creates the multiplication kernels
         t0 = time.perf_counter()
         scores = search(q, cache, weight, visible, table, page_keys, columns, scaled, factor, row_req)
         t1 = time.perf_counter()

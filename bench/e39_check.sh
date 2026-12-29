@@ -12,9 +12,10 @@ for arm in "topk 2-topk" "search 1-search" "both 1-search 2-topk"; do
 done
 bash $B/e39_tests.sh base   # the new tests with the old kernels: they have to pass, too
 echo "$(date -u +%T) timing"
-rm -f $R/kernels-amx.jsonl $R/kernels-avx512.jsonl
-REPEATS=5 bash $B/e39_kernels.sh 3 base search both > $R/kernels-amx.jsonl 2> $R/kernels-amx.err
-for n in search both; do /mnt/data/vllm/.venv/bin/python $B/e39_same.py /mnt/data/kept-base.pt /mnt/data/kept-$n.pt > $R/same-$n.jsonl; done
-ISA=AVX512_CORE_BF16 REPEATS=5 bash $B/e39_kernels.sh 2 base both > $R/kernels-avx512.jsonl 2> $R/kernels-avx512.err
+bash $B/e39_kernels.sh 3 base search topk both > $R/kernels-amx.jsonl 2> $R/kernels-amx.err
+for n in search topk both; do /mnt/data/vllm/.venv/bin/python $B/e39_same.py /mnt/data/kept-base.pt /mnt/data/kept-$n.pt > $R/same-$n.jsonl; done
+echo "$(date -u +%T) timing without AMX"
+ISA=AVX512_CORE_BF16 bash $B/e39_kernels.sh 2 base search both > $R/kernels-avx512.jsonl 2> $R/kernels-avx512.err
 /mnt/data/vllm/.venv/bin/python $B/e39_same.py /mnt/data/kept-base.pt /mnt/data/kept-both.pt > $R/same-avx512.jsonl
+SCRIPT=e39_worst.py bash $B/e39_kernels.sh 2 base topk > $R/worst.jsonl 2> $R/worst.err
 echo "$(date -u +%T) end"
