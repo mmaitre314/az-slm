@@ -2,6 +2,7 @@
 """E39: tables for the README and the PR texts from experiments/E39-vllm-patch/raw.
 
     python3 bench/e39_report.py kernels RAW_DIR        one call of each kernel, main and patched
+    python3 bench/e39_report.py short RAW_DIR          the same, condensed for the README and the PR texts
     python3 bench/e39_report.py serve RAW_DIR          `vllm bench serve`: time to first token, time per token, same texts? GSM8K
 """
 import glob
@@ -67,6 +68,29 @@ def kernels(raw):
               max(x["largest difference of a score, relative to the row's largest"] for x in r), "of the row's largest; other order in:", [x["case"] for x in r if not x["same order"]])
 
 
+def short(raw):
+    """The tables of the README and of the two PR texts: each patch on its own, with and without AMX."""
+    data = {isa: rows(f"{raw}/kernels-{isa}.jsonl") for isa in ("amx", "avx512")}
+
+    def cell(isa, case, build, what, against=None):
+        value = lambda b: statistics.median([v for r in data[isa] if r["case"] == case and r["build"] == b for v in r[what][1:]])
+        x = value(build)
+        text = f"{x:.3f}" if x < 0.1 else ms([x])
+        return text + (f" ({value(against) / x:.{0 if value(against) / x >= 10 else 1}f}×)" if against else "")
+
+    for title, columns in {
+        "README": (("search: main", "amx", "base", "search_all", None), ("patch 1", "amx", "search", "search_all", "base"), ("patch 1 without AMX", "avx512", "search", "search_all", "base"),
+                   ("choice of the 512: main", "amx", "base", "best_all", None), ("patch 2", "amx", "topk", "best_all", "base")),
+        "PR 1": (("main", "amx", "base", "search_all", None), ("this PR", "amx", "search", "search_all", "base"), ("main, no AMX", "avx512", "base", "search_all", None),
+                 ("this PR, no AMX", "avx512", "search", "search_all", "base")),
+        "PR 2": (("main", "amx", "base", "best_all", None), ("this PR", "amx", "topk", "best_all", "base")),
+    }.items():
+        print(f"\n{title}\n\n| case | " + " | ".join(c[0] for c in columns) + " |\n| --- |" + " ---: |" * len(columns))
+        for case, name in NAMES.items():
+            if not (title == "PR 2" and case.startswith("deepseek")):
+                print(f"| {name} | " + " | ".join(cell(isa, case, build, what, against) for _, isa, build, what, against in columns) + " |")
+
+
 def serve(raw):
     runs = {}
     for f in glob.glob(f"{raw}/e39-*-*.json"):
@@ -95,4 +119,4 @@ def serve(raw):
 
 
 if __name__ == "__main__":
-    {"kernels": kernels, "serve": serve}[sys.argv[1]](sys.argv[2])
+    {"kernels": kernels, "short": short, "serve": serve}[sys.argv[1]](sys.argv[2])

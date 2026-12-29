@@ -8,8 +8,8 @@ with AI only if a person understands it, has read every line and stands behind i
 | 1 | [`1-search.patch`](1-search.patch): the search, one file and two tests | [`pr-1-search.md`](pr-1-search.md) |
 | 2 | [`2-topk.patch`](2-topk.patch): the choice of the 512 best, one file and one test | [`pr-2-topk.md`](pr-2-topk.md) |
 
-They're independent: each applies to vLLM's main branch alone (tested at `32a5b8bc`, 2026-12-28), and both together. Measurements:
-[E39](../../experiments/E39-vllm-patch/).
+They're independent: each applies to vLLM's main branch alone (tested at `32a5b8bc` and `dfca3785`, both of 2026-12-28), and both together.
+Measurements: [E39](../../experiments/E39-vllm-patch/).
 
 ## What it's about
 
@@ -53,9 +53,9 @@ a function of its own.
 
 ## Weak spots, so that no reviewer surprises you
 
-- **CPUs without AMX:** reading gets 2.2 to 2.4 times as fast in the search, but writing loses up to 0.5 ms per call (about 1% of a
+- **CPUs without AMX:** reading gets 2.2 to 2.5 times as fast in the search, but writing loses up to 0.5 ms per call (about 1% of a
   step), because packing a page for a single token doesn't pay there. Change 2 gains more than that.
-- **DeepSeek V4** gains as well, 24 to 76 times in the search, but only with random numbers in its layout. Nobody ran the model.
+- **DeepSeek V4** gains as well, 24 to 72 times in the search, but only with random numbers in its layout. Nobody ran the model.
 - **Scores differ in the last digits**, because the products are added up in another order. The 512 picks were the same in all 603
   tokens that were compared.
 - **Only one machine type was measured** (8 cores of a Xeon Platinum 8573C).
@@ -102,7 +102,7 @@ a function of its own.
 
 ## How to repeat the tests
 
-On an `E16ds_v6` VM (about 45 minutes until all tests and timings are done, $1):
+On an `E16ds_v6` VM (about 25 minutes until all tests and timings are done, $0.55):
 
 ```bash
 python3 scripts/deploy.py deploy infra/main.bicep --name vp-b -p vmName=vp-b -p priority=Regular -p location=northcentralus
@@ -110,6 +110,6 @@ python3 scripts/deploy.py push vp-b bench
 python3 scripts/deploy.py push vp-b amx_search/vllm-patch --dest /mnt/data/patch
 python3 scripts/deploy.py run vp-b bench/e39_setup.sh --background setup     # builds vLLM; another commit: -e COMMIT=...
 python3 scripts/deploy.py run vp-b bench/e39_check.sh --background check     # tests and timings, log in /mnt/data/results/e39-check.log
-python3 scripts/deploy.py run vp-b bench/e39_serve.sh --background serve     # the model itself, two more hours
+python3 scripts/deploy.py run vp-b bench/e39_serve.sh --background serve     # the model itself, another 100 minutes
 python3 scripts/deploy.py teardown --run vp-b
 ```

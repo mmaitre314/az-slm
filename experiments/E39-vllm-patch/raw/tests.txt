@@ -1,31 +1,5 @@
-== tests-main
-slowest:
-1.23s call     tests/kernels/test_qwen4_exp_cpu_kernels.py::test_gated_residual_eager_and_compiled_parity[1-False-True-torch]
-1.11s setup    tests/kernels/test_qwen4_exp_cpu_kernels.py::test_gated_residual_eager_and_compiled_parity[1-False-True-torch]
-131 passed, 8 warnings in 46.21s
-== tests-topk
-slowest:
-1.17s call     tests/kernels/test_qwen4_exp_cpu_kernels.py::test_gated_residual_eager_and_compiled_parity[1-False-True-torch]
-1.11s setup    tests/kernels/test_qwen4_exp_cpu_kernels.py::test_gated_residual_eager_and_compiled_parity[1-False-True-torch]
-133 passed, 8 warnings in 45.56s
-== tests-search
-slowest:
-1.18s call     tests/kernels/test_qwen4_exp_cpu_kernels.py::test_gated_residual_eager_and_compiled_parity[1-False-True-torch]
-1.05s setup    tests/kernels/test_qwen4_exp_cpu_kernels.py::test_gated_residual_eager_and_compiled_parity[1-False-True-torch]
-135 passed, 8 warnings in 46.37s
-== tests-both
-slowest:
-1.17s call     tests/kernels/test_qwen4_exp_cpu_kernels.py::test_gated_residual_eager_and_compiled_parity[1-False-True-torch]
-1.00s setup    tests/kernels/test_qwen4_exp_cpu_kernels.py::test_gated_residual_eager_and_compiled_parity[1-False-True-torch]
-137 passed, 8 warnings in 46.57s
-== tests-both-model
-slowest:
-77.57s call     tests/models/qwen4_exp/test_model_cpu.py::test_cpu_dummy_prefill_decode_preserves_request_state[compiled-mtp-prefix-cache]
-34.03s call     tests/models/qwen4_exp/test_model_cpu.py::test_cpu_dummy_prefill_decode_preserves_request_state[compiled]
-21.11s call     tests/models/qwen4_exp/test_model_cpu.py::test_cpu_dummy_prefill_decode_preserves_request_state[eager]
-3 passed, 3 warnings in 133.44s (0:02:13)
-== tests-base
-slowest:
-1.18s call     tests/kernels/test_qwen4_exp_cpu_kernels.py::test_gated_residual_eager_and_compiled_parity[1-False-True-torch]
-1.06s setup    tests/kernels/test_qwen4_exp_cpu_kernels.py::test_gated_residual_eager_and_compiled_parity[1-False-True-torch]
-137 passed, 8 warnings in 46.99s
+main: 131 passed, 10 warnings in 103.82s (0:01:43)
+topk: 133 passed, 8 warnings in 44.39s
+search: 135 passed, 8 warnings in 44.68s
+both: 137 passed, 8 warnings in 46.43s
+base: 137 passed, 8 warnings in 45.22s

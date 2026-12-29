@@ -3,9 +3,9 @@
 | | |
 | --- | --- |
 | Status | running |
-| VM | `vp-a` (northcentralus, fast host), `Standard_E16ds_v6`: 8 cores, 16 vCPUs, Xeon Platinum 8573C, 128 GiB, Regular |
+| VMs | `vp-a` (northcentralus) and `i8-a` (swedencentral), both on fast hosts, `Standard_E16ds_v6`: 8 cores, 16 vCPUs, Xeon Platinum 8573C, 128 GiB, Regular |
 | Dates | 2026-12-28 and 29 |
-| Code | vLLM main at `32a5b8bc` (2026-12-28), built as its release images are (CMake `RelWithDebInfo`, Python 3.14.11, torch 2.14.0+cpu) |
+| Code | vLLM main at `32a5b8bc` (on `vp-a`) and `dfca3785` (on `i8-a`), both of 2026-12-28, built as its release images are (CMake `RelWithDebInfo`, Python 3.14.11, torch 2.14.0+cpu) |
 | Patches, PR texts, how to submit | [`amx_search/vllm-patch/`](../../amx_search/vllm-patch/) |
 | Raw data | [`raw/`](raw/) |
 
@@ -54,33 +54,41 @@ requests; CPUs without AMX must gain, too; and all of vLLM's tests of these func
 | main | + 6 new | 137 passed |
 | both | model test for Qwen4 on CPU | 3 passed |
 
-All hooks of vLLM's `pre-commit` that apply to the changed files passed (18), and changed nothing.
+The first five were run on both VMs, so on both commits, with the same result. All hooks of vLLM's `pre-commit` that apply to the changed files passed (18),
+and changed nothing.
 
 ### Kernels alone
 
-Milliseconds per call, medians (`e39_report.py kernels` prints the ranges, too):
+Milliseconds per call, medians (`e39_report.py kernels` also prints the ranges and both patches together):
 
 | case | search: main | patch 1 | patch 1 without AMX | choice of the 512: main | patch 2 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| reading 8,192 tokens, 16,000 tokens of context | 80.9 | **4.79 (16.9×)** | 33.1 (2.4×) | 108 | **28.9 (3.7×)** |
-| reading 1,024 tokens, 131,000 of context | 91.8 | **5.41 (17.0×)** | 41.8 (2.2×) | 30.6 | **8.78 (3.5×)** |
-| reading 128 tokens, 1M of context | 93.8 | **6.26 (15.0×)** | 41.7 (2.3×) | 10.9 | **3.07 (3.6×)** |
-| writing, 64 requests about the same 1M | 46.9 | **2.98 (15.7×)** | 21.1 (2.2×) | 5.71 | **1.37 (4.2×)** |
-| writing, 1 request with 1M | 0.77 | 0.70 | 0.94 | 0.64 | 0.14 |
-| writing, 1 request with 16,000 | 0.018 | 0.021 | 0.03 | 0.10 | 0.01 |
-| writing, 64 requests with 40,000 each | 1.95 | 1.94 | 2.40 | 1.23 | 0.36 |
-| writing, 256 requests with 7,000 each | 1.37 | 1.28 | 1.58 | 2.29 | 0.56 |
-| writing, 64 requests of mixed length, up to 40,000 | 1.36 | 0.93 | 1.33 | 1.03 | 0.31 |
-| writing, 256 requests of mixed length, up to 7,000 | 0.77 | 0.76 | 1.01 | 1.51 | 0.34 |
-| writing, 8 requests of mixed length, up to 262,000 | 1.41 | 0.94 | 1.28 | 0.31 | 0.08 |
-| DeepSeek V4's layout, reading | 722 | **9.48 (76×)** | 81.5 (8.8×) | 3.15 | 3.11 |
-| DeepSeek V4's layout, writing, 16 requests | 22.6 | **0.94 (24×)** | 3.20 (7.0×) | 0.25 | 0.24 |
-| DeepSeek V4's layout, writing, 1 request | 5.63 | **0.22 (26×)** | 0.80 (7.1×) | 0.19 | 0.19 |
+| reading 8,192 tokens, 16,000 tokens of context | 80.7 | 4.63 (17×) | 32.7 (2.5×) | 107 | 28.3 (3.8×) |
+| reading 1,024 tokens, 131,000 of context | 91.9 | 5.37 (17×) | 41.4 (2.2×) | 30.8 | 8.61 (3.6×) |
+| reading 128 tokens, 1M of context | 93.9 | 5.93 (16×) | 41.8 (2.2×) | 11.0 | 3.08 (3.6×) |
+| writing, 1 request with 1M tokens | 0.76 | 0.62 (1.2×) | 0.94 (0.8×) | 0.67 | 0.12 (5.9×) |
+| writing, 1 request with 16,000 | 0.016 | 0.015 (1.1×) | 0.021 (0.8×) | 0.085 | 0.010 (8.5×) |
+| writing, 64 requests with 40,000 each | 1.87 | 1.56 (1.2×) | 2.35 (0.8×) | 1.23 | 0.34 (3.6×) |
+| writing, 256 requests with 7,000 each | 1.35 | 1.25 (1.1×) | 1.81 (0.7×) | 2.28 | 0.54 (4.2×) |
+| writing, 64 requests about the same 1M | 47.0 | 2.98 (16×) | 20.9 (2.2×) | 6.33 | 1.25 (5.1×) |
+| writing, 64 requests of mixed length, up to 40,000 | 1.32 | 0.86 (1.5×) | 1.28 (1.0×) | 1.01 | 0.30 (3.4×) |
+| writing, 256 requests of mixed length, up to 7,000 | 0.76 | 0.66 (1.1×) | 1.09 (0.9×) | 1.49 | 0.32 (4.7×) |
+| writing, 8 requests of mixed length, up to 262,000 | 1.38 | 0.81 (1.7×) | 1.25 (1.1×) | 0.30 | 0.061 (4.9×) |
+| DeepSeek V4's layout, reading | 717 | 9.94 (72×) | 81.6 (8.8×) | 3.14 | 3.25 (1.0×) |
+| DeepSeek V4's layout, writing, 16 requests | 22.5 | 0.95 (24×) | 3.18 (7.0×) | 0.24 | 0.25 (1.0×) |
+| DeepSeek V4's layout, writing, 1 request | 5.62 | 0.23 (25×) | 0.79 (7.1×) | 0.19 | 0.20 (0.9×) |
 
 A step that writes makes 10 calls of each function, one per layer with sparse attention. Main takes the same time with and without AMX.
 
-The picks were the same in 603 of 603 rows, with patch 1 alone and with both, with and without AMX. The scores differ by at most 0.3
+The picks were the same in 603 of 603 rows, with each patch alone and with both, with and without AMX. The scores differ by at most 0.3
 millionths of the largest one in the row.
+
+The choice of the 512 with other orders of the scores (1,024 rows of 32,768): ascending, where every score beats all before it, 203 ms with main and 7.0 with
+patch 2; all equal, 7.7 and 4.7.
+
+These numbers are from the second VM (`i8-a`). [`raw/first-vm/`](raw/first-vm/) has the first measurement, on `vp-a`. For reading, both VMs agree within
+1 to 11%. For writing, the first one had only 4 counted calls per case and round, too few: the times settle after about the fourth call, and one round was
+disturbed. There, patch 1 alone looked up to 13% slower than main; measured properly, it takes 7 to 41% less time.
 
 ### The model
 
@@ -89,14 +97,14 @@ millionths of the largest one in the row.
 ## Analysis
 
 **Two things make the search faster, and the run without AMX separates them.** Loading a page once for all tokens that read it gives 2.2
-to 2.4 times the speed. Multiplying with AMX instead of AVX-512 gives another 7 times. Both only pay when several tokens read the same
+to 2.5 times the speed. Multiplying with AMX instead of AVX-512 gives another 7 times. Both pay most when several tokens read the same
 page: when a prompt is read, or when many requests ask about one text. When every request writes with its own text, each page is packed for
-a single token, and the search takes about as long as before.
+a single token. With AMX the search is still a little faster than before, without it up to 0.5 ms per call slower.
 
-**DeepSeek V4 gains the most, 76 times**, because main loads and converts each of its 64 queries again for every key. With Qwen4's 4
+**DeepSeek V4 gains the most, 72 times**, because main loads and converts each of its 64 queries again for every key. With Qwen4's 4
 queries, main keeps them in registers.
 
-**The choice of the 512 best was the larger part for short prompts.** With 16,000 tokens of context it took 108 ms per call, and the search
+**The choice of the 512 best was the larger part for short prompts.** With 16,000 tokens of context it took 107 ms per call, and the search
 81.
 
 **Requests of mixed length almost got slower.** The first version split the pages into one block per core. All my test cases had requests of

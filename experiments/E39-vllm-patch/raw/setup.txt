@@ -1,0 +1,15 @@
+00:42:10 start
+00:42:15 apt done
+00:42:16 uv done
+00:42:16 model done
+00:42:25 fetch done
+00:42:27 venv done
+00:42:30 build-deps done
+00:42:40 deps done
+00:42:46 test-deps done
+00:42:47 more-deps done
+00:43:09 editable done
+00:43:41 configure done
+00:49:34 build done
+00:49:34 base.so bd8a9c252841
+00:49:34 setup finished: Python 3.14.11, g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0

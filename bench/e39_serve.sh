@@ -3,7 +3,7 @@
 # Prompts of random tokens, one at a time: 4 of 16,000 tokens (128 tokens of output), 2 of 128,000 and one of 256,000 (32 of output; the last one not
 # for topk, whose share is small there). Before that, for the arms in GSM, GSM8K
 # with 50 examples in the prompt (about 10,000 tokens, so that the sparse attention has to choose), 250 questions, 64 at a time; one question first, so
-# that the examples are in the prefix cache. LONG=1: also one prompt of 1,000,000 tokens.
+# that the examples are in the prefix cache. ONLY_GSM=1: nothing else. LONG=1: also one prompt of 1,000,000 tokens.
 set -uo pipefail
 R=/mnt/data/results; M=/mnt/data/models/Qwen/Qwen4-35B-A3B-FP8; T=$M/tokenizer-compat
 export HOME=/root HF_HOME=/mnt/data/hf VLLM_TARGET_DEVICE=cpu VLLM_NO_USAGE_STATS=1 VLLM_CPU_KVCACHE_SPACE=${KV:-48} HF_HUB_DISABLE_TELEMETRY=1
@@ -26,7 +26,7 @@ bench() {  # name, input tokens, output tokens, prompts
 }
 gsm8k() {  # name, questions, file
   timeout 3000 lm_eval --model local-completions --tasks gsm8k_long --include_path /mnt/data/tasks --num_fewshot 50 --limit $2 --log_samples --output_path $R/gsm-$1-$2 \
-    --model_args "model=qwen4,base_url=http://127.0.0.1:8000/v1/completions,num_concurrent=64,max_retries=1,tokenized_requests=False,tokenizer=$T,max_length=20000" \
+    --model_args "model=qwen4,base_url=http://127.0.0.1:8000/v1/completions,num_concurrent=64,max_retries=1,tokenized_requests=False,tokenizer=$T,max_length=20000,timeout=3000" \
     --gen_kwargs temperature=0,max_gen_toks=512 > $R/e39-gsm-$1-$2.txt 2>&1
   log "$1: GSM8K, $2 questions: $(grep -E 'exact_match' $R/e39-gsm-$1-$2.txt | tr -s ' |' ' ' | paste -sd';')"
 }
@@ -39,7 +39,7 @@ for arm in ${ARMS:-base both search topk}; do
   if ! curl -sf -m 5 http://127.0.0.1:8000/health > /dev/null; then log "$arm: FAILED: $(grep -iE 'error|exception' $R/e39-server-$arm.log | tail -n 2 | cut -c1-300)"; kill $server; wait $server; continue; fi
   log "$arm: ready"
   case " ${GSM-both base} " in *" $arm "*) gsm8k $arm 1; gsm8k $arm 250;; esac
-  [ -z "${ONLY_LONG:-}" ] && { bench $arm 16000 128 4; bench $arm 128000 32 2; [ $arm = topk ] || bench $arm 256000 32 1; }
+  [ -z "${ONLY_LONG:-}${ONLY_GSM:-}" ] && { bench $arm 16000 128 4; bench $arm 128000 32 2; [ $arm = topk ] || bench $arm 256000 32 1; }
   [ -n "${LONG:-}${ONLY_LONG:-}" ] && bench $arm 1000000 16 1
   kill $server; wait $server 2>/dev/null; sleep 3
 done

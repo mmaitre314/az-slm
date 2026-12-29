@@ -4,7 +4,7 @@
 
 For every token, Qwen4's sparse attention picks the 512 blocks with the highest scores out of one per 4 tokens of context
 (`topk_transform_512_cpu` without `out_page_indices`). The kernel compares one score at a time with the top of a heap. With 16,000 tokens
-of context that takes longer than computing the scores: 108 against 81 ms per call (Qwen4-35B-A3B-FP8, 8 cores).
+of context that takes longer than computing the scores: 107 against 81 ms per call (Qwen4-35B-A3B-FP8, 8 cores).
 
 ### Modifications
 

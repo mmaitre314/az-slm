@@ -33,7 +33,7 @@ also with 64 heads. Both also pass on main.
 
 **Trade-offs**
 
-- On a CPU without AMX (measured with `ONEDNN_MAX_CPU_ISA=AVX512_CORE_BF16`), prompts gain 2.2 to 2.4×, but a decode step in which every
+- On a CPU without AMX (measured with `ONEDNN_MAX_CPU_ISA=AVX512_CORE_BF16`), prompts gain 2.2 to 2.5×, but a decode step in which every
   request has its own context gets slower by up to 0.5 ms per call (64 requests with 40,000 tokens: 1.9 → 2.4 ms), because packing a page
   for a single row doesn't pay there. That's about 1% of a decode step.
 - Each thread keeps one packed page and one block of dot products (40 KiB each with Qwen4's pages of 160 keys).
