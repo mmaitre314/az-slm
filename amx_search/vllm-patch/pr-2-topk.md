@@ -45,7 +45,15 @@ In the worst case, ascending scores, a call for 1,024 rows of 32,768 scores take
 
 **Same results.** The picks and their order are the same as main's in 603 of 603 compared rows.
 
-@@ACCURACY@@
+**Accuracy.** GSM8K with 50 examples in the prompt (about 10,000 tokens), 250 questions, measured with this change and my other one (the search kernel) together:
+
+| | exact match | answers that differ from main's first run |
+| --- | ---: | ---: |
+| main | 90.8% ± 1.8 | |
+| main, second run | 89.2% ± 2.0 | 22 of 250 |
+| both changes | 90.8% ± 1.8 | 21 of 250 |
+
+The FP8 model's answers depend a little on which requests share a step, so they change from run to run.
 
 **Unit tests** (`tests/kernels/test_qwen4_exp_cpu_kernels.py`, `tests/kernels/test_deepseek_v4_cpu_kernels.py`), on main at `dfca3785`:
 

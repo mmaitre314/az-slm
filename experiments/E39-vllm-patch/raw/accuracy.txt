@@ -7,3 +7,8 @@
 01:12:03 both: GSM8K, 1 questions:  gsm8k_long 3 flexible-extract 50 exact_match ↑ 1 ± N/A ; strict-match 50 exact_match ↑ 1 ± N/A 
 01:18:30 both: GSM8K, 250 questions:  gsm8k_long 3 flexible-extract 50 exact_match ↑ 0.908 ± 0.0183 ; strict-match 50 exact_match ↑ 0.908 ± 0.0183 
 01:18:34 end
+01:46:33 base: start, _C bd8a9c252841
+01:48:08 base: ready
+01:48:43 base: GSM8K, 1 questions:  gsm8k_long 3 flexible-extract 50 exact_match ↑ 1 ± N/A ; strict-match 50 exact_match ↑ 1 ± N/A 
+01:55:16 base: GSM8K, 250 questions:  gsm8k_long 3 flexible-extract 50 exact_match ↑ 0.892 ± 0.0197 ; strict-match 50 exact_match ↑ 0.892 ± 0.0197 
+01:55:20 end

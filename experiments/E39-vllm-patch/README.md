@@ -39,7 +39,7 @@ requests; CPUs without AMX must gain, too; and all of vLLM's tests of these func
 5. **Deep in a long text** (`bench/e39_depth.sh`): one step of 8,000 tokens after 0 to 1,032,000 earlier ones, which are random numbers in the
    cache, as in [E37](../E37-context-size/). Main and both, each step twice. Reading a whole text of 1M tokens is calculated from these steps.
 6. **Accuracy:** GSM8K through `lm_eval` with 50 worked examples in the prompt, about 10,000 tokens, so that the search matters.
-   250 questions, 64 at a time, main and both.
+   250 questions, 64 at a time, main and both. Then main a second time, to see how many answers change by themselves.
 
 Step 4 ran on `vp-a`, 5 and 6 on `i8-a`, 1 to 3 on both. `python3 bench/e39_report.py kernels|short|serve|depth experiments/E39-vllm-patch/raw` prints the
 tables.
@@ -119,7 +119,8 @@ What these steps add up to for a whole text, in minutes:
 | 1,048,000 | 107 | **39.7** | **2.70×** |
 
 **Accuracy.** GSM8K with 50 examples in the prompt: 227 of 250 right (90.8%) with main and with both patches. Each got 7 questions right that the other
-missed. @@AGAIN@@
+missed, and 21 of the 250 answers differ. That isn't the patches' doing: a second run of main on the same VM changed 22 answers (223 right, 89.2%). FP8's
+answers depend a little on which requests share a step ([E35](../E35-qwen4-bf16-high/)), and that changes from run to run.
 
 ## Analysis
 
