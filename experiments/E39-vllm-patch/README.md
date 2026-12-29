@@ -119,3 +119,6 @@ its faster choice of the 512 saves.
 **The build type matters.** My first build used CMake's `Release` (`-O3`), in which main's search takes 142 ms instead of 81. vLLM's
 releases are built with `RelWithDebInfo`. Against the wrong build, the patch would have looked nearly twice as good.
 
+**The first speed test of the model was wrong, too.** `vllm bench serve` makes random prompts from a seed. With one seed for all lengths, a prompt of 128,000
+tokens begins with the same tokens as one of 16,000, and vLLM took that part from its cache. It showed because 256,000 tokens seemed to take hardly longer
+than 128,000 (254 s after 212). Now every length has its own seed. The numbers above are from the second run.
