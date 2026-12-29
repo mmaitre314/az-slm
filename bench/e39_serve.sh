@@ -1,7 +1,8 @@
 #!/bin/bash
 # E39: `vllm serve` + `vllm bench serve` with different builds of the kernels.   deploy.py run VM bench/e39_serve.sh --background serve -e ARMS="base search both"
-# Prompts of random tokens, one at a time: 6 of 16,000 tokens (128 tokens of output) and 3 of 128,000 (32 of output). Then GSM8K with 50 examples in
-# the prompt (about 10,000 tokens, so that the sparse attention has to choose), 250 questions, 64 at a time. LONG=1: also one prompt of 1,000,000 tokens.
+# Prompts of random tokens, one at a time: 4 of 16,000 tokens (128 tokens of output) and 3 of 128,000 (32 of output). Then, for the arms in GSM, GSM8K
+# with 50 examples in the prompt (about 10,000 tokens, so that the sparse attention has to choose), 250 questions, 64 at a time; one question first, so
+# that the examples are in the prefix cache. LONG=1: also one prompt of 1,000,000 tokens.
 set -uo pipefail
 R=/mnt/data/results; M=/mnt/data/models/Qwen/Qwen4-35B-A3B-FP8; T=$M/tokenizer-compat
 export HOME=/root HF_HOME=/mnt/data/hf VLLM_TARGET_DEVICE=cpu VLLM_NO_USAGE_STATS=1 VLLM_CPU_KVCACHE_SPACE=${KV:-48} HF_HUB_DISABLE_TELEMETRY=1
@@ -21,7 +22,13 @@ bench() {  # name, input tokens, output tokens, prompts
     --percentile-metrics ttft,tpot,e2el --save-result --save-detailed --result-dir $R --result-filename e39-$1-$2.json > $R/e39-$1-$2.txt 2>&1
   log "$1, $4 x $2 tokens: $(grep -E 'Mean TTFT|Mean TPOT|Benchmark duration' $R/e39-$1-$2.txt | tr -s ' ' | paste -sd';')"
 }
-for arm in ${ARMS:-base search both}; do
+gsm8k() {  # name, questions, file
+  timeout 3000 lm_eval --model local-completions --tasks gsm8k_long --include_path /mnt/data/tasks --num_fewshot 50 --limit $2 --log_samples --output_path $R/gsm-$1-$2 \
+    --model_args "model=qwen4,base_url=http://127.0.0.1:8000/v1/completions,num_concurrent=64,max_retries=1,tokenized_requests=False,tokenizer=$T,max_length=20000" \
+    --gen_kwargs temperature=0,max_gen_toks=512 > $R/e39-gsm-$1-$2.txt 2>&1
+  log "$1: GSM8K, $2 questions: $(grep -E 'exact_match' $R/e39-gsm-$1-$2.txt | tr -s ' |' ' ' | paste -sd';')"
+}
+for arm in ${ARMS:-both base search topk}; do
   cp /mnt/data/lib/$arm.so vllm/_C.abi3.so
   log "$arm: start, _C $(sha256sum vllm/_C.abi3.so | cut -c1-12)"
   LD_PRELOAD=$preload vllm serve $M --served-model-name qwen4 --tokenizer $T --tokenizer-mode hf --language-model-only --dtype bfloat16 --mamba-ssm-cache-dtype bfloat16 \
@@ -29,13 +36,8 @@ for arm in ${ARMS:-base search both}; do
   for i in $(seq 1 300); do curl -sf -m 5 http://127.0.0.1:8000/health > /dev/null && break; kill -0 $server 2>/dev/null || break; sleep 2; done
   if ! curl -sf -m 5 http://127.0.0.1:8000/health > /dev/null; then log "$arm: FAILED: $(grep -iE 'error|exception' $R/e39-server-$arm.log | tail -n 2 | cut -c1-300)"; kill $server; wait $server; continue; fi
   log "$arm: ready"
-  [ -z "${ONLY_LONG:-}" ] && { bench $arm 16000 128 6; bench $arm 128000 32 3; }
-  if [ -n "${GSM:-1}" ] && [ -z "${ONLY_LONG:-}" ] && [ $arm != search ]; then
-    timeout 3000 lm_eval --model local-completions --tasks gsm8k_long --include_path /mnt/data/tasks --num_fewshot 50 --limit 250 --log_samples --output_path $R/gsm-$arm \
-      --model_args "model=qwen4,base_url=http://127.0.0.1:8000/v1/completions,num_concurrent=64,max_retries=1,tokenized_requests=False,tokenizer=$T,max_length=20000" \
-      --gen_kwargs temperature=0,max_gen_toks=512 > $R/e39-gsm-$arm.txt 2>&1
-    log "$arm: GSM8K $(grep -E 'exact_match' $R/e39-gsm-$arm.txt | tr -s ' |' ' ' | paste -sd';')"
-  fi
+  case " ${GSM-both base} " in *" $arm "*) gsm8k $arm 1; gsm8k $arm 250;; esac
+  [ -z "${ONLY_LONG:-}" ] && { bench $arm 16000 128 4; bench $arm 128000 32 3; }
   [ -n "${LONG:-}${ONLY_LONG:-}" ] && bench $arm 1000000 16 1
   kill $server; wait $server 2>/dev/null; sleep 3
 done
