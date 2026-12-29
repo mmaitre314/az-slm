@@ -2,22 +2,18 @@
 
 ### Motivation
 
-For every token, Qwen4's sparse attention picks the 512 blocks with the highest scores out of one per 4 tokens of context
-(`topk_transform_512_cpu` without `out_page_indices`). The kernel compares one score at a time with the top of a heap. With 16,000 tokens
-of context that takes longer than computing the scores: 107 against 81 ms per call (Qwen4-35B-A3B-FP8, 8 cores).
+For every token, Qwen4's sparse attention picks the 512 blocks with the highest scores out of one per 4 tokens of context (`topk_transform_512_cpu` without `out_page_indices`). The kernel compares one score at a time with the top of a heap. With 16,000 tokens of context that takes longer than computing the scores: 107 against 81 ms per call (Qwen4-35B-A3B-FP8, 8 cores).
 
 ### Modifications
 
 `csrc/cpu/sgl-kernels/topk.cpp`:
 
-- Raw-index mode gets its own kernel, `topk_raw_indices_cpu_kernel_impl`. It compares 16 scores at a time with the 512th best so far and
-  keeps those above it, which is rare once a few thousand scores have been seen. A second pass collects the positions in ascending order.
+- Raw-index mode gets its own kernel, `topk_raw_indices_cpu_kernel_impl`. It compares 16 scores at a time with the 512th best so far and keeps those above it, which is rare once a few thousand scores have been seen. A second pass collects the positions in ascending order.
 - The heap kernel now only serves DeepSeek-V4's page mode and loses its branches for raw-index mode. Its behavior doesn't change.
 
 The rules stay the same: only finite scores count, the lowest positions win ties, positions are ascending and padded with -1.
 
-Test: rows of 20,001 scores with many ties, random and ascending (the worst case: every score beats all before it), against a stable sort.
-It also passes on main.
+Test: rows of 20,001 scores with many ties, random and ascending (the worst case: every score beats all before it), against a stable sort. It also passes on main.
 
 ### Result
 
@@ -31,8 +27,7 @@ It also passes on main.
 
 Time per further token: 100 to 108 ms in all runs, in no order. One run each. With both changes, the prompts of 16,000 tokens ran twice: 28.2 and 28.7 s.
 
-**TO DO before submitting:** repeat this test and paste its complete output below. The complete output of the run behind these numbers is lost; they come
-from a copy of its log.
+**TO DO before submitting:** repeat this test and paste its complete output below. The complete output of the run behind these numbers is lost; they come from a copy of its log.
 
 **The kernel alone.** Median of one call in milliseconds, 8 threads on 8 cores, random data:
 
@@ -75,20 +70,16 @@ The FP8 model's answers depend a little on which requests share a step, so they 
 
 **Trade-offs**
 
-- The two modes no longer share a kernel. They differ in their rules for ties and for non-finite scores and in the order of their output,
-  and the shared version needed a branch for each.
+- The two modes no longer share a kernel. They differ in their rules for ties and for non-finite scores and in the order of their output, and the shared version needed a branch for each.
 - With ascending scores the cutoff has to be raised once every 1,536 scores (`std::nth_element` over 2,048 of them).
 
 **Related work**
 
-I found no open or merged PR that changes this function. #69338 and #65929 change other functions in the same file (`biased_topk_cpu`,
-`hash_topk_cpu`).
+I found no open or merged PR that changes this function. #69338 and #65929 change other functions in the same file (`biased_topk_cpu`, `hash_topk_cpu`). #57345 (open) asks for sparse attention for GLM-5.3-Flash on CPU, and lists paged MQA logits and top-k selection among the parts to optimize. #57687, a first version of it without native kernels, was closed without being merged.
 
 **Reproduce**
 
-Azure `E16ds_v6` VMs (8 cores of a Xeon Platinum 8573C, 128 GiB), Ubuntu 24.04, Python 3.14.11, torch 2.14.0+cpu, g++ 13.3.0. The builds that are
-compared ran on the same VM, one after the other, each with a freshly started server. Speed was measured on main at `32a5b8bc`, the kernels alone, the
-accuracy and the unit tests on another VM at `dfca3785`; the files of this PR are the same in both.
+Azure `E16ds_v6` VMs (8 cores of a Xeon Platinum 8573C, 128 GiB), Ubuntu 24.04, Python 3.14.11, torch 2.14.0+cpu, g++ 13.3.0. The builds that are compared ran on the same VM, one after the other, each with a freshly started server. Speed was measured on main at `32a5b8bc`, the kernels alone, the accuracy and the unit tests on another VM at `dfca3785`; the files of this PR are the same in both.
 
 ```bash
 # Build. The type matters: with Release (-O3), main's scoring kernel takes 142 ms instead of 81, which would flatter this PR.
@@ -121,8 +112,7 @@ lm_eval --model local-completions --tasks gsm8k_long --include_path tasks --num_
 VLLM_CPU_KVCACHE_SPACE=1 pytest -q tests/kernels/test_qwen4_exp_cpu_kernels.py tests/kernels/test_deepseek_v4_cpu_kernels.py
 ```
 
-The kernels alone were timed with [this script](https://github.com/mmaitre314/az-slm/blob/main/bench/e39_kernels.py): 3 rounds in turn with main, 24
-counted calls per round for the decode cases and 4 for the prompts.
+The kernels alone were timed with [this script](https://github.com/mmaitre314/az-slm/blob/main/bench/e39_kernels.py): 3 rounds in turn with main, 24 counted calls per round for the decode cases and 4 for the prompts.
 
 <details>
 <summary>Raw output</summary>
@@ -163,7 +153,7 @@ both changes
 <summary> Pull Request Checklist </summary>
 
 - [x] I used vLLM's `/pr-checklist` skill. (Mandatory for agents, optional for humans).
-- [x] AI assistance was used during the creation of this PR. The change, the tests and the benchmarks are by Claude.
+- [x] AI assistance was used during the creation of this PR. The change, the tests and the benchmarks are by Claude. **TO DO before submitting:** say here what you did yourself, such as reviewing every changed line and checking the test results.
 
 - [ ] **Design Fit:** Minimizes impact on core components, reuses existing functionality, and justifies added complexity.
 - [ ] **Testing and Validation:** Validates the change and ensures any added tests are meaningful and reliable, with CI coverage or documented CI resource constraints and validation performed outside CI.

@@ -5,14 +5,15 @@ with AI only if a person understands it, has read every line and stands behind i
 
 **One thing is missing before you can submit:** the speed test of the model has to run again. vLLM asks for its complete output, and that got lost when
 Azure stopped the VM ([E39](../../experiments/E39-vllm-patch/#the-model)). The patches, their tests, the timings of the functions and the accuracy
-are done. The lines marked TO DO in the PR texts show where the output goes.
+are done. The lines marked TO DO in the PR texts show where the output goes, and where you say what you checked yourself.
 
 | | change | PR text |
 | --- | --- | --- |
 | 1 | [`1-search.patch`](1-search.patch): the search, one file and two tests | [`pr-1-search.md`](pr-1-search.md) |
 | 2 | [`2-topk.patch`](2-topk.patch): the choice of the 512 best, one file and one test | [`pr-2-topk.md`](pr-2-topk.md) |
 
-They're independent: each applies to vLLM's main branch alone (tested at `32a5b8bc` and `dfca3785`, both of 2026-12-28), and both together.
+They're independent: each applies to vLLM's main branch alone, and both together (tested at `32a5b8bc` and `dfca3785`, both of 2026-12-28; they still apply at
+`d43e2044` of 2026-12-29).
 Measurements: [E39](../../experiments/E39-vllm-patch/).
 
 ## What it's about
@@ -75,21 +76,47 @@ With both changes, Qwen4-35B-A3B FP8 on 8 cores, one request at a time:
 
 ## How to submit
 
-1. **Read both patches** until you could explain every line. The sections above and the PR texts say why it is the way it is. If
-   something isn't clear, ask me before you ask them.
-2. **Check that nobody was faster:** search [vLLM's pull requests](https://github.com/vllm-project/vllm/pulls) for `paged_mqa_logits`
-   and `topk_transform_512`. On 2026-12-28 there was nothing.
-3. Fork vLLM on GitHub, clone your fork, and for each change:
+### Now, without Azure
+
+1. **Read both patches** until you could explain every line. That's vLLM's main rule: the person who submits "must understand and defend the change end-to-end,
+   review every changed line, and run the relevant tests", and breaking it can get them banned
+   ([AGENTS.md](https://github.com/vllm-project/vllm/blob/main/AGENTS.md)). The sections above and the PR texts say why the code is the way it is. If something
+   isn't clear, ask me.
+2. **Fork vLLM** on GitHub and clone your fork. The name and email of the `Signed-off-by` line, which vLLM requires, become public. GitHub's
+   `...@users.noreply.github.com` address is an alternative; set it before you commit.
 
    ```bash
-   git checkout -b cpu-qsa-search upstream/main        # upstream = https://github.com/vllm-project/vllm.git
+   git clone https://github.com/YOU/vllm.git && cd vllm
+   git remote add upstream https://github.com/vllm-project/vllm.git
+   git config user.name "..." && git config user.email "...@users.noreply.github.com"
+   uv tool install pre-commit && pre-commit install    # vLLM's format checks, run with every commit
+   ```
+3. **Optional: announce it.** Open an [issue](https://github.com/vllm-project/vllm/issues/new/choose) of the kind "Discussion on the performance of vllm". Say in your
+   own words what's slow, what you have, and when the pull requests will come. Others then know that somebody is on it, and the people who look after
+   the CPU code can say early if they want it done differently.
+
+Don't open a pull request yet, not even a draft: vLLM's checklist applies to drafts, too, and it wants the complete output of the speed test.
+
+### When Azure runs again
+
+4. **Ask me to repeat the tests and the speed test** (next section) on vLLM's main branch of that day. I'll renew the patches if they no longer apply, fill in the
+   results marked TO DO in the PR texts, correct the numbers that changed, and go through vLLM's checklist again. Look through the raw output yourself before you tick
+   the box for testing.
+5. **Check that nobody was faster:** search vLLM's [pull requests](https://github.com/vllm-project/vllm/pulls) and
+   [issues](https://github.com/vllm-project/vllm/issues) for `paged_mqa_logits` and `topk_transform_512`. On 2026-12-29 I found nobody
+   working on them. The closest is [#57345](https://github.com/vllm-project/vllm/issues/57345), which asks for faster versions of both for GLM-5.3-Flash on CPU. Its only
+   pull request, [#57687](https://github.com/vllm-project/vllm/pull/57687), was closed without being merged.
+6. **Make one branch per change.** For change 2 it's the branch `cpu-qsa-topk` and `2-topk.patch`.
+
+   ```bash
+   git fetch upstream main
+   git checkout -b cpu-qsa-search upstream/main
    git apply --index /path/to/az-slm/amx_search/vllm-patch/1-search.patch
-   git commit -s                                       # -s adds your Signed-off-by line, which vLLM requires
+   git commit -s                                       # -s adds your Signed-off-by line
    git push origin cpu-qsa-search
    ```
 
-   Name and email of the `Signed-off-by` line become public. GitHub's `...@users.noreply.github.com` address is an alternative. Commit
-   messages:
+   Commit messages:
 
    ```text
    [Perf][CPU] Score each page of sparse-attention index keys once per group of rows
@@ -108,15 +135,28 @@ With both changes, Qwen4-35B-A3B FP8 on 8 cores, one request at a time:
 
    Co-authored-by: Claude
    ```
-4. **Run the tests and the speed test again** (next section), if possible on vLLM's current main branch: vLLM wants to know on which commit they
-   passed. Replace the lines marked TO DO in the PR text, and the numbers if they changed.
-5. Open the pull request with the title from the first line of the PR text and the rest as its body. Tick the four open boxes when
-   they're true. Submit change 1 first, and change 2 once somebody has looked at the first.
-6. A maintainer has to start vLLM's CI for you. Reviewers will probably ask for changes; you can hand me their comments.
+7. **Open the pull request for change 1** with the title from the first line of the PR text and the rest as its body. Add what you checked yourself to the line about
+   AI (marked TO DO), because vLLM doesn't accept "pure agent PRs". Tick the four open boxes when they're true. Leave "Allow edits by maintainers" on, because
+   their CI bot needs it to bring your branch up to date.
+8. **Answer the review yourself.** GitHub asks the owner of `csrc/cpu` for it. If nothing has happened after 7 days, remind them or ask in `#pr-reviews` on
+   [vLLM's Slack](https://slack.vllm.ai). Two things about their CI:
+   - A red `pre-run-check` is normal at first. With fewer than 4 merged pull requests you need a maintainer's label (`verified` or `ready`) before their format checks
+     run. Ask for it yourself, because agents aren't allowed to.
+   - The tests run once a reviewer starts them. After an approval or with the label `ready`, you can start them with the comment `/ci run`.
+
+   Reviewers will probably ask for changes. You can hand me their comments, and I'll prepare the changes and explain them.
+9. **Submit change 2** once somebody has looked at the first.
+
+### Not ready: the changes of E41
+
+[E41](../../experiments/E41-vllm-optimization/) has three more: the state update, the hyper-connections, and one task per expert. They're prototypes, switched on by
+environment variables and without tests, and their speed is being measured again (2026-12-29). Each needs a clean version, a unit test and a speed test with the model
+before it can be submitted. E41 suggests starting with the state update, about 45 lines in one function.
 
 ## How to repeat the tests
 
-On an `E16ds_v6` VM: about 25 minutes until all tests and timings are done, then 95 minutes for the model, together $2.70. You can also ask me to do it.
+On an `E16ds_v6` VM: about 25 minutes until all tests and timings are done, then 95 minutes for the model, together $2.70. The commands work only in a Claude session in
+this project's cloud environment, which signs them in to Azure, so the simplest way is to ask me. On a computer without AMX, most of the unit tests would be skipped.
 
 ```bash
 python3 scripts/deploy.py deploy infra/main.bicep --name vp-b -p vmName=vp-b -p priority=Regular -p location=northcentralus
