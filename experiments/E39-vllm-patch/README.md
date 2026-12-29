@@ -30,9 +30,10 @@ requests; CPUs without AMX must gain, too; and all of vLLM's tests of these func
 2. **Tests** (`bench/e39_tests.sh`): vLLM's two test files for these kernels with every library, the new tests also with main's
    kernels, vLLM's model test for Qwen4 on CPU with both patches, and vLLM's `pre-commit` checks.
 3. **Kernels alone** (`bench/e39_kernels.py`): one call of each function as the model makes it, with random numbers of the right shape: 11
-   cases for Qwen4 (reading at three depths, writing with 1 to 256 requests of equal and of mixed length) and 3 in DeepSeek V4's layout.
-   4 calls after a first one that isn't counted, in 3 rounds that alternate between the versions, on 8 threads. Then without AMX
-   (`ONEDNN_MAX_CPU_ISA=AVX512_CORE_BF16`), 2 rounds. The picks of up to 64 rows per case are compared with main's.
+   cases for Qwen4 (reading at three depths, writing with 1 to 256 requests of equal and of mixed length) and 3 in DeepSeek V4's layout, on
+   8 threads. Main, each patch alone, and both take turns in 3 rounds, with 4 counted calls per case and round for reading and 24 for writing. Then
+   without AMX (`ONEDNN_MAX_CPU_ISA=AVX512_CORE_BF16`), 2 rounds. The first two calls of each case aren't counted. The picks of up to 64 rows per
+   case are compared with main's.
 4. **The model** (`bench/e39_serve.sh`): Qwen4-35B-A3B FP8 with `vllm serve` and `vllm bench serve`, random prompts one at a time: 4 of
    16,000 tokens, 2 of 128,000 and 1 of 256,000. Main, each patch alone, and both.
 5. **Accuracy:** GSM8K through `lm_eval` with 50 worked examples in the prompt, about 10,000 tokens, so that the search matters.

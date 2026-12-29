@@ -70,3 +70,46 @@ If it loses more than 1 point with p < 0.05 on either large test, it isn't recom
 Differences are paired by question, with an exact McNemar test on the questions that only one side gets right.
 
 Budget: about $5 for both VMs.
+
+## Measurements
+
+Tables: `python3 bench/e40_report.py tables experiments/E40-int8-experts/raw`.
+
+### Speed
+
+Both versions ran on the same VM (swedencentral), a fast host in the sense of [E38](../E38-vm-speed/). Its speed was the same before and after each version:
+AMX on all cores at 3.4 GHz, memory 131 GB/s.
+
+| | FP8 | INT8 | |
+| --- | ---: | ---: | ---: |
+| **whole job**, 608 requests at once, 512 tokens in and 128 out, tokens/s | 582 | **702** | **+21%** |
+| $ per million tokens | 0.63 | **0.52** | −17% |
+| prefill, 1 × 16 tokens in a step, tokens/s | 88 | 88 | +1% |
+| 1 × 128 | 251 | 267 | +6% |
+| 1 × 512 | 417 | 465 | +12% |
+| 4 × 512 | 673 | 800 | +19% |
+| 32 × 512 | 780 | **973** | +25% |
+| decode with 1 request, tokens/s | 11.1 | 10.8 | −2% |
+| 16 requests | 74.5 | 77.1 | +4% |
+| 64 | 147 | 161 | +9% |
+| 128 | 189 | 200 | +6% |
+| 256 | 231 | 250 | +8% |
+| 608 (from the whole job) | 304 | **337** | +11% |
+| loading the model, seconds | 129 | 202 | +73 |
+| memory left at the tightest moment, GiB | 6 | 5 | |
+
+### Where the time goes
+
+Milliseconds per step, from the PyTorch profiler. The expert block is the router, the choice of 8 experts per token, the experts and the shared expert. With
+FP8 it's one operator; with INT8 I added up the operators that replace it.
+
+| | expert block, FP8 | INT8 | | the rest of the step, FP8 | INT8 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| prefill, 16,384 tokens | 4,084 | 2,142 | **1.9×** | 6,974 | 7,193 |
+| prefill, 512 tokens | 633 | 504 | 1.3× | 602 | 600 |
+| decode, 256 requests | 460 | 373 | 1.2× | 650 | 659 |
+| decode, 64 requests | 242 | 209 | 1.2× | 200 | 198 |
+| decode, 16 requests | 110 | 102 | 1.1× | 105 | 106 |
+| decode, 1 request | 15 | 18 | 0.9× | 76 | 76 |
+
+@@QUALITY@@

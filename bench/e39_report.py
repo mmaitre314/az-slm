@@ -2,7 +2,7 @@
 """E39: tables for the README and the PR texts from experiments/E39-vllm-patch/raw.
 
     python3 bench/e39_report.py kernels RAW_DIR        one call of each kernel, main and patched
-    python3 bench/e39_report.py serve RAW_DIR          `vllm bench serve`: time to first token, time per token, same texts?
+    python3 bench/e39_report.py serve RAW_DIR          `vllm bench serve`: time to first token, time per token, same texts? GSM8K
 """
 import glob
 import json
@@ -84,6 +84,14 @@ def serve(raw):
             texts = "" if base is None or arm == "base" or "generated_texts" not in r else f"{sum(a == b for a, b in zip(r['generated_texts'], base['generated_texts']))} of {len(first)}"
             gain = f"{statistics.mean(base['ttfts']) / statistics.mean(first):.2f}×" if base else ""
             print(f"| {arm} | {r['completed']} | {statistics.mean(first):.1f} | {', '.join(f'{x:.1f}' for x in first)} | {gain} | {r['mean_tpot_ms']:.1f} | {r['duration']:.0f} | {texts} |")
+
+    if os.path.exists(f"{raw}/gsm8k-base.json") and os.path.exists(f"{raw}/gsm8k-both.json"):  # per question: {filter: [right, answer]}
+        old, new = (json.load(open(f"{raw}/gsm8k-{arm}.json")) for arm in ("base", "both"))
+        for name in next(iter(old.values())):
+            a, b = ({q: r[name] for q, r in x.items()} for x in (old, new))
+            plus, minus = sum(b[q][0] > a[q][0] for q in a), sum(b[q][0] < a[q][0] for q in a)
+            print(f"\nGSM8K ({name}), {len(a)} questions: main {sum(r[0] for r in a.values())} right, both patches {sum(r[0] for r in b.values())};",
+                  f"only main right {minus}, only patched right {plus}; the same answer {sum(a[q][1] == b[q][1] for q in a)}")
 
 
 if __name__ == "__main__":
