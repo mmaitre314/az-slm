@@ -1,0 +1,6 @@
+prefill    512:    5.7 s on 2 cores,  360 tok/s, E36 338, +6%   experts 3.59 (63%)  hyper-connections 0.70 (12%)  linear attention 1.15 (20%)  n-gram 0.03 (1%)  sparse attention 0.23 (4%)
+prefill   4096:   29.9 s on 2 cores,  547 tok/s, E36 559, -2%   experts 13.21 (44%)  hyper-connections 6.10 (20%)  linear attention 7.99 (27%)  n-gram 0.23 (1%)  sparse attention 2.41 (8%)
+prefill  16384:  111.7 s on 2 cores,  587 tok/s, E36 625, -6%   experts 45.83 (41%)  hyper-connections 24.83 (22%)  linear attention 32.99 (30%)  n-gram 0.92 (1%)  sparse attention 7.10 (6%)
+decode      64:   2.19 s on 2 cores, 0.55 s per step, E36 0.51, +7%   experts 1.58 (72%)  hyper-connections 0.11 (5%)  linear attention 0.40 (18%)  n-gram 0.01 (0%)  sparse attention 0.06 (3%)  output layer 0.04 (2%)
+decode     256:   4.85 s on 2 cores, 1.21 s per step, E36 1.28, -5%   experts 2.67 (55%)  hyper-connections 0.38 (8%)  linear attention 1.41 (29%)  n-gram 0.02 (0%)  sparse attention 0.22 (5%)  output layer 0.14 (3%)
+decode     608:   9.11 s on 2 cores, 2.28 s per step, E36 2.50, -9%   experts 3.97 (44%)  hyper-connections 0.90 (10%)  linear attention 3.33 (37%)  n-gram 0.05 (1%)  sparse attention 0.52 (6%)  output layer 0.34 (4%)

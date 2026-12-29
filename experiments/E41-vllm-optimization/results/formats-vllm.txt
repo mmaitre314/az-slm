@@ -1,0 +1,18 @@
+fp8 806 MB per layer
+mxfp4 428 MB per layer
+int8 812 MB per layer
+{"tokens": 64, "format": "fp8", "median_ms": 38.9, "against_first": 1.0, "gflops": 83}
+{"tokens": 64, "format": "mxfp4", "median_ms": 34.9, "against_first": 1.11, "gflops": 92}
+{"tokens": 64, "format": "int8", "median_ms": 29.8, "against_first": 1.31, "gflops": 108}
+{"tokens": 256, "format": "fp8", "median_ms": 66.8, "against_first": 1.0, "gflops": 193}
+{"tokens": 256, "format": "mxfp4", "median_ms": 58.1, "against_first": 1.15, "gflops": 222}
+{"tokens": 256, "format": "int8", "median_ms": 34.7, "against_first": 1.92, "gflops": 371}
+{"tokens": 608, "format": "fp8", "median_ms": 95.1, "against_first": 1.0, "gflops": 322}
+{"tokens": 608, "format": "mxfp4", "median_ms": 77.5, "against_first": 1.23, "gflops": 395}
+{"tokens": 608, "format": "int8", "median_ms": 44.9, "against_first": 2.12, "gflops": 681}
+{"tokens": 4096, "format": "fp8", "median_ms": 300.1, "against_first": 1.0, "gflops": 687}
+{"tokens": 4096, "format": "mxfp4", "median_ms": 265.5, "against_first": 1.11, "gflops": 776}
+{"tokens": 4096, "format": "int8", "median_ms": 151.4, "against_first": 1.98, "gflops": 1362}
+{"tokens": 16384, "format": "fp8", "median_ms": 941.7, "against_first": 1.0, "gflops": 876}
+{"tokens": 16384, "format": "mxfp4", "median_ms": 906.5, "against_first": 1.05, "gflops": 910}
+{"tokens": 16384, "format": "int8", "median_ms": 426.2, "against_first": 2.25, "gflops": 1935}

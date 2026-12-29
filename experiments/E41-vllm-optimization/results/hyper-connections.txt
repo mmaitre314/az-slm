@@ -1,0 +1,10 @@
+{"op": "hc", "tokens": 64, "variant": "vllm", "rounds": 200, "ms": 0.75, "median_ms": 0.84, "gflops": 659, "speedup": 1.0, "q25_q75": [1.0, 1.0]}
+{"op": "hc", "tokens": 64, "variant": "HC=64", "rounds": 200, "ms": 0.75, "median_ms": 0.9, "gflops": 617, "speedup": 0.937, "q25_q75": [0.909, 0.979]}
+{"op": "hc", "tokens": 256, "variant": "vllm", "rounds": 200, "ms": 3.21, "median_ms": 3.58, "gflops": 619, "speedup": 1.0, "q25_q75": [1.0, 1.0]}
+{"op": "hc", "tokens": 256, "variant": "HC=64", "rounds": 200, "ms": 3.2, "median_ms": 3.34, "gflops": 664, "speedup": 1.065, "q25_q75": [1.007, 1.106]}
+{"op": "hc", "tokens": 608, "variant": "vllm", "rounds": 200, "ms": 8.21, "median_ms": 8.7, "gflops": 604, "speedup": 1.0, "q25_q75": [1.0, 1.0]}
+{"op": "hc", "tokens": 608, "variant": "HC=64", "rounds": 200, "ms": 8.13, "median_ms": 8.42, "gflops": 625, "speedup": 1.038, "q25_q75": [1.022, 1.061]}
+{"op": "hc", "tokens": 4096, "variant": "vllm", "rounds": 174, "ms": 72.38, "median_ms": 77.74, "gflops": 456, "speedup": 1.0, "q25_q75": [1.0, 1.0]}
+{"op": "hc", "tokens": 4096, "variant": "HC=64", "rounds": 174, "ms": 61.91, "median_ms": 64.61, "gflops": 548, "speedup": 1.206, "q25_q75": [1.184, 1.226]}
+{"op": "hc", "tokens": 16384, "variant": "vllm", "rounds": 41, "ms": 307.03, "median_ms": 340.96, "gflops": 416, "speedup": 1.0, "q25_q75": [1.0, 1.0]}
+{"op": "hc", "tokens": 16384, "variant": "HC=64", "rounds": 41, "ms": 239.46, "median_ms": 245.3, "gflops": 578, "speedup": 1.382, "q25_q75": [1.351, 1.438]}

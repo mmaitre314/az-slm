@@ -1,0 +1,10 @@
+Small Qwen4 checkpoint in the file layout of the official one (2 layers, 64 experts, random weights), loaded into vLLM c389fd6fa. Output layer after prompts of 20, 300, 1000 and 1000 tokens.
+fp8.pt                       difference from the first file, per prompt: 7.3%  11.0%  3.5%  4.0%  same tokens: [True, True, True, False]
+int8-from-fp8.pt             difference from the first file, per prompt: 7.5%  11.1%  3.5%  4.0%  same tokens: [True, True, True, False]
+int8-from-bf16.pt            difference from the first file, per prompt: 1.8%  2.2%  1.9%  2.1%  same tokens: [True, True, False, True]
+mxfp4-from-fp8.pt            difference from the first file, per prompt: 16.7%  14.6%  20.4%  20.6%  same tokens: [False, False, False, False]
+fp8-again against fp8: identical True, same tokens True
+fp8-variants against fp8: identical True, same tokens True
+int8-from-fp8-variants against int8-from-fp8: identical True, same tokens True
+vLLM log: [base_loader.py:249] Quantizing 2 layers of types: mlp.experts: 2 (from moe: int8_per_channel_static)
+vLLM log: [base_loader.py:278] Online quantization as part of model loading took 2.55 seconds

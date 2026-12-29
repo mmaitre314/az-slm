@@ -1,0 +1,25 @@
+64 vllm 30.4 ms  106 GFLOPS  speedup 1.00  same result: True
+64 MOE=2 29.7 ms  109 GFLOPS  speedup 1.03  same result: True
+64 MOE=3 29.8 ms  108 GFLOPS  speedup 1.02  same result: True
+64 MOE=3 RUN=16 29.6 ms  109 GFLOPS  speedup 1.03  same result: True
+64 MOE=3 RUN=4 30.0 ms  107 GFLOPS  speedup 1.02  same result: True
+256 vllm 34.6 ms  372 GFLOPS  speedup 1.00  same result: True
+256 MOE=2 33.4 ms  386 GFLOPS  speedup 1.04  same result: True
+256 MOE=3 33.5 ms  384 GFLOPS  speedup 1.03  same result: True
+256 MOE=3 RUN=16 33.6 ms  383 GFLOPS  speedup 1.04  same result: True
+256 MOE=3 RUN=4 33.5 ms  384 GFLOPS  speedup 1.03  same result: True
+608 vllm 45.1 ms  679 GFLOPS  speedup 1.00  same result: True
+608 MOE=2 42.5 ms  719 GFLOPS  speedup 1.06  same result: True
+608 MOE=3 42.1 ms  728 GFLOPS  speedup 1.08  same result: True
+608 MOE=3 RUN=16 41.6 ms  735 GFLOPS  speedup 1.09  same result: True
+608 MOE=3 RUN=4 41.9 ms  730 GFLOPS  speedup 1.09  same result: True
+4096 vllm 149.9 ms  1375 GFLOPS  speedup 1.00  same result: True
+4096 MOE=2 129.0 ms  1598 GFLOPS  speedup 1.16  same result: True
+4096 MOE=3 112.8 ms  1827 GFLOPS  speedup 1.32  same result: True
+4096 MOE=3 RUN=16 113.0 ms  1824 GFLOPS  speedup 1.33  same result: True
+4096 MOE=3 RUN=4 123.7 ms  1667 GFLOPS  speedup 1.21  same result: True
+16384 vllm 465.1 ms  1773 GFLOPS  speedup 1.00  same result: True
+16384 MOE=2 401.2 ms  2055 GFLOPS  speedup 1.16  same result: True
+16384 MOE=3 353.4 ms  2333 GFLOPS  speedup 1.33  same result: True
+16384 MOE=3 RUN=16 362.8 ms  2273 GFLOPS  speedup 1.33  same result: True
+16384 MOE=3 RUN=4 382.0 ms  2159 GFLOPS  speedup 1.22  same result: True

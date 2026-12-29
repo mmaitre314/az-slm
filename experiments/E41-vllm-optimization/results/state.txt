@@ -1,0 +1,12 @@
+{"state": "FP32", "variant": "vllm", "from_memory_ms": 0.981, "in_cache_ms": 0.637, "speedup": 1.0, "q25_q75": [1.0, 1.0]}
+{"state": "FP32", "variant": "rows", "from_memory_ms": 0.892, "in_cache_ms": 0.541, "speedup": 1.09, "q25_q75": [1.08, 1.12]}
+{"state": "FP32", "variant": "rows, 1024 bytes ahead", "from_memory_ms": 0.892, "in_cache_ms": 0.543, "speedup": 1.09, "q25_q75": [1.08, 1.12]}
+{"state": "FP32", "variant": "rows, 2048 bytes ahead", "from_memory_ms": 0.882, "in_cache_ms": 0.544, "speedup": 1.12, "q25_q75": [1.1, 1.12]}
+{"state": "FP32", "variant": "rows, 4096 bytes ahead", "from_memory_ms": 0.887, "in_cache_ms": 0.541, "speedup": 1.11, "q25_q75": [1.09, 1.13]}
+FP32 same results as vLLM, bit for bit: [True, True, True]
+{"state": "BF16", "variant": "vllm", "from_memory_ms": 0.926, "in_cache_ms": 0.575, "speedup": 1.0, "q25_q75": [1.0, 1.0]}
+{"state": "BF16", "variant": "rows", "from_memory_ms": 0.771, "in_cache_ms": 0.435, "speedup": 1.21, "q25_q75": [1.19, 1.21]}
+{"state": "BF16", "variant": "rows, 1024 bytes ahead", "from_memory_ms": 0.676, "in_cache_ms": 0.425, "speedup": 1.36, "q25_q75": [1.35, 1.38]}
+{"state": "BF16", "variant": "rows, 2048 bytes ahead", "from_memory_ms": 0.629, "in_cache_ms": 0.424, "speedup": 1.48, "q25_q75": [1.47, 1.49]}
+{"state": "BF16", "variant": "rows, 4096 bytes ahead", "from_memory_ms": 0.612, "in_cache_ms": 0.427, "speedup": 1.51, "q25_q75": [1.49, 1.53]}
+BF16 same results as vLLM, bit for bit: [True, True, True]

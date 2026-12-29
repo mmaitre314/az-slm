@@ -1,0 +1,2 @@
+normal weights and inputs: BF16 0.41%, FP8 4.65%, INT8 made from FP8 5.29%, INT8 made from the original 2.57%
+heavy-tailed weights, a few inputs 30 times larger: BF16 0.41%, FP8 4.65%, INT8 made from FP8 11.24%, INT8 made from the original 10.28%

@@ -1,0 +1,31 @@
+Prefill, 16,384 tokens in a step (2 layers, 64 experts), scaled
+  vLLM             110.07  experts 42.19 (38%)  hyper-connections 25.90 (24%)  linear attention 33.93 (31%)  sparse attention 7.10 (6%)  n-gram 0.95 (1%)
+  variants          90.75  experts 29.06 (32%)  hyper-connections 19.17 (21%)  linear attention 34.67 (38%)  sparse attention 6.87 (8%)  n-gram 0.98 (1%)
+  INT8              86.98  experts 19.07 (22%)  hyper-connections 26.28 (30%)  linear attention 33.47 (38%)  sparse attention 7.19 (8%)  n-gram 0.96 (1%)
+  INT8 + variants   77.73  experts 16.58 (21%)  hyper-connections 19.32 (25%)  linear attention 33.75 (43%)  sparse attention 7.14 (9%)  n-gram 0.94 (1%)
+Decode, scaled. Sparse attention and output layer come from other runs and don't change.
+  256 vLLM           4.85  experts 2.67 (55%)  hyper-connections 0.38 (8%)  linear attention 1.41 (29%)  n-gram 0.02 (0%)  sparse attention 0.22 (5%)  output layer 0.14 (3%)
+  256 variants       4.45  experts 2.60 (59%)  hyper-connections 0.35 (8%)  linear attention 1.11 (25%)  n-gram 0.02 (0%)  sparse attention 0.22 (5%)  output layer 0.14 (3%)
+  256 INT8           3.74  experts 1.52 (41%)  hyper-connections 0.38 (10%)  linear attention 1.45 (39%)  n-gram 0.02 (1%)  sparse attention 0.22 (6%)  output layer 0.14 (4%)
+  256 INT8 + variants   3.24  experts 1.43 (44%)  hyper-connections 0.34 (10%)  linear attention 1.09 (34%)  n-gram 0.02 (1%)  sparse attention 0.22 (7%)  output layer 0.14 (4%)
+  608 vLLM           9.11  experts 3.97 (44%)  hyper-connections 0.90 (10%)  linear attention 3.33 (37%)  n-gram 0.05 (1%)  sparse attention 0.52 (6%)  output layer 0.34 (4%)
+  608 variants       7.66  experts 3.34 (44%)  hyper-connections 0.77 (10%)  linear attention 2.64 (34%)  n-gram 0.05 (1%)  sparse attention 0.52 (7%)  output layer 0.34 (4%)
+  608 INT8           7.21  experts 2.09 (29%)  hyper-connections 0.88 (12%)  linear attention 3.32 (46%)  n-gram 0.05 (1%)  sparse attention 0.52 (7%)  output layer 0.34 (5%)
+  608 INT8 + variants   6.16  experts 1.90 (31%)  hyper-connections 0.77 (12%)  linear attention 2.58 (42%)  n-gram 0.05 (1%)  sparse attention 0.52 (9%)  output layer 0.34 (6%)
+Whole job with 608 requests
+  vLLM             prefill  625 (1.00x)  decode  243 (1.00x)  job  474 tok/s (1.00x)  $0.78 per million on E16ds_v6  $0.64 per million on E16s_v6
+  variants         prefill  759 (1.21x)  decode  284 (1.17x)  job  567 tok/s (1.20x)  $0.65 per million on E16ds_v6  $0.53 per million on E16s_v6
+  INT8             prefill  791 (1.27x)  decode  300 (1.23x)  job  595 tok/s (1.25x)  $0.62 per million on E16ds_v6  $0.51 per million on E16s_v6
+  INT8 + variants  prefill  886 (1.42x)  decode  344 (1.42x)  job  672 tok/s (1.42x)  $0.55 per million on E16ds_v6  $0.45 per million on E16s_v6
+One change at a time
+  on top of vLLM  one task per expert  prefill 1.135x  decode 1.067x  job 1.108x
+  on top of vLLM  hyper-connections    prefill 1.065x  decode 1.013x  job 1.044x
+  on top of vLLM  state update         prefill 1.000x  decode 1.074x  job 1.028x
+  on top of INT8  one task per expert  prefill 1.029x  decode 1.024x  job 1.027x
+  on top of INT8  hyper-connections    prefill 1.087x  decode 1.015x  job 1.057x
+  on top of INT8  state update         prefill 1.000x  decode 1.100x  job 1.038x
+704 requests instead of 608
+  3.48 ms per further request, decode 248, job +0.8%
+4-bit experts (MXFP4) on D16s_v6, 64 GiB, $0.836 per hour, 185 requests
+  vllm     job 430 tok/s, $0.54 per million
+  variant  job 506 tok/s, $0.46 per million

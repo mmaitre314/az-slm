@@ -1,0 +1,61 @@
+diff --git a/bench/e36_batch.py b/bench/e36_batch.py
+index 78b2a8f..2656e45 100644
+--- a/bench/e36_batch.py
++++ b/bench/e36_batch.py
+@@ -9,10 +9,13 @@ It drives the engine step by step and times every step, so nothing has to be spl
+   ladder   256 requests write together, then some are stopped, again and again, until one is left. Every rung is timed alone.
+            After four rungs the PyTorch profiler shows which operations take the time.
+ 
+-  top      one whole job with as many requests as fit
++  top      one whole job with as many requests as fit, or with --top N
++  prefill_profile  512, 4,096 and 16,384 prompt tokens in one step, each timed and then profiled. Needs --budget 16384 or more.
+ 
+   e36_batch.py MODEL_DIR --steps "jobs ladder" [--budget 16384] [--seqs 512]     # one engine; --budget: tokens per step
+   e36_batch.py MODEL_DIR --steps "top ladder" --seqs 1024 --state bfloat16 --tag state16   # each request's state in 16 instead of 32 bits
++  e36_batch.py MODEL_DIR --steps "prefill_profile top ladder" --seqs 1024 --state bfloat16 --tag int8 \\
++    --engine '{"quantization_config": {"moe": "int8_per_channel_weight_only"}}'            # experts converted to INT8 while loading
+ 
+ Appends JSON lines to --out/e36-steps.jsonl. Prompts are real text (GSM8K questions and answers, cut into pieces).
+ """
+@@ -35,7 +38,7 @@ class Bench:
+         t = time.time()
+         if llm is None:
+             from vllm import LLM
+-            more = {} if a.state == "auto" else {"mamba_ssm_cache_dtype": a.state}
++            more = ({} if a.state == "auto" else {"mamba_ssm_cache_dtype": a.state}) | json.loads(a.engine)
+             llm = LLM(model=a.model, tokenizer=f"{a.model}/tokenizer-compat", tokenizer_mode="hf", dtype="bfloat16", language_model_only=True,
+                       enable_prefix_caching=False, max_model_len=MODEL_LEN, max_num_seqs=a.seqs, max_num_batched_tokens=a.budget, **more,
+                       profiler_config={"profiler": "torch", "torch_profiler_dir": a.profiles, "torch_profiler_with_stack": False})
+@@ -108,6 +111,14 @@ class Bench:
+         for n, length in ((1, IN), (32, IN)):
+             self.profile(f"prefill-{n * length}", lambda: self.one_prefill(n, length))
+ 
++    def prefill_profile(self):
++        self.one_prefill(4, IN)  # warm up
++        for n in (1, 8, 32):
++            runs = [self.one_prefill(n, IN) for _ in range(3)]
++            self.save(kind="prefill", prompts=n, length=IN, tokens=n * IN, seconds=[round(s, 4) for s, _ in runs], one_step=all(ok for _, ok in runs),
++                      tok_s=round(n * IN / statistics.median(s for s, _ in runs), 1))
++            self.profile(f"prefill-{n * IN}", lambda: self.one_prefill(n, IN))
++
+     # ---- decode ----
+     def profile(self, name, work):
+         name = f"{self.a.tag}-{name}" if self.a.tag else name
+@@ -146,7 +157,7 @@ class Bench:
+         self.top()
+ 
+     def top(self):
+-        n = min(self.fit, self.a.seqs) // 32 * 32
++        n = self.a.top or min(self.fit, self.a.seqs) // 32 * 32
+         if n > 256:
+             self.job(n)
+ 
+@@ -182,6 +193,8 @@ def main():
+     ap.add_argument("--budget", type=int, default=16384)
+     ap.add_argument("--seqs", type=int, default=512)
+     ap.add_argument("--state", default="auto", help="number format of each request's linear attention state; auto is float32")
++    ap.add_argument("--engine", default="{}", help="more engine settings, as JSON")
++    ap.add_argument("--top", type=int, default=0, help="requests in the step top; default: as many as fit according to vLLM")
+     ap.add_argument("--tag", default="", help="marks the rows of a variant")
+     ap.add_argument("--text", default="/mnt/data/datasets/gsm8k_test.jsonl")
+     ap.add_argument("--out", default="/mnt/data/results")

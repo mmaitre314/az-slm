@@ -1,0 +1,477 @@
+diff --git a/csrc/cpu/sgl-kernels/fla.cpp b/csrc/cpu/sgl-kernels/fla.cpp
+index ad6d1623..6bd6e235 100644
+--- a/csrc/cpu/sgl-kernels/fla.cpp
++++ b/csrc/cpu/sgl-kernels/fla.cpp
+@@ -4,6 +4,7 @@
+ // clang-format off
+ 
+ #include "common.h"
++#include <cstdlib>
+ #include "gemm.h"
+ #include "vec.h"
+ #include "vec_pack.h"
+@@ -1689,6 +1690,8 @@ void fused_sigmoid_gating_delta_rule_update_kernel_impl(
+   using bVec = at::vec::Vectorized<scalar_t>;
+   using fVec = at::vec::Vectorized<float>;
+ 
++  // Lab: 0 as in vLLM, 1 row by row, >1 row by row and that many bytes loaded ahead
++  const int64_t lab_state = [] { const char* e = std::getenv("VLLM_LAB_STATE"); return e ? (int64_t)std::atoll(e) : 0; }();
+   constexpr int64_t VecSize = bVec::size();
+   constexpr int64_t fVecSize = fVec::size();
+   int64_t group_size = v_num_heads / num_heads;
+@@ -1757,6 +1760,48 @@ void fused_sigmoid_gating_delta_rule_update_kernel_impl(
+       float beta_val = 1 / (1 + std::exp(-b_ptr[bi * v_num_heads + ni]));
+       fVec beta_vec = fVec(beta_val);
+       int64_t dvi = 0;
++      if (lab_state && v_head_dim == 128 && std::is_same_v<scalar_t, at::BFloat16>) {
++        // Row by row instead of 32 columns at a time, loading ahead. Same operations in the same order.
++        constexpr int J = 8;
++        fVec m[J], dt[J], oo[J];
++        for (int j = 0; j < J; ++j) m[j] = oo[j] = fVec(0.f);
++        state_t* st = state_ptr + state_offset;
++        const int64_t ahead = lab_state > 1 ? lab_state : 0;
++        for (int di = 0; di < head_dim; ++di) {
++          const fVec k_val_vec = fVec(k_ptr[k_offset + di] * k_scale);
++          state_t* row = st + di * v_head_dim;
++          if (ahead)
++            for (int64_t l = 0; l < v_head_dim * (int64_t)sizeof(state_t); l += 64)
++              _mm_prefetch(reinterpret_cast<const char*>(row) + ahead + l, _MM_HINT_T0);
++#pragma GCC unroll 4
++          for (int j = 0; j < J; j += 2) {
++            auto [s0, s1] = load_float_vec2(row + j * 16);
++            m[j] = m[j] + s0 * g_val_exp_vec * k_val_vec;
++            m[j + 1] = m[j + 1] + s1 * g_val_exp_vec * k_val_vec;
++          }
++        }
++        for (int j = 0; j < J; j += 2) {
++          auto [v0, v1] = load_float_vec2(v_ptr + v_offset + j * 16);
++          dt[j] = (v0 - m[j]) * beta_vec;
++          dt[j + 1] = (v1 - m[j + 1]) * beta_vec;
++        }
++        for (int di = 0; di < head_dim; ++di) {
++          const fVec q_vec = fVec(q_ptr[q_offset + di] * q_scale), k_vec = fVec(k_ptr[k_offset + di] * k_scale);
++          state_t* row = st + di * v_head_dim;
++#pragma GCC unroll 4
++          for (int j = 0; j < J; j += 2) {
++            auto [s0, s1] = load_float_vec2(row + j * 16);
++            s0 = s0 * g_val_exp_vec + k_vec * dt[j];
++            s1 = s1 * g_val_exp_vec + k_vec * dt[j + 1];
++            oo[j] = oo[j] + s0 * q_vec * scale_vec;
++            oo[j + 1] = oo[j + 1] + s1 * q_vec * scale_vec;
++            store_state_vec2<state_t>(row + j * 16, s0, s1);
++          }
++        }
++        for (int j = 0; j < J; j += 2) at::vec::convert_from_float<scalar_t>(oo[j], oo[j + 1]).store(o_ptr + o_offset + j * 16);
++        data_index_step(bi, batch_size, si, seq_len, ni, v_num_heads);
++        continue;
++      }
+       for (; dvi <= v_head_dim - VecSize; dvi += VecSize) {
+         fVec kv_mem_vec0 = fVec(float(0));
+         fVec kv_mem_vec1 = fVec(float(0));
+diff --git a/csrc/cpu/sgl-kernels/hyperconnection.cpp b/csrc/cpu/sgl-kernels/hyperconnection.cpp
+index 134fa5bb..a588350b 100644
+--- a/csrc/cpu/sgl-kernels/hyperconnection.cpp
++++ b/csrc/cpu/sgl-kernels/hyperconnection.cpp
+@@ -11,8 +11,10 @@
+ 
+ #include <algorithm>
+ #include <cmath>
++#include <cstdlib>
+ #include <cstring>
+ #include <tuple>
++#include <vector>
+ 
+ #include "common.h"
+ #include "packed_linear.h"
+@@ -88,6 +90,112 @@ void combine_and_norm(const at::BFloat16* hidden,
+   });
+ }
+ 
++// Lab: the same computation with one task per `task_rows` tokens. A task keeps its tokens in L2 through all sub-steps, reads the
++// input once, and never writes the normalized input or the gate to memory. Bitwise the same results.
++int64_t lab_hc() {
++  const char* v = std::getenv("VLLM_LAB_HC");
++  return v ? std::atoi(v) : 0;
++}
++
++void mix_blocked(const at::BFloat16* hidden, const at::BFloat16* block, const at::BFloat16* injection,
++                 const at::BFloat16* norm_weight, bool per_stream_weight, const at::BFloat16* w_down,
++                 const at::BFloat16* w_up, at::BFloat16* combined, at::BFloat16* block_input, at::BFloat16* new_injection,
++                 int64_t rows, int64_t streams, int64_t hidden_size, int64_t lowrank, int64_t down_size, int64_t num_injection,
++                 float eps, int64_t task_rows) {
++  using at::native::cpublas::brgemm;
++  constexpr int64_t B = 32, KC = 512;
++  const int64_t width = streams * hidden_size, tasks = at::divup(rows, task_rows);
++  const __m512 inv = _mm512_set1_ps(1.f / streams);
++  auto round16 = [](__m512 v) { return CVT_BF16_TO_FP32((__m256i)_mm512_cvtneps_pbh(v)); };
++#pragma omp parallel
++  {
++    at::Tensor buffer = at::empty({B * hidden_size * 2 + task_rows * (down_size * 4 + lowrank * 2 + streams * 4 + B * 4) + 4 * B * B + 1024}, at::kChar);
++    char* mem = (char*)(((uintptr_t)buffer.data_ptr() + 63) & ~uintptr_t(63));
++    auto take = [&](int64_t bytes) { char* r = mem; mem += (bytes + 63) & ~int64_t(63); return r; };
++    auto* panel = (at::BFloat16*)take(B * hidden_size * 2);
++    auto* act = (at::BFloat16*)take(task_rows * lowrank * 2);
++    auto* acc = (float*)take(task_rows * down_size * 4);
++    auto* sum = (float*)take(task_rows * B * 4);
++    auto* rrms = (float*)take(task_rows * streams * 4);
++    auto* tile = (float*)take(B * B * 4);
++#pragma omp for schedule(dynamic, 1)
++    for (int64_t t = 0; t < tasks; ++t) {
++      const int64_t r0 = t * task_rows, n = std::min(task_rows, rows - r0);
++      std::memset(acc, 0, n * down_size * 4);
++      for (int64_t s = 0; s < streams; ++s) {
++        const at::BFloat16* nw = norm_weight + (per_stream_weight ? s * hidden_size : 0);
++        for (int64_t m0 = 0; m0 < n; m0 += B) {
++          const int64_t ms = std::min(B, n - m0);
++          for (int64_t m = 0; m < ms; ++m) {
++            const int64_t r = r0 + m0 + m, off = r * width + s * hidden_size;
++            const at::BFloat16* src = hidden + off;
++            __m512 sum_sq = _mm512_setzero_ps();
++            if (block != nullptr) {
++              const __m512 scale = _mm512_set1_ps(injection == nullptr ? 1.f : 2.f * sigmoid(static_cast<float>(injection[r * streams + s]) / streams));
++              for (int64_t c = 0; c < hidden_size; c += 16) {
++                const __m512 v = round16(_mm512_fmadd_ps(load_bf16x16(block + r * hidden_size + c), scale, load_bf16x16(src + c)));
++                store_bf16x16(combined + off + c, v);
++                sum_sq = _mm512_fmadd_ps(v, v, sum_sq);
++              }
++              src = combined + off;
++            } else {
++              for (int64_t c = 0; c < hidden_size; c += 16) { const __m512 v = load_bf16x16(src + c); sum_sq = _mm512_fmadd_ps(v, v, sum_sq); }
++            }
++            const float q = 1.f / std::sqrt(_mm512_reduce_add_ps(sum_sq) / hidden_size + eps);
++            rrms[(m0 + m) * streams + s] = q;
++            const __m512 vq = _mm512_set1_ps(q);
++            for (int64_t kc = 0; kc < hidden_size; kc += KC)
++              for (int64_t c = 0; c < KC; c += 16) {
++                const __m512 y = _mm512_mul_ps(load_bf16x16(src + kc + c), vq);
++                store_bf16x16(panel + kc * B + m * KC + c, _mm512_fmadd_ps(y, load_bf16x16(nw + kc + c), y));
++              }
++          }
++          for (int64_t kc = 0; kc < hidden_size; kc += KC)
++            for (int64_t b = 0; b < down_size; b += B) {
++              const int64_t bn = std::min(B, down_size - b);
++              brgemm(ms, bn, KC, KC, bn, down_size, true, panel + kc * B, w_down + b * width + (s * hidden_size + kc) * bn, acc + m0 * down_size + b);
++            }
++        }
++      }
++      const fVec inv_count(1.f / streams);
++      for (int64_t m = 0; m < n; ++m) {
++        for (int64_t c = 0; c < lowrank; c += 16) {
++          const fVec x = fVec(round16(_mm512_loadu_ps(acc + m * down_size + c))) * inv_count;
++          store_fvec(act + m * lowrank + c, x * sigmoid(x));
++        }
++        for (int64_t i = 0; i < num_injection; ++i) new_injection[(r0 + m) * num_injection + i] = at::BFloat16(acc[m * down_size + lowrank + i]);
++      }
++      const at::BFloat16* src = block != nullptr ? combined : hidden;
++      for (int64_t c = 0; c < hidden_size; c += B) {  // 32 output columns at a time, summed over the streams
++        std::memset(sum, 0, n * B * 4);
++        for (int64_t s = 0; s < streams; ++s) {
++          const at::BFloat16* nw = norm_weight + (per_stream_weight ? s * hidden_size : 0) + c;
++          for (int64_t m0 = 0; m0 < n; m0 += B) {
++            const int64_t ms = std::min(B, n - m0);
++            brgemm(ms, B, lowrank, lowrank, B, B, false, act + m0 * lowrank, w_up + (s * hidden_size + c) * lowrank, tile);
++            for (int64_t m = 0; m < ms; ++m) {
++              const at::BFloat16* p = src + (r0 + m0 + m) * width + s * hidden_size + c;
++              const __m512 vq = _mm512_set1_ps(rrms[(m0 + m) * streams + s]);
++              _mm_prefetch(p + B, _MM_HINT_T0);
++              for (int64_t h = 0; h < B; h += 16) {
++                __m512 y = _mm512_mul_ps(load_bf16x16(p + h), vq);
++                y = round16(_mm512_fmadd_ps(y, load_bf16x16(nw + h), y));
++                float* u = sum + (m0 + m) * B + h;
++                const fVec g = sigmoid(fVec(round16(_mm512_loadu_ps(tile + m * B + h))));
++                _mm512_storeu_ps(u, _mm512_fmadd_ps(y, __m512(g), _mm512_loadu_ps(u)));
++              }
++            }
++          }
++        }
++        for (int64_t m = 0; m < n; ++m)
++          for (int64_t h = 0; h < B; h += 16)
++            store_bf16x16(block_input + (r0 + m) * hidden_size + c + h, _mm512_mul_ps(_mm512_loadu_ps(sum + m * B + h), inv));
++      }
++    }
++    at::native::cpublas::brgemm_release();
++  }
++}
++
+ }  // namespace
+ 
+ std::tuple<at::Tensor, at::Tensor, at::Tensor> hc_gated_residual_mix_cpu(
+@@ -141,6 +249,18 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor> hc_gated_residual_mix_cpu(
+   at::Tensor combined = block_output.has_value()
+                             ? at::empty({rows, width}, options)
+                             : at::empty({0}, options);
++  const int64_t lab = lab_hc();
++  if (lab > 0 && rows >= 32 && hidden_size % 512 == 0) {
++    at::Tensor block_input = at::empty({rows, hidden_size}, options);
++    at::Tensor new_injection = at::empty({rows, num_injection}, options);
++    // a few tokens: smaller tasks, so that every thread gets some
++    const int64_t task_rows = std::min<int64_t>(lab, at::divup(at::divup(rows, 2 * at::get_num_threads()), 32) * 32);
++    mix_blocked(hidden.data_ptr<at::BFloat16>(), block_ptr, injection_ptr, norm_weight.data_ptr<at::BFloat16>(), norm_weight.numel() == width,
++                packed_down_weight.data_ptr<at::BFloat16>(), packed_up_weight.data_ptr<at::BFloat16>(),
++                block_output.has_value() ? combined.data_ptr<at::BFloat16>() : nullptr, block_input.data_ptr<at::BFloat16>(),
++                new_injection.data_ptr<at::BFloat16>(), rows, hc_count, hidden_size, lowrank, down_size, num_injection, static_cast<float>(eps), task_rows);
++    return {combined, block_input, new_injection};
++  }
+   at::Tensor normed = at::empty({rows, width}, options);
+   combine_and_norm(
+       hidden.data_ptr<at::BFloat16>(), block_ptr, injection_ptr,
+diff --git a/csrc/cpu/sgl-kernels/moe_fp8.cpp b/csrc/cpu/sgl-kernels/moe_fp8.cpp
+index 0e16301d..aa0ee88c 100644
+--- a/csrc/cpu/sgl-kernels/moe_fp8.cpp
++++ b/csrc/cpu/sgl-kernels/moe_fp8.cpp
+@@ -7,6 +7,33 @@
+ #include "gemm.h"
+ #include "moe.h"
+ 
++#include <cstdlib>
++#include <vector>
++
++// Lab switch: 0 current loops, 1 one expert at a time and its rows gathered once, 2 also both stages in one task, 3 also streaming stores
++static int lab_moe() {
++  const char* v = std::getenv("VLLM_LAB_MOE");
++  return v ? std::atoi(v) : 0;
++}
++static int lab_run() {
++  const char* v = std::getenv("VLLM_LAB_RUN");
++  return v ? std::atoi(v) : 16;
++}
++
++// Visit the row blocks of one expert (at most max_run at a time) for all columns before the next expert.
++template <typename func_t>
++inline void loop_runs(int64_t mb0, int64_t mb1, int64_t nb0, int64_t nb1, int64_t cols, const int32_t* expert_ids,
++                      int64_t max_run, const func_t& f) {
++  for (int64_t mb = mb0; mb < mb1;) {
++    int64_t me = mb + 1;
++    while (me < mb1 && me - mb < max_run && expert_ids[me] == expert_ids[mb]) ++me;
++    for (int64_t nbb = nb0; nbb < nb1; nbb += cols)
++      for (int64_t m = mb; m < me; ++m)
++        for (int64_t nb = nbb; nb < std::min(nbb + cols, nb1); ++nb) f(m, nb, nb - nbb, m - mb, nbb == nb0);
++    mb = me;
++  }
++}
++
+ template <typename scalar_t, typename packed_t, typename param_t, bool is_mxfp4>
+ void fused_experts_fp_kernel_impl(
+     scalar_t* __restrict__ output,
+@@ -42,6 +69,8 @@ void fused_experts_fp_kernel_impl(
+   constexpr int64_t BLOCK_M = block_size_m();
+   constexpr int64_t BLOCK_N = block_size_n();
+ 
++  const int lab = act_func == CPUActMethod::silu_and_mul ? lab_moe() : 0;
++
+   // stage 1: intermediate_cache0 = hidden_states @ w1
+   //   w1 : [E, N1, K], N1 = 2N for gated activations and N for relu2_no_mul
+   const int64_t N1 = act_func == CPUActMethod::relu2_no_mul ? N : 2 * N;
+@@ -64,6 +93,98 @@ void fused_experts_fp_kernel_impl(
+ 
+   int64_t B_tmp_size_per_thread = MAX_CACHE_BLOCK_SIZE * BLOCK_N * std::max(K, N);
+ 
++  if (lab) {
++    const int64_t NB2 = div_up(K, BLOCK_N), packed_N = get_row_size<packed_t>(N), max_run = lab_run();
++    const int64_t w1_scale_e = scale_size_N * scale_size_K, w2_scale_n = div_up(K, block_size_N), w2_scale_k = div_up(N, block_size_K);
++    const int64_t cols1 = get_cache_blocks<packed_t>(BLOCK_N * K), cols2 = get_cache_blocks<packed_t>(BLOCK_N * N);
++    const int64_t btmp = MAX_CACHE_BLOCK_SIZE * BLOCK_N * std::max(K, N);
++    const bool stream = lab >= 3 && M * topk * K * 2 > (int64_t(32) << 20);
++    std::vector<int64_t> runs;  // first row block of each task
++    for (int64_t mb = 0; mb < MB;) {
++      runs.push_back(mb);
++      int64_t me = mb + 1;
++      while (me < MB && me - mb < max_run && expert_ids[me] == expert_ids[mb]) ++me;
++      mb = me;
++    }
++    runs.push_back(MB);
++    auto stage1 = [&](int64_t mb0, int64_t mb1, int64_t nb0, int64_t nb1, scalar_t* A_run, scalar_t* Btmp, float* Ctmp, scalar_t* out0, int64_t first) {
++      loop_runs(mb0, mb1, nb0, nb1, cols1, expert_ids, max_run, [&](int64_t mb, int64_t nb, int64_t nb_offset, int64_t slot, bool gather) {
++        const int64_t m_size = offsets[mb + 1] - offsets[mb], e = expert_ids[mb];
++        if (m_size == 0) return;
++        scalar_t* A = A_run + slot * BLOCK_M * K;
++        if (gather && nb_offset == 0)
++          for (int64_t m = 0; m < m_size; ++m) copy_stub(A + m * K, input + sorted_ids[mb * BLOCK_M + m] / topk * K, K);
++        const int64_t n_size = std::min(N1 - nb * BLOCK_N, BLOCK_N);
++        tinygemm_kernel<scalar_t>(A, packed_w1 + e * stride_e + nb * BLOCK_N * stride_n, out0 + (offsets[mb] - first) * N1 + nb * BLOCK_N,
++            Btmp + nb_offset * BLOCK_N * K, Ctmp, with_bias ? w1_bias + e * N1 + nb * BLOCK_N : nullptr,
++            w1s + e * w1_scale_e + scale_offset_per_block(nb) * scale_size_K, m_size, n_size, K, K, n_size, N1,
++            can_use_brgemm<packed_t>(m_size, n_size), block_size_K, slot == 0);
++      });
++    };
++    auto stage2 = [&](int64_t mb0, int64_t mb1, int64_t nb0, int64_t nb1, scalar_t* Btmp, float* Ctmp, const scalar_t* in1, int64_t first) {
++      alignas(64) scalar_t C[BLOCK_M * BLOCK_N];
++      loop_runs(mb0, mb1, nb0, nb1, cols2, expert_ids, max_run, [&](int64_t mb, int64_t nb, int64_t nb_offset, int64_t slot, bool) {
++        const int64_t m_size = offsets[mb + 1] - offsets[mb], e = expert_ids[mb];
++        if (m_size == 0) return;
++        const int64_t n_size = std::min(K - nb * BLOCK_N, BLOCK_N);
++        tinygemm_kernel<scalar_t>(in1 + (offsets[mb] - first) * N, packed_w2 + e * K * packed_N + nb * BLOCK_N * packed_N, C,
++            Btmp + nb_offset * BLOCK_N * N, Ctmp, with_bias ? w2_bias + e * K + nb * BLOCK_N : nullptr,
++            w2s + e * w2_scale_n * w2_scale_k + scale_offset_per_block(nb) * w2_scale_k, m_size, n_size, N, N, n_size, BLOCK_N,
++            can_use_brgemm<packed_t>(m_size, n_size), block_size_K, slot == 0);
++        const int32_t* ids = sorted_ids + mb * BLOCK_M;
++        for (int64_t m = 0; m < m_size; ++m) {
++          scalar_t* dst = ic2 + int64_t(ids[m]) * K + nb * BLOCK_N;
++          if (stream && n_size == BLOCK_N) _mm512_stream_si512((__m512i*)dst, _mm512_load_si512(C + m * BLOCK_N));
++          else copy_stub(dst, C + m * BLOCK_N, n_size);
++        }
++      });
++    };
++    const int64_t run_rows = max_run * BLOCK_M;
++    if (lab == 1) {
++      parallel_2d(MB, NB, [&](int64_t mb0, int64_t mb1, int64_t nb0, int64_t nb1) {
++        const int tid = get_thread_num();
++        static thread_local std::vector<scalar_t> buf;
++        if ((int64_t)buf.size() < run_rows * K + 64) buf.resize(run_rows * K + 64);
++        scalar_t* A_run = (scalar_t*)(((uintptr_t)buf.data() + 63) & ~uintptr_t(63));
++        stage1(mb0, mb1, nb0, nb1, A_run, B_tmp + tid * btmp, C_tmp + tid * 2 * BLOCK_M * BLOCK_N, ic0, 0);
++        at::native::cpublas::brgemm_release();
++      });
++      at::parallel_for(0, M * topk, 0, [&](int64_t begin, int64_t end) {
++        for (int64_t m = begin; m < end; ++m) silu_and_mul_stub(ic1 + m * N, ic0 + m * 2 * N, ic0 + m * 2 * N + N, N);
++      });
++      parallel_2d(MB, NB2, [&](int64_t mb0, int64_t mb1, int64_t nb0, int64_t nb1) {
++        const int tid = get_thread_num();
++        stage2(mb0, mb1, nb0, nb1, B_tmp + tid * btmp, C_tmp + tid * 2 * BLOCK_M * BLOCK_N, ic1, 0);
++        at::native::cpublas::brgemm_release();
++      });
++    } else {
++#pragma omp parallel
++      {
++        const int tid = get_thread_num();
++        static thread_local std::vector<scalar_t> buf;
++        const int64_t need = run_rows * (K + 3 * N) + 64;
++        if ((int64_t)buf.size() < need) buf.resize(need);
++        scalar_t* A_run = (scalar_t*)(((uintptr_t)buf.data() + 63) & ~uintptr_t(63));
++        scalar_t *r0 = A_run + run_rows * K, *r1 = r0 + run_rows * 2 * N;
++        scalar_t* Btmp = B_tmp + tid * btmp;
++        float* Ctmp = C_tmp + tid * 2 * BLOCK_M * BLOCK_N;
++#pragma omp for schedule(dynamic, 1)
++        for (int64_t r = 0; r < (int64_t)runs.size() - 1; ++r) {
++          const int64_t mb0 = runs[r], mb1 = runs[r + 1], first = offsets[mb0], rows = offsets[mb1] - first;
++          stage1(mb0, mb1, 0, NB, A_run, Btmp, Ctmp, r0, first);
++          for (int64_t m = 0; m < rows; ++m) silu_and_mul_stub(r1 + m * N, r0 + m * 2 * N, r0 + m * 2 * N + N, N);
++          stage2(mb0, mb1, 0, NB2, Btmp, Ctmp, r1, first);
++        }
++        if (stream) _mm_sfence();
++        at::native::cpublas::brgemm_release();
++      }
++    }
++    at::parallel_for(0, M, 0, [&](int64_t begin, int64_t end) {
++      for (int64_t m = begin; m < end; ++m) weighted_sum_stub(output + m * K, ic2 + m * topk * K, topk_weights + m * topk, topk, K);
++    });
++    return;
++  }
++
+   // here we only parallel on half of 2N to fuse silu_and_mul with gemm
+   parallel_2d(MB, NB, [&](int64_t mb0, int64_t mb1, int64_t nb0, int64_t nb1) {
+     // get local pointers
+diff --git a/csrc/cpu/sgl-kernels/moe_int8.cpp b/csrc/cpu/sgl-kernels/moe_int8.cpp
+index 8f15b964..ca42d6f5 100644
+--- a/csrc/cpu/sgl-kernels/moe_int8.cpp
++++ b/csrc/cpu/sgl-kernels/moe_int8.cpp
+@@ -450,6 +450,13 @@ void tinygemm_kernel(
+ 
+ }  // anonymous namespace
+ 
++#include <cstdlib>
++#include <vector>
++static int lab_env(const char* name, int other) {
++  const char* v = std::getenv(name);
++  return v ? std::atoi(v) : other;
++}
++
+ template <typename scalar_t>
+ void fused_experts_int8_kernel_impl(
+     scalar_t* __restrict__ output,
+@@ -500,6 +507,95 @@ void fused_experts_int8_kernel_impl(
+   const int64_t stride_e = 2 * N * packed_K;
+   const int64_t stride_n = packed_K;
+ 
++  if (act_func == CPUActMethod::silu_and_mul && lab_env("VLLM_LAB_MOE", 0) >= 2) {
++    // Lab: one task per expert (at most max_run row blocks); its rows, activations and results stay in this core's L2.
++    const int64_t max_run = lab_env("VLLM_LAB_RUN", 16), run_rows = max_run * BLOCK_M, NB2 = div_up(K, BLOCK_N);
++    const bool stream = lab_env("VLLM_LAB_MOE", 0) >= 3 && M * topk * K * 2 > (int64_t(32) << 20);
++    std::vector<int64_t> runs;
++    for (int64_t mb = 0; mb < MB;) {
++      runs.push_back(mb);
++      int64_t me = mb + 1;
++      while (me < MB && me - mb < max_run && expert_ids[me] == expert_ids[mb]) ++me;
++      mb = me;
++    }
++    runs.push_back(MB);
++#pragma omp parallel
++    {
++      const int tid = get_thread_num();
++      float* C = C_tmp + tid * 2 * BLOCK_M * BLOCK_N;
++      int32_t *C0 = reinterpret_cast<int32_t*>(C), *C1 = C0 + BLOCK_M * BLOCK_N;
++      static thread_local std::vector<char> buf;
++      const size_t need = run_rows * (K + N + N * 2 + 8) + 4 * 64 + BLOCK_M * BLOCK_N * 2;
++      if (buf.size() < need) buf.resize(need);
++      char* mem = (char*)(((uintptr_t)buf.data() + 63) & ~uintptr_t(63));
++      auto take = [&](int64_t bytes) { char* r = mem; mem += (bytes + 63) & ~int64_t(63); return r; };
++      auto* A = (uint8_t*)take(run_rows * K); auto* Q = (uint8_t*)take(run_rows * N); auto* act = (scalar_t*)take(run_rows * N * 2);
++      auto* As = (float*)take(run_rows * 4); auto* Qs = (float*)take(run_rows * 4);
++#pragma omp for schedule(dynamic, 1)
++      for (int64_t r = 0; r < (int64_t)runs.size() - 1; ++r) {
++        const int64_t mb0 = runs[r], mb1 = runs[r + 1], first = offsets[mb0], e = expert_ids[mb0];
++        for (int64_t mb = mb0; mb < mb1; ++mb)
++          for (int64_t m = 0; m < offsets[mb + 1] - offsets[mb]; ++m) {
++            const int64_t index = sorted_ids[mb * BLOCK_M + m] / topk, row = offsets[mb] - first + m;
++            copy_stub(A + row * K, Aq_tmp + index * K, K);
++            As[row] = As_tmp[index];
++          }
++        for (int64_t nbb = 0; nbb < NB; nbb += 4)
++          for (int64_t mb = mb0; mb < mb1; ++mb) {
++            const int64_t m_size = offsets[mb + 1] - offsets[mb], row = offsets[mb] - first;
++            if (m_size == 0) continue;
++            for (int64_t nb = nbb; nb < std::min(nbb + 4, NB); ++nb) {
++              const int8_t* B0 = packed_w1 + e * stride_e + nb * BLOCK_N * stride_n;
++              const int8_t* B1 = B0 + NB * BLOCK_N * stride_n;
++              const float *Bs0 = w1s + e * 2 * N + nb * BLOCK_N, *Bs1 = Bs0 + NB * BLOCK_N;
++              if (can_use_brgemm<int8_t>(m_size, BLOCK_N)) {
++                at::native::cpublas::brgemm(m_size, BLOCK_N, K, K, BLOCK_N, BLOCK_N, false, A + row * K, B0, C0);
++                at::native::cpublas::brgemm(m_size, BLOCK_N, K, K, BLOCK_N, BLOCK_N, false, A + row * K, B1, C1);
++                silu_and_mul<scalar_t, BLOCK_N, CPUActMethod::silu_and_mul>(act + row * N + nb * BLOCK_N, C0, C1, As + row, Bs0, Bs1,
++                    reinterpret_cast<const int32_t*>(B0 + BLOCK_N * K), reinterpret_cast<const int32_t*>(B1 + BLOCK_N * K), m_size, N);
++              } else {
++                tinygemm_kernel<scalar_t, CPUActMethod::silu_and_mul>(A + row * K, B0, B1, act + row * N + nb * BLOCK_N, As + row, Bs0, Bs1,
++                    m_size, BLOCK_N, K, K, BLOCK_N, N);
++              }
++            }
++          }
++        for (int64_t row = 0; row < offsets[mb1] - first; ++row) quantize_row_int8<scalar_t>(Q + row * N, Qs[row], act + row * N, N);
++        for (int64_t nbb = 0; nbb < NB2; nbb += 16)
++          for (int64_t mb = mb0; mb < mb1; ++mb) {
++            const int64_t m_size = offsets[mb + 1] - offsets[mb], row = offsets[mb] - first;
++            if (m_size == 0) continue;
++            const int32_t* ids = sorted_ids + mb * BLOCK_M;
++            for (int64_t nb = nbb; nb < std::min(nbb + 16, NB2); ++nb) {
++              const int8_t* B = packed_w2 + e * K * packed_N + nb * BLOCK_N * packed_N;
++              const float* Bs = w2s + e * K + nb * BLOCK_N;
++              if (can_use_brgemm<int8_t>(m_size, BLOCK_N)) {
++                at::native::cpublas::brgemm(m_size, BLOCK_N, N, N, BLOCK_N, BLOCK_N, false, Q + row * N, B, C1);
++                scale_C<BLOCK_N>(C, C1, Qs + row, Bs, reinterpret_cast<const int32_t*>(B + BLOCK_N * N), m_size);
++              } else {
++                tinygemm_kernel<scalar_t>(Q + row * N, B, C, Qs + row, Bs, m_size, BLOCK_N, N, N, BLOCK_N, BLOCK_N);
++              }
++              alignas(64) scalar_t line[BLOCK_N];
++              for (int64_t m = 0; m < m_size; ++m) {
++                scalar_t* dst = ic2 + int64_t(ids[m]) * K + nb * BLOCK_N;
++                if (stream) {
++                  copy_mul_stub(line, C + m * BLOCK_N, topk_weights[ids[m]], BLOCK_N);
++                  _mm512_stream_si512((__m512i*)dst, _mm512_load_si512(line));
++                } else {
++                  copy_mul_stub(dst, C + m * BLOCK_N, topk_weights[ids[m]], BLOCK_N);
++                }
++              }
++            }
++          }
++      }
++      if (stream) _mm_sfence();
++      at::native::cpublas::brgemm_release();
++    }
++    at::parallel_for(0, M, 0, [&](int64_t begin, int64_t end) {
++      for (int64_t m = begin; m < end; ++m) sum_stub(output + m * K, ic2 + m * topk * K, topk, K);
++    });
++    return;
++  }
++
+   // here we only parallel on half of 2N to fuse silu_and_mul with gemm
+   parallel_2d(MB, NB, [&](int64_t mb0, int64_t mb1, int64_t nb0, int64_t nb1) {
+     // get local pointers
