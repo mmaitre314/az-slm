@@ -63,6 +63,7 @@ Picture a grid with a column for each token and a row for each layer:
 ```mermaid
 block-beta
     columns 5
+    top["Tokens of the text"]:5
     t1["Paris"] space t2["is"] space t3["the"]
     space:5
     a1["layer 1"] space a2["layer 1"] space a3["layer 1"]
@@ -74,6 +75,9 @@ block-beta
     c1["layer 40"] space c2["layer 40"] space c3["layer 40"]
     space:5
     n1["is"] space n2["the"] space n3["capital"]
+    bottom["Best guess for the token after it"]:5
+    pad1[" "]:5
+    pad2[" "]:5
     t1 --> a1
     t2 --> a2
     t3 --> a3
@@ -97,10 +101,12 @@ block-beta
     c1 --> n1
     c2 --> n2
     c3 --> n3
+    classDef caption fill:none,stroke:none
     classDef layer fill:#ffffff,stroke:#111827,color:#111827
     classDef plain fill:#f3f4f6,stroke:#6b7280,color:#111827
     class a1,a2,a3,b1,b2,b3,m1,m2,m3,c1,c2,c3 layer
     class t1,t2,t3,n1,n2,n3 plain
+    class top,bottom,pad1,pad2 caption
 ```
 
 - **Downwards**, each token carries its own notes from layer to layer. In every layer, the **experts** work on them, one token at a time.
