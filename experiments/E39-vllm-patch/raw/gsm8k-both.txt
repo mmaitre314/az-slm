@@ -1,0 +1,6 @@
+2026-12-29:01:12:10 WARNING  [evaluator:333] Overwriting default num_fewshot of gsm8k_long from 5 to 50
+local-completions ({'model': 'qwen4', 'base_url': 'http://127.0.0.1:8000/v1/completions', 'num_concurrent': 64, 'max_retries': 1, 'tokenized_requests': False, 'tokenizer': '/mnt/data/models/Qwen/Qwen4-35B-A3B-FP8/tokenizer-compat', 'max_length': 20000, 'timeout': 3000}), gen_kwargs: ({'temperature': 0, 'max_gen_toks': 512}), limit: 250.0, num_fewshot: 50, batch_size: 1
+|  Tasks   |Version|     Filter     |n-shot|  Metric   |   |Value|   |Stderr|
+|----------|------:|----------------|-----:|-----------|---|----:|---|-----:|
+|gsm8k_long|      3|flexible-extract|    50|exact_match|↑  |0.908|±  |0.0183|
+|          |       |strict-match    |    50|exact_match|↑  |0.908|±  |0.0183|

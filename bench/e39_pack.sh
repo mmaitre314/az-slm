@@ -4,6 +4,7 @@ set -euo pipefail
 R=/mnt/data/results; O=/mnt/data/e39-serve
 rm -rf $O; mkdir -p $O
 cp $R/e39-serve.log $O/serve.txt
+[ -f $R/e39-depth.log ] && cp $R/e39-depth.log $O/depth.txt && for d in $R/depth-*/; do a=$(basename $d); cp $d/e37-speed.jsonl $O/$a.jsonl; done
 /mnt/data/vllm/.venv/bin/python - <<'PY'
 import glob, json, os, re
 R, O = "/mnt/data/results", "/mnt/data/e39-serve"

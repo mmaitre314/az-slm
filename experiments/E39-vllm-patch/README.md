@@ -97,6 +97,30 @@ disturbed. There, patch 1 alone looked up to 13% slower than main; measured prop
 
 @@SERVE@@
 
+**Deep in a long text.** Seconds for one step of 8,000 tokens, with the parts that the patches change:
+
+| earlier tokens | main | search | choice | both patches | search | choice | |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 14.3 | 0.37 | 0.92 | 13.4 | 0.02 | 0.15 | 1.07× |
+| 16,000 | 16.7 | 1.11 | 1.78 | 14.2 | 0.08 | 0.37 | 1.17× |
+| 64,000 | 20.3 | 3.70 | 2.32 | 15.2 | 0.28 | 0.56 | 1.34× |
+| 128,000 | 24.5 | 7.35 | 2.75 | 15.6 | 0.53 | 0.73 | 1.57× |
+| 256,000 | 32.9 | 14.6 | 3.50 | 16.9 | 1.05 | 0.94 | 1.95× |
+| 512,000 | 49.0 | 29.1 | 4.87 | 18.2 | 1.98 | 1.31 | 2.69× |
+| 1,032,000 | 81.2 | 58.6 | 7.46 | 21.1 | 3.96 | 2.04 | **3.85×** |
+
+What these steps add up to for a whole text, in minutes:
+
+| tokens | main | both patches | |
+| ---: | ---: | ---: | ---: |
+| 128,000 | 5.3 | 4.0 | 1.33× |
+| 256,000 | 12.9 | 8.3 | 1.55× |
+| 512,000 | 34.6 | 17.6 | 1.96× |
+| 1,048,000 | 107 | **39.7** | **2.70×** |
+
+**Accuracy.** GSM8K with 50 examples in the prompt: 227 of 250 right (90.8%) with main and with both patches. Each got 7 questions right that the other
+missed. @@AGAIN@@
+
 ## Analysis
 
 **Two things make the search faster, and the run without AMX separates them.** Loading a page once for all tokens that read it gives 2.2

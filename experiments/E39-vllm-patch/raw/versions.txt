@@ -1,0 +1,12 @@
+intel-openmp==2024.2.1
+lm-eval==0.4.12
+numpy==2.4.6
+torch==2.14.0+cpu
+torch-abi-audit==0.0.1
+transformers==5.27.0
+transformers-stream-generator==0.0.5
+triton @ https://github.com/triton-lang/triton-cpu/releases/download/v3.8.0/triton-3.8.0+cpu-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
+Python 3.14.11
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+Model name:                              INTEL(R) XEON(R) PLATINUM 8573C
+BIOS Model name:                         INTEL(R) XEON(R) PLATINUM 8573C None CPU @ 2.3GHz
