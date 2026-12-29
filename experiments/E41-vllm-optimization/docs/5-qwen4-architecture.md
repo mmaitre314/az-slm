@@ -1,8 +1,8 @@
 # The architecture of Qwen4-35B-A3B
 
 How the parts of the model fit together, for a computer scientist who knows roughly what attention and experts are. Sections 1 and 2 give the big
-picture in about ten minutes. Section 3 goes through the parts one by one. Section 4 shows what differs between reading a prompt and writing an
-answer, and section 5 links the parts to the names, sizes and times in your profiles.
+picture in about ten minutes. Section 3 goes through the parts one by one, and section 4 counts their parameters. Section 5 shows what differs between
+reading a prompt and writing an answer, and section 6 links the parts to the names, sizes and times in your profiles.
 
 What makes each part fast or slow is the subject of the [crash course](2-crash-course.md). The facts here come from the model's configuration, its
 reference implementation, and Qwen's report on a larger model with the same parts ([sources](#sources)).
@@ -135,7 +135,7 @@ comes mostly from the experts, and attention takes it to the token that needs it
 
 | | What it is | Lives for | Shared by | Size |
 | --- | --- | --- | --- | --- |
-| **Weights** | what the model learned in training; they never change | as long as vLLM runs | all requests | 58 GB in FP8 |
+| **Weights** (section 4) | what the model learned in training; they never change | as long as vLLM runs | all requests | 58 GB in FP8 |
 | **Notes** | the vectors of the tokens in this step | one step | nobody | 8,192 numbers per token |
 | **Memory of a request** | what attention keeps of the text so far: a **state** of fixed size and a **KV cache** that grows | until the answer is finished | nobody | 63 MB, plus 21 KB per token |
 
@@ -213,8 +213,24 @@ something is multiplied with. The model calculates it from the notes, so it can 
 
 ### 3.1 The entrance: embedding table and n-gram table
 
-The **embedding table** has a row of 2,048 numbers for each of the 248,320 tokens. Getting a row is a lookup without any arithmetic. The row is copied
-four times, because Qwen4 keeps four copies of the notes (section 3.2).
+The **embedding table** has a row of 2,048 numbers for each of the 248,320 tokens. In textbooks, a token is often a *one-hot* vector instead: 248,320
+numbers, all 0 except for a 1 at the token's position. Both come down to the same thing. Multiplying a one-hot vector by the table gives exactly the
+token's row, so programs skip the multiplication and fetch the row:
+
+```text
+             0.2  0.7
+             0.9 -0.3
+[0 0 1 0] ×  0.5  0.1  =  [0.5 0.1]
+            -0.6  0.8
+```
+
+All LLMs do this. The one-hot vector itself would make poor notes, for two reasons:
+
+- **It says nothing about meaning.** All tokens are equally far apart. The rows of the table are learned, and tokens that are used in similar ways get
+  similar rows.
+- **It is far too long.** One square matrix for vectors of that length would have 62 billion numbers, more than the whole model.
+
+Qwen4 copies the row four times, because it keeps four copies of the notes (section 3.2).
 
 The **n-gram table** does the same for pairs and triples of tokens. Texts are full of fixed expressions, such as *New York* or *for example*. Other
 models have to work out what they mean in their first layers ([more on the idea](https://arxiv.org/abs/2601.07372)). Qwen4 looks them up:
@@ -235,9 +251,9 @@ flowchart TD
     class t,g,n plain
 ```
 
-A hash of the last two tokens picks a row in each of eight parts, a hash of the last three in eight more. Each row has 128 numbers, so together they
-are 2,048 again. Different expressions can land on the same row, so a gate first compares the result with the notes. A small convolution adds what was
-found 3, 6 and 9 tokens earlier.
+There are 62 billion possible pairs, too many for a row each. So a hash of the last two tokens picks a row in each of eight parts, and a hash of the
+last three in eight more. Each row has 128 numbers, so together they are 2,048 again. Different expressions can land on the same row, so a gate first
+compares the result with the notes. A small convolution adds what was found 3, 6 and 9 tokens earlier.
 
 This takes 20 GB of memory and hardly any time. In Qwen's tests it raised the average score from 45.4 to 47.9. It comes in layer 2 so that a GPU can
 fetch the rows from the host's memory while it computes layer 1.
@@ -273,7 +289,7 @@ flowchart TD
 This lets the model keep things apart. For instance, one copy could hold something for a much later layer while the others change. In Qwen's tests
 with a model of 25 billion weights, four copies scored 54.7 on average and one copy 50.9, and the training was more stable.
 
-It happens 81 times per step: twice in each layer and once at the end. That's 1% of the weights, but 25% of your prefill time (section 5). Qwen calls
+It happens 81 times per step: twice in each layer and once at the end. That's 1% of the weights, but 25% of your prefill time (section 6). Qwen calls
 it *Gated Residual*.
 
 ### 3.3 Linear attention: a running summary
@@ -405,8 +421,10 @@ for every token, the best 8 are calculated, and their results are added up, weig
 ### 3.7 The exit: output layer
 
 After layer 40, the notes are read one last time. The output layer compares these 2,048 numbers with a learned vector for each of the 248,320 tokens.
-The better they match, the higher the score. Picking the next token from the scores is vLLM's job: always the best one, or a random one of the good
-ones, depending on the temperature.
+The better they match, the higher the score. This is the embedding table's step in reverse, but without its shortcut: the notes aren't one-hot, so all
+0.5 billion multiplications have to be done. In training, the scores are compared with the one-hot vector of the right token.
+
+Picking the next token from the scores is vLLM's job: always the best one, or a random one of the good ones, depending on the temperature.
 
 ### 3.8 What your runs leave out
 
@@ -415,7 +433,71 @@ ones, depending on the temperature.
 - **MTP** is one more layer after the 40th. From the notes and the token just picked, it guesses the token after that one. It's used for speculative
   decoding (crash course, section 11).
 
-## 4. Reading a prompt and writing an answer
+## 4. Parameters: what counts, and how many
+
+A **parameter** is a number that was set by training. Training starts with random numbers. After every batch of text, it nudges them a little, so that
+the right next token gets a higher score. When it ends, they stay fixed. *Weight* is mostly used as another word for it, in this document, too.
+
+Nearly all parameters are entries of matrices, so they are easy to count. A matrix that turns 2,048 numbers into 512 has 2,048 × 512 = 1 million. An
+expert has three matrices of that size, so 3.1 million parameters. Everything that was trained counts, including the embedding table and the output
+layer. This is what is in the *checkpoint*, the files that Qwen publishes (B = billion):
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 320, "nodeSpacing": 20}}}%%
+flowchart TD
+    all["<b>Checkpoint</b><br/>56.8 B"]
+    all --> main["<b>Main model</b><br/>35.0 B"]
+    all --> ng["<b>N-gram table</b><br/>20.5 B"]
+    all --> add["<b>MTP, vision</b><br/>1.3 B"]
+    main --> ex["<b>Experts</b><br/>32.2 B"]
+    main --> rest["<b>Other parts</b><br/>2.8 B"]
+
+    classDef exp fill:#ffedd5,stroke:#ea580c,color:#111827
+    classDef look fill:#ede9fe,stroke:#7c3aed,color:#111827
+    classDef plain fill:#f3f4f6,stroke:#6b7280,color:#111827
+    class ex exp
+    class ng look
+    class all,main,add,rest plain
+```
+
+| Part | Calculation, without a few small vectors | Parameters | Used per token |
+| --- | --- | ---: | ---: |
+| Experts | 40 layers × 256 experts × 3 matrices × 2,048 × 512 | 32.21 B | 1.01 B |
+| Linear attention | 30 layers × 2,048 × 16,384 | 1.01 B | 1.01 B |
+| Embedding table | 248,320 × 2,048 | 0.51 B | 1 row |
+| Output layer | 2,048 × 248,320 | 0.51 B | 0.51 B |
+| Hyper-connections | 81 × 2 matrices × 8,192 × 256 | 0.34 B | 0.34 B |
+| Sparse attention | 10 layers × 2,048 × 13,952 | 0.29 B | 0.29 B |
+| Shared experts | 40 layers × 3 matrices × 2,048 × 512 | 0.13 B | 0.13 B |
+| Routers | 40 layers × 2,048 × 256 | 0.02 B | 0.02 B |
+| Gate of the n-gram table | 2,048 × 10,240 | 0.02 B | 0.02 B |
+| **Main model: "35B" and "A3B"** | | **35.04 B** | **3.32 B** |
+| N-gram table | 16 parts × 10 million rows × 128 | 20.48 B | 16 rows |
+| MTP | one more layer, with 256 experts of its own | 0.86 B | |
+| Vision encoder | 27 layers of its own | 0.45 B | |
+| **Whole checkpoint** | | **56.82 B** | |
+
+The 16,384 and 13,952 are the widths of an attention layer's projections added up: for queries, keys, values, gate and output, and for the index in
+sparse attention.
+
+The whole adds up to exactly the 56,823,261,808 numbers in Qwen's checkpoint. Your runs load the main model and the n-gram table. (The model card
+lists 2B for MTP. It probably includes the embedding table and the output layer there, which MTP shares with the main model.)
+
+**Weights and biases.** In textbooks, a layer calculates `W · x + b`, with the weights in `W` and the biases in `b`. Like many current models, Qwen4
+leaves out the `b` almost everywhere, also in the experts. The main model has only 960 biases, in linear attention, where they shift how fast the
+state forgets.
+
+**What is not a parameter:**
+
+- What the model calculates for a token: notes, keys, queries, values, gates, router scores. These are called *activations*.
+- The memory of a request: the state and the KV cache.
+- What people decided before the training: 40 layers, 256 experts, 8 of them used, 2,048 numbers per copy. These are *hyperparameters*.
+- Fixed formulas: softmax, the rotation in RoPE, the hashes for the n-gram table.
+
+The parameters also give the size in memory. In your checkpoint, the experts and the n-gram table are in FP8, one byte per parameter, and everything
+else in BF16, two bytes. That makes 58 GB.
+
+## 5. Reading a prompt and writing an answer
 
 Both use the same layers and the same weights. They differ in how many columns of the grid are new in a step. Here is one request with 512 tokens in
 and 128 out:
@@ -451,21 +533,21 @@ old columns again, because everything it needs from them is in the memory of the
 | Output layer | only for the last token of a prompt | for every token |
 | Mostly limited by | arithmetic | memory traffic |
 
-## 5. The parts in your profiles
+## 6. The parts in your profiles
 
 One step of each kind, FP8 on 8 cores ([E40](../../E40-int8-experts/README.md)): prefill with 16,384 tokens took 20.9 s, decode with 256 requests 1.1
 s.
 
-| Part | Weights | Used per token | Memory | Prefill | Decode | In the profile |
-| --- | ---: | ---: | ---: | ---: | ---: | --- |
-| Experts, router, shared expert | 32.4 B | 1.15 B | 32.5 GB | 36% | 41% | `_C::qwen_moe_cpu` |
-| Linear attention | 1.01 B | 1.01 B | 2.0 GB | 28% | 34% | `_C::gdn_forward_cpu` (state), `_C::onednn_mm` (projections) |
-| Hyper-connections | 0.34 B | 0.34 B | 0.7 GB | 25% | 9% | `_C::hc_gated_residual_mix_cpu` |
-| Sparse attention | 0.29 B | 0.29 B | 0.6 GB | 6% | 6% | `_C::cpu_attention_with_kv_cache`, `_C::onednn_mm` (projections) |
-| Output layer | 0.51 B | 0.51 B | 1.0 GB | – | 6% | `_C::onednn_mm` |
-| N-gram table | 20.5 B | 2,048 numbers | 20.5 GB | 1% | 1% | `vllm::qwen4_exp_cpu_ple_…` |
-| Embedding table | 0.51 B | 2,048 numbers | 1.0 GB | – | – | |
-| Everything else | | | | 4% | 2% | |
+| Part | Memory | Prefill | Decode | In the profile |
+| --- | ---: | ---: | ---: | --- |
+| Experts, router, shared expert | 32.5 GB | 36% | 41% | `_C::qwen_moe_cpu` |
+| Linear attention | 2.0 GB | 28% | 34% | `_C::gdn_forward_cpu` (state), `_C::onednn_mm` (projections) |
+| Hyper-connections | 0.7 GB | 25% | 9% | `_C::hc_gated_residual_mix_cpu` |
+| Sparse attention | 0.6 GB | 6% | 6% | `_C::cpu_attention_with_kv_cache`, `_C::onednn_mm` (projections) |
+| Output layer | 1.0 GB | – | 6% | `_C::onednn_mm` |
+| N-gram table | 20.5 GB | 1% | 1% | `vllm::qwen4_exp_cpu_ple_…` |
+| Embedding table | 1.0 GB | – | – | |
+| Everything else | | 4% | 2% | |
 
 vLLM reports all projections as one operator, `_C::onednn_mm`. I split its time by the size of the matrices, so those shares are estimates. With texts
 above 2,048 tokens, sparse attention shows up as `_C::paged_mqa_logits_cpu` and `_C::topk_transform_512_cpu` (search) and
@@ -488,7 +570,7 @@ names:
 vLLM does a write and the following read in one operator. That's why the code passes `block_output` and `injection` on to the next part instead of
 adding them at once.
 
-## 6. What's different from a classic transformer
+## 7. What's different from a classic transformer
 
 | Classic (GPT-2, Llama) | Qwen4-35B-A3B | What it brings |
 | --- | --- | --- |
@@ -501,7 +583,7 @@ adding them at once.
 The big picture is the same in both: notes that go through layers, attention that connects the tokens, and a network that works on each token alone.
 So most of sections 1 and 2 also holds for other current language models. What differs is what's inside the blue and the orange boxes.
 
-## 7. Check yourself
+## 8. Check yourself
 
 <details><summary>1. A name was mentioned 1,000 tokens ago. Which parts can still get it for the current token?</summary>
 
@@ -530,10 +612,16 @@ It uses 8 of 256 experts in each layer. That's 320 experts, 1 GB in FP8. Everyth
 A token reads 16 rows of 128 bytes. The rest only takes up space.
 </details>
 
+<details><summary>6. Which of these are parameters: the router's matrix, the router's scores, the state, the 8 in "8 of 256 experts"?</summary>
+
+Only the matrix. The scores are calculated anew for each token, the state is the memory of a request, and the 8 is a decision that Qwen made before
+the training.
+</details>
+
 ## Sources
 
 - [Configuration](https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8/raw/main/config.json) and [model card](https://huggingface.co/Qwen/Qwen4-35B-A3B) of
-  Qwen4-35B-A3B: all sizes.
+  Qwen4-35B-A3B: all sizes. [Hugging Face's API](https://huggingface.co/api/models/Qwen/Qwen4-35B-A3B) gives the exact number of parameters.
 - [Reference implementation](https://github.com/huggingface/transformers/blob/v5.27.1/src/transformers/models/qwen4_exp/modular_qwen4_exp.py) in
   Hugging Face Transformers: what each part calculates, and the number of weights. At about 1,150 lines, it's the shortest complete description of the
   model.
