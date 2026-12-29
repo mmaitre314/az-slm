@@ -123,6 +123,13 @@ missed. @@AGAIN@@
 
 ## Analysis
 
+**All criteria of R65 are met.** The picks are the same in all 603 compared rows, a prompt of 256,000 tokens is read 1.60 times as fast (needed: 1.4), and one of
+1M tokens 2.7 times (needed: 2.5). The last number is calculated from single steps. Reading the whole text with both builds would have taken two and a half
+hours more.
+
+**Writing doesn't get faster or slower** in a way that this test can show: 0.10 s per token with one request, with and without the patches. The search is a tiny part
+of such a step.
+
 **Two things make the search faster, and the run without AMX separates them.** Loading a page once for all tokens that read it gives 2.2
 to 2.5 times the speed. Multiplying with AMX instead of AVX-512 gives another 7 times. Both pay most when several tokens read the same
 page: when a prompt is read, or when many requests ask about one text. When every request writes with its own text, each page is packed for

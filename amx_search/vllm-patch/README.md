@@ -49,7 +49,16 @@ a function of its own.
 
 ## What it brings
 
-@@TABLE@@
+With both changes, Qwen4-35B-A3B FP8 on 8 cores, one request at a time:
+
+| | today | with both changes | |
+| --- | ---: | ---: | ---: |
+| time to the first token of the answer, prompt of 16,000 tokens | 31.5 s | 28.2 s | 1.12× |
+| 128,000 tokens | 325 s | 238 s | 1.36× |
+| 256,000 tokens | 784 s | 489 s | 1.60× |
+| 1M tokens, calculated from single steps on another VM | 107 min | 40 min | 2.7× |
+| each further token | 0.10 s | 0.10 s | the same |
+| GSM8K with 50 examples in the prompt, 250 questions | 90.8% | 90.8% | the same |
 
 ## Weak spots, so that no reviewer surprises you
 
