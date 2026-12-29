@@ -2,13 +2,14 @@
 # E40 chain: the experts of the FP8 checkpoint turned into INT8 while loading, against FP8 as it is. No agent in the loop.
 #   VM 1: deploy.py run VM bench/e40_chain.sh --background e40 -e PARTS="speed"      (E16ds_v6, about 70 minutes)
 #   VM 2: deploy.py run VM bench/e40_chain.sh --background e40 -e PARTS="quality"    (E16ds_v6, about 2.6 hours)
-# Needs bench/ in /opt/azslm/bench and triage/ in /opt/azslm/triage (deploy.py push).
+# Needs bench/ in /opt/azslm/bench and triage/ in /opt/azslm/triage (deploy.py push VM triage --dest /opt/azslm/triage).
 #
 #   speed    E36's harness: prefill, a whole job with as many requests as fit, decode with 256 requests to 1; FP8, then INT8
 #   quality  E35's harness: 5,000 MMLU questions by letter, the 1,319 GSM8K problems, 400 MMLU questions with `low` thinking, the 159 triage
 #            reports, and both versions read the texts that FP8 wrote; FP8, then INT8
 # Every request's own state is in 16 bits, as recommended since E36. TRY=1: only a few questions each, to test the chain.
 set -uo pipefail
+[ -f /opt/azslm/triage/model.py ] || [[ "${PARTS:-quality}" != *quality* ]] || { echo "copy the triage code first: deploy.py push VM triage --dest /opt/azslm/triage"; exit 1; }
 PARTS=${PARTS:-"speed quality"}
 VARIANTS=${VARIANTS:-"fp8 int8"}
 B=/opt/azslm/bench

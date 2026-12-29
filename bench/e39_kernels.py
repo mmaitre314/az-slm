@@ -6,15 +6,26 @@ Every case is one call as vLLM makes it. Qwen4: BF16 keys, 4 queries per token, 
 data in its layout): FP8 keys with a scale each, 64 weighted queries per token, pages of 64 keys, one row of the page table per token.
 """
 import json
+import os
 import statistics
 import sys
 import time
+import types
 
 import torch
 
 library, out_path, repeats = sys.argv[1], sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 5
 torch.ops.load_library(library)
 search, best = torch.ops._C.paged_mqa_logits_cpu, torch.ops._C.topk_transform_512_cpu
+if os.environ.get("AMX_SEARCH_LIB"):  # the add-on of amx_search/ in place of vLLM's kernels
+    vllm = types.ModuleType("vllm")  # all that the add-on needs of vLLM; the real module would load a second library
+    vllm._cpu_ops = types.SimpleNamespace(paged_mqa_logits_cpu=search, topk_transform_512_cpu=best)
+    sys.modules["vllm"] = vllm
+    sys.path.insert(0, "/opt/azslm/amx_search")
+    import amx_search
+
+    amx_search.load()
+    search, best = amx_search.search, amx_search.best
 torch.manual_seed(0)
 kept = {}
 
@@ -39,8 +50,8 @@ def run(name, q, cache, weight, visible, table, page_keys, columns, scaled, fact
     kept[name] = (visible[rows].clone(), [scores[r, : int(visible[r])].clone() for r in rows], raw[rows].clone())
 
 
-def qwen4(name, rows, keys, requests=1, prefill=False):
-    """`rows` tokens; each of the requests has its own pages, and tokens are spread over the requests in order."""
+def qwen4(name, rows, keys, requests=1, prefill=False, mixed=False):
+    """`rows` tokens; each of the requests has its own pages, and tokens are spread over the requests in order. mixed: lengths from almost 0 to `keys`."""
     page_keys = 160
     per_req = -(-keys // page_keys)
     # keys that resemble each other a little, as real ones do: noise around a few directions
@@ -48,6 +59,8 @@ def qwen4(name, rows, keys, requests=1, prefill=False):
     table = torch.randperm(per_req * requests).view(requests, per_req).to(torch.int32)
     q = torch.randn(rows, 4, 128).to(torch.bfloat16)
     visible = (torch.arange(rows) - rows + 1).div(4, rounding_mode="floor").add(keys).clamp(min=0).to(torch.int32) if prefill else torch.full((rows,), keys, dtype=torch.int32)
+    if mixed:
+        visible = (torch.rand(rows) * keys).long().clamp(min=600).to(torch.int32)
     run(name, q, cache, None, visible, table, page_keys, keys, False, 128**-0.5, (torch.arange(rows) % requests).sort().values.to(torch.int32))
 
 
@@ -72,10 +85,14 @@ CASES = {
     "write, 64 requests, 40k each": lambda n: qwen4(n, 64, 10000, requests=64),
     "write, 256 requests, 7k each": lambda n: qwen4(n, 256, 1750, requests=256),
     "write, 64 requests, same 1M": lambda n: qwen4(n, 64, 262144),
+    "write, 64 requests, up to 40k": lambda n: qwen4(n, 64, 10000, requests=64, mixed=True),
+    "write, 256 requests, up to 7k": lambda n: qwen4(n, 256, 1750, requests=256, mixed=True),
+    "write, 8 requests, up to 262k": lambda n: qwen4(n, 8, 65536, requests=8, mixed=True),
     "deepseek, read 32k keys": lambda n: deepseek(n, 128, 32768),
     "deepseek, write, 16 requests, 8k keys": lambda n: deepseek(n, 16, 8192, requests=16),
     "deepseek, write, 1 request, 32k keys": lambda n: deepseek(n, 1, 32768),
 }
 for name, case in CASES.items():
-    case(name)
+    if name.startswith(tuple(os.environ.get("CASES", "").split(","))):  # CASES=write,read: only these
+        case(name)
 torch.save(kept, out_path)
