@@ -105,7 +105,8 @@ E13, E12; 02:37–10:49), `bench-vllm` (westus3) and `bench-ov` (centralus), bot
 | [E37](E37-context-size/) | Context size for Qwen4-35B-A3B FP8: how long the context can be at each batch size, how reading and writing slow down up to 1M tokens, and whether the model still finds facts in such a text (R62); a faster search of the index with AMX (R63) | cx-a, cx-b | orchestrator | **done** (2026-12-28): 2 requests of 1M tokens, 64 of 39,680 or 256 of 7,040 fit at once; reading falls from 546 to 105 tokens/s, 1M tokens cost $2.23 (**$0.87** with the AMX search); writing 16–31% slower with a full cache; single facts found at every length, two facts together 63% at 1M |
 | [E38](E38-vm-speed/) | Why VMs of the same size are not equally fast: the same VM on several hosts, small VMs in eight regions (R64); the AMX search as an add-on for `vllm serve` | hx-a, hx-b, 8 × E4ds_v6 | orchestrator | **done** (2026-12-28): it's the physical host. With AMX, slow hosts run at 2.3 GHz and fast ones at 3.4, at the same price; 8 of 24 placements were fast, 4 of 4 in northcentralus and swedencentral. [amx_search/](../amx_search/) works in the unchanged vLLM image |
 | [E39](E39-vllm-patch/) | The faster search of amx_search/ as two changes to vLLM's source, with tests, timings and PR texts (R65); nothing is sent to vLLM | vp-a, i8-a | orchestrator | **done** (2026-12-29) but for one repeat: both patches together read 256,000 tokens 1.60× as fast and 1M 2.7× (calculated), with the same picks and the same accuracy, and vLLM's tests pass. The complete output of the speed test is lost; vLLM wants it, so it has to run again (2 h, $2.70) before the owner can submit |
-| [E40](E40-int8-experts/) | INT8 experts for Qwen4-35B-A3B, converted by vLLM while it loads the FP8 checkpoint: speed, cost and quality against FP8 (R55) | i8-a, i8-b | orchestrator | **speed done, quality partly** (2026-12-29): whole job $0.52 instead of $0.63/M (−17%), but 1.22 points less on 5,000 MMLU letters, so FP8 stays the default; GSM8K −0.3. INT8's single answers are lost; to repeat: 75 min, $1.70 |
+| [E40](E40-int8-experts/) | INT8 experts for Qwen4-35B-A3B, converted by vLLM while it loads the FP8 checkpoint: speed, cost and quality against FP8 (R55) | i8-a, i8-b | orchestrator | **speed done, quality partly** (2026-12-29): whole job $0.52 instead of $0.63/M (−17%), but 1.22 points less on 5,000 MMLU letters, so FP8 stays the default; GSM8K −0.3. INT8's single answers are lost; to repeat: 75 min, $1.70. Prepared for the same session: INT8 made from the original BF16 file |
+| [E41](E41-vllm-optimization/) | Code review of vLLM's CPU path for Qwen4, with tests and first versions of three changes, in a sandbox with 2 cores; source of E40's tip | – | another chat | **being measured again** (2026-12-29): it had built vLLM with other compiler settings than the releases. Its ideas are in the queue as R55, R61 and R70 to R78; its speedups are provisional |
 
 Status values: planned, queued, running, done, blocked, candidate (only if earlier results warrant it).
 
@@ -226,13 +227,24 @@ Status values: planned, queued, running, done, blocked, candidate (only if earli
 - 2026-12-29 (E40): **FP8 stays the default for Qwen4; INT8 experts are an option for bulk jobs that write text.** One setting makes whole jobs 21% faster, mostly in
   reading, because writing waits for the memory. On 5,000 MMLU letters INT8 lost 1.22 points, more than the 1 point allowed in advance. With GSM8K and with
   `low` thinking the loss was within chance (0.3 and 0.5 points).
-- 2026-12-29 02:15 UTC: **Azure disabled the subscription in the middle of both runs.** Nothing says why, but the offer has a spending limit, so most likely the month's
-  credit was used up. This project's VMs took about $34 of it since 2026-12-23, $20 of that in the last 13 hours. Both VMs stopped within 10 seconds, which wiped
-  `/mnt/data`: E39's complete speed output, patch 2 alone with 128,000 tokens, and INT8's single answers are gone. The totals survived in a watch outside the VMs. Both chains
-  had broken the rule of 2026-10-04 to save after every step; they follow it now. While the subscription is disabled, only reading and deleting work.
-- **To finish E39 and E40** (about 3.3 hours on one E16ds_v6, $4.40), when `python3 scripts/check_azure_access.py` says that the subscription is enabled:
+- 2026-12-29 02:15 UTC: **Azure disabled the subscription in the middle of both runs**, because the month's credit was used up, two days after its renewal on the 27th. Most of it
+  went to a GPU deployment outside this project, which billed by the hour. This project's VMs cost about $34 since 2026-12-23, $20 of that in the last 13 hours. Both VMs
+  stopped within 10 seconds, which wiped `/mnt/data`: E39's complete speed output, patch 2 alone with 128,000 tokens, and INT8's single answers are gone. The totals
+  survived in a watch outside the VMs. Both chains had broken the rule of 2026-10-04 to save after every step; they follow it now. While the subscription is
+  disabled, only reading and deleting work.
+- 2026-12-29: **Azure is paused until the owner says so.** The credit renews on 2027-01-27. Start no VM before the owner's word, even if the subscription is active again.
+- 2026-12-29: **A GPU deployment in Foundry bills by the hour until somebody deletes it**, even if it doesn't work. No watchdog covers it, so whoever starts one also needs a timer
+  that deletes it. The good news: this subscription can get an A100 that way, which all checks of VM quotas had ruled out. By others' numbers it could halve the cost per token (R79).
+- 2026-12-29 (E40): **INT8 made from the original BF16 file is worth one run.** E40 started from the FP8 file, so the weights were rounded twice. Made from the original,
+  the error of the experts' output is 2.6% instead of 5.3%, less than FP8's 4.7% (E41, random weights). The score may still not rise, because the original itself got
+  1.2 points less than FP8 on the same kind of question (E35).
+- 2026-12-29 (E41 against E40): E41 predicted +25% for whole jobs with INT8, and the VM showed +21%; reading +27% and +25%, writing +23% and +11%. The gap comes from FP8, which
+  ran slower in E41's sandbox than the released vLLM does on the VM.
+- **To finish E39 and E40** (about 4.6 hours on one E16ds_v6, $6.10; without INT8 from the original 3.3 hours, $4.40), when the owner has said so and
+  `python3 scripts/check_azure_access.py` says that the subscription is enabled:
   1. `deploy.py start i8-b`, then `deploy.py fetch i8-b /var/lib/azslm/bundle.tar.xz FILE`: FP8's answers from E40, on the VM's permanent disk
      (which costs $0.31 a day again from then on).
-  2. On the same VM, with FP8's files copied from `/var/lib/azslm/results` back to `/mnt/data/results`: `bench/e40_chain.sh` with `PARTS=quality VARIANTS=int8`.
+  2. On the same VM, with FP8's files copied from `/var/lib/azslm/results` back to `/mnt/data/results`: `bench/e40_chain.sh` with `PARTS=quality VARIANTS="int8 int8bf"`.
+     `int8bf` is INT8 made from the original; the version has never run, so try it first with `TRY=1`.
   3. The commands of [the guide](../amx_search/vllm-patch/README.md#how-to-repeat-the-tests) for E39.
   4. Fill in the places marked TO DO in the PR texts and the open rows of E40's quality table, then tear down.

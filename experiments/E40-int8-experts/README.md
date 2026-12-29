@@ -18,8 +18,8 @@ vLLM can turn the experts of the FP8 checkpoint into INT8 while it loads them:
 LLM(..., quantization_config={"moe": "int8_per_channel_weight_only"})
 ```
 
-That's the tip this experiment tests. It came with tests on a small checkpoint of the same layout: the experts ran 2 times as fast, in prefill and in
-decode with 256 or more requests, and the results were right.
+That's the tip this experiment tests. It came from [E41](../E41-vllm-optimization/), with tests on a small checkpoint of the same layout: the experts ran
+2 times as fast, in prefill and in decode with 256 or more requests, and the results were right.
 
 1. How much faster and cheaper does that make whole jobs with the real model?
 2. Do its answers stay as good? This is the open question.
@@ -30,8 +30,9 @@ Read in vLLM's source; the files in question are the same in the pinned image an
 
 - Each expert's weights are unpacked from FP8 and rounded to INT8 with one scale per row. They need one byte per weight, as before.
 - **The inputs are rounded, too**, although the name says "weight only": the CPU kernel for INT8 experts turns the inputs of every expert layer into INT8,
-  with one scale per token. That is why it's fast (AMX multiplies twice as many INT8 numbers per clock cycle as BF16 numbers), and it is the
-  part that could cost quality: if one of a token's 2,048 input values is very large, the others lose precision.
+  with one scale per token. That is why it's fast (AMX multiplies twice as many INT8 numbers per clock cycle as BF16 numbers). I expected it to be the
+  part that costs quality: if one of a token's 2,048 input values is very large, the others lose precision. Published measurements say that it hardly
+  matters ([below](#would-int8-be-better-if-made-from-the-original-file)).
 - The operator that E33 to E37 used (`qwen_moe_cpu`: router, experts and shared expert in one call) takes FP8 or MXFP4 experts only. With INT8 vLLM falls
   back to separate steps for the three. That's what the backlog entry R55 had missed.
 
@@ -125,7 +126,7 @@ FP8 it's one operator; with INT8 I added up the operators that replace it.
 | triage reports misplaced, of 97 | 159 reports | not fetched yet | lost | | |
 | the same most likely next token | 38,796 positions | | lost | | |
 
-**A part of this is lost.** At 02:15 UTC Azure disabled the subscription and stopped the VM, most likely because the monthly credit was used up. INT8 was reading
+**A part of this is lost.** At 02:15 UTC Azure disabled the subscription and stopped the VM, because the monthly credit was used up. INT8 was reading
 the triage reports then, and its single answers were only on the local disk, which was wiped. The totals above come from a copy of the log
 ([`raw/quality-watch.txt`](raw/quality-watch.txt)). FP8's answers are complete on the VM's permanent disk.
 
@@ -161,7 +162,12 @@ time goes into reading: of the 114 seconds saved, about 89 come from the prompts
 **Memory is what limits writing.** Every step has to load nearly all of the 32 GB of expert weights, whether 256 requests share them or one more, and INT8
 weights are as large as FP8 weights. INT8 gets through them at 93 GB/s, FP8 at 70, and the VM's memory delivers at most 131. So even an infinitely fast
 multiplication would only bring 1.9 times. When a prompt is read, each expert gets about 512 tokens per step instead of 8, and loading the weights
-hardly matters. A small checkpoint may fit into the CPU's cache, where loading costs little. That's my guess why the tip saw 2 times for writing, too.
+hardly matters.
+
+**Why the tip saw 2 times for writing, too.** My first guess, a small checkpoint that fits into the CPU's cache, was wrong: E41 measured with all 256 experts in
+full size. Its time for INT8 agrees with this VM: 35 ms per layer on 2 cores would be 350 ms per step here, and I measured 373. Its time for FP8
+doesn't: 67 ms would be 670, and I measured 460 (553 in E36). So FP8 ran slower there than in the released vLLM. That chat has since found that it had
+built vLLM with other compiler settings than the releases, and is measuring again.
 
 **Answers of one letter get worse, long ones hardly (H4 only half right).** I expected at most 1 point less on both large tests. With one letter as the whole
 answer it's 1.22 points less, on GSM8K 0.3. A possible reason: a letter has to be right at the first try, while a written solution or a short thought can
@@ -169,7 +175,7 @@ make up for a small error. The triage reports and H5 are open.
 
 **The loss is no bigger than the one from FP8 to the original BF16 file.** On 2,000 of these questions, BF16 got 73.4% right and FP8 74.6% (E35, p = 0.08), and
 nobody would call the original the worse model. So part of the 1.22 points may be luck of FP8's rounding on this test. Comparing INT8 with BF16 question
-by question would tell, and needs the lost answers, too.
+by question will tell, once the lost answers are repeated.
 
 **The decision, by the rule set in advance: INT8 does not become the default.** The whole job is 17% cheaper, more than the 10% asked for, but the loss on the letters is
 above the limit of 1 point. The rule's other end, "not recommended", needs p < 0.05 on the lost answers. It's likely to be met.
@@ -180,10 +186,50 @@ What to use:
 - **Bulk jobs that write text or think first: INT8 is worth a test on your own data**, for 17% less cost. Of 1,719 such questions it got 6 fewer right, which is
   within chance. A loss of about a point could still be there.
 
+## Would INT8 be better if made from the original file?
+
+A question from the owner, added on 2026-12-29. **Short answer: it should be closer to the original, but a better score doesn't have to follow.** This comes from
+reading and calculating. Nothing here has run on a VM, because Azure is paused.
+
+This experiment started from the FP8 file. So the experts' weights were rounded twice, by Qwen from BF16 to FP8 and by vLLM from FP8 to INT8. The same setting also
+takes the original, `Qwen/Qwen4-35B-A3B`, which is in BF16 (not FP16). Then they are rounded once.
+
+**It should bring INT8 closer to the original, even closer than FP8 is.** E41 tested that with random weights
+([rounding](../E41-vllm-optimization/results/rounding.txt), [small checkpoint](../E41-vllm-optimization/results/real-files.txt)):
+
+| difference from BF16 | FP8 | INT8 from FP8 | INT8 from the original |
+| --- | ---: | ---: | ---: |
+| output of the experts | 4.65% | 5.29% | **2.57%** |
+| the same, if a few of the inputs are 30 times as large | 4.65% | 11.24% | 10.28% |
+| last layer of a small checkpoint in vLLM, 4 prompts | 3.5–11.0% | 3.5–11.1% | **1.8–2.2%** |
+
+The second row is the case in which the better file hardly helps: with a few very large inputs, rounding the inputs causes most of the error, and that stays.
+
+**The real model doesn't seem to be such a case.** Others have published INT8 versions made from the original and compared them with it. I haven't checked their numbers.
+
+- [Beling86](https://huggingface.co/Beling86/Qwen4-35B-A3B-W8A8-INT8) picks the same most likely token as the original at 93.77% of the positions with rounded inputs, and
+  at 93.83% without.
+- [Avesed](https://huggingface.co/Avesed/Qwen4-35B-A3B-INT8-W8A8) got 0.062 with and 0.060 without (KL divergence), and writes that "any small perturbation" of this model costs about 0.06.
+- [Rabinovich](https://huggingface.co/Rabinovich/Qwen4-35B-A3B-W8A8-INT8) is closest to what vLLM would do (all 40 layers, plain rounding). With thinking it got 95.45% on GSM8K against 95.68% for the
+  original, and 80.41% against 80.10% on average over 11 tests.
+
+**A better score doesn't have to follow.** The original itself got fewer letters right than FP8 here (above), and INT8's 73.24% of 5,000 is already about the original's level. A version
+that is closer to the original may well stay at 73 to 74%.
+
+**The test** is prepared as the version `int8bf` in `bench/e40_chain.sh`. It asks the same questions as the others, and `bench/e40_report.py` compares every version with the original's answers from E35, too.
+
+- H6: INT8 from the original gives the same letter as the original more often than INT8 from FP8 does, and more often than FP8's 88.4% (2,000 questions).
+- H7: on the 5,000 letters it gets at least as many right as INT8 from FP8.
+- If H7 holds, it becomes the INT8 version to use. It becomes the default for bulk jobs only if it meets the limits set [above](#hypotheses).
+
+Its n-gram table comes in BF16, too, which takes 37 GiB instead of 18.6. That fits for the quality tests (32 GiB of cache, about 8 GiB to spare), but not for whole jobs with 54 GiB of cache.
+Those would take the table from the FP8 file (R58 in [RESEARCH.md](../RESEARCH.md)). Avesed's file already is such a mixture, 61 GB, but its weights were tuned, not just
+rounded, and I haven't seen it tested on a CPU. The speed should be the same as for INT8 from FP8: same kernel, weights of the same size.
+
 ## Next steps
 
-- Repeat INT8's quality run when the subscription is active again (75 minutes, about $1.70). Together with FP8's saved answers it settles the paired test, the
-  triage reports and H5, and E35's saved answers allow the comparison with BF16. `e35_chain.sh` now saves every 2 minutes, so that a stopped VM can't
-  cost a whole run again.
+- When the owner restarts Azure: repeat INT8's quality run together with INT8 from the original (`PARTS=quality VARIANTS="int8 int8bf"`, 2.6 hours, about $3.50; INT8 from FP8 alone: 75
+  minutes, $1.70). Together with FP8's saved answers that settles the paired test, the triage reports and H5 to H7. `e35_chain.sh` now saves every 2 minutes,
+  so that a stopped VM can't cost a whole run again.
 - 4-bit experts for few requests with long contexts (R70 in [RESEARCH.md](../RESEARCH.md)).
-- With INT8 experts, the hyper-connection kernel is the largest part of reading, 31% of a step (R71).
+- With INT8 experts, the hyper-connection kernel is the largest part of reading, 31% of a step (R71). E41 has a first version of a faster one.

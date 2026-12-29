@@ -214,8 +214,8 @@ Each experiment is a directory `experiments/EXX-<slug>/` with a write-up based o
 [TEMPLATE.md](experiments/TEMPLATE.md) (question, hypotheses, method, measurements, cost per token,
 analysis, threats to validity) and small raw data files. [experiments/README.md](experiments/README.md)
 describes the process, [PLAN.md](experiments/PLAN.md) is the backlog and status board,
-[RESEARCH.md](experiments/RESEARCH.md) holds the capacity checks (no GPU or HBM quota on this
-subscription) and the queue of ideas and candidate experiments, and
+[RESEARCH.md](experiments/RESEARCH.md) holds the capacity checks (no quota for VMs with a GPU or HBM on
+this subscription) and the queue of ideas and candidate experiments, and
 [COST_MODEL.md](experiments/COST_MODEL.md) defines prices, formulas and assumptions.
 
 Snapshot of PLAN.md on 2026-10-04 18:00 UTC (current status is in [PLAN.md](experiments/PLAN.md)):

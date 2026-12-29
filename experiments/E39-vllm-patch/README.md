@@ -107,7 +107,7 @@ Mean time to the first token of the answer in seconds, one request at a time, on
 Compared with patch 1 alone, both patches together are 1.06, 1.14 and 1.15 times as fast. Every further token took 100 to 108 ms, in no order. Each
 combination ran once; only the prompts of 16,000 tokens ran twice with both patches, and took 28.2 and 28.7 s.
 
-**Part of this test is lost.** At 02:15 UTC on 2026-12-29 Azure disabled the subscription and stopped the VM, most likely because the monthly credit was used
+**Part of this test is lost.** At 02:15 UTC on 2026-12-29 Azure disabled the subscription and stopped the VM, because the monthly credit was used
 up. That wiped the local disk with the complete output, while patch 2 was reading its prompts of 128,000 tokens. The numbers above come from log lines that a
 watch outside the VM had copied ([`raw/serve-watch.txt`](raw/serve-watch.txt)). vLLM wants to see the complete output with a pull request.
 

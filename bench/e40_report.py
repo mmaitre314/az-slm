@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""E40: the FP8 checkpoint with INT8 experts against FP8 as it is, from what e40_chain.sh saved. Standard library only.
+"""E40: INT8 experts against the FP8 checkpoint as it is, from what e40_chain.sh saved. Standard library only.
 
-  e40_report.py agree RESULTS_DIR > e40-agree.json      on the VM: both versions read the texts that FP8 wrote
-  e40_report.py tables experiments/E40-int8-experts/raw
+  e40_report.py agree RESULTS_DIR int8 > e40-agree-int8.json      on the VM: both versions read the texts that FP8 wrote
+  e40_report.py tables experiments/E40-int8-experts/raw [int8]
+
+The last argument is the version to compare with FP8: int8 (made from the FP8 file) or int8bf (made from the original BF16 file).
 """
 import glob
 import json
@@ -15,7 +17,8 @@ import sys
 import e35_report as e35
 from e35_report import load, load_json, paired, table
 
-A, B, PRICE = "fp8", "int8", 1.326  # $/h, all-in (COST_MODEL.md)
+A, B, PRICE = "fp8", sys.argv[3] if len(sys.argv) > 3 else "int8", 1.326  # $/h, all-in (COST_MODEL.md)
+E35 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "experiments", "E35-qwen4-bf16-high", "raw")
 
 
 def speed(raw):
@@ -79,7 +82,22 @@ def quality(raw):
         if "letter2" in items[t] and "letter" in items[t]:
             first, second = (dict(zip(items[t][s]["ids"], items[t][s]["answer"])) for s in ("letter", "letter2"))
             print(f"{t}: {sum(first[i] != a for i, a in second.items())} of {len(second)} letters change when the same questions run in another order")
-    print("\n### Both read the texts that FP8 wrote\n\n" + json.dumps(load_json(f"{raw}/e40-agree.json"), indent=1) + "\n")
+    print("\n### Both read the texts that FP8 wrote\n\n" + json.dumps(load_json(f"{raw}/e40-agree-{B}.json"), indent=1) + "\n")
+
+
+def original(raw):
+    """Which version is closest to the original BF16 file? Its answers to 2,000 of the letter questions are from E35."""
+    letters = lambda f: next(({i: (a, p, a == ref) for i, a, p, ref in zip(r["ids"], r["answer"], r["p_right"], r["reference"])} for r in load(f) if r["step"] == "letter"), {})  # noqa: E731
+    bf16, out = letters(f"{E35}/e35-items-bf16.jsonl"), []
+    for t in ("fp8", "int8", "int8bf"):
+        mine = letters(f"{raw}/e35-items-{t}.jsonl")
+        ids = bf16.keys() & mine.keys()
+        if ids:
+            d = [abs(mine[i][1] - bf16[i][1]) for i in ids if mine[i][1] is not None and bf16[i][1] is not None]
+            diff, win, lose, p = paired({i: int(mine[i][2]) for i in ids}, {i: int(bf16[i][2]) for i in ids})
+            out.append([t, len(ids), f"{100 * statistics.fmean(mine[i][0] == bf16[i][0] for i in ids):.1f}%", f"{statistics.fmean(d):.1f}", diff, f"{lose} / {win}", f"{p:.3f}"])
+    print("### Against the original's letters (E35)\n")
+    table(["version", "questions", "the same letter", "probability of the right letter moves by, points", "score - original's, points", "only original / only version right", "p"], out)
 
 
 def triage(raw):
@@ -107,7 +125,7 @@ def main():
     if what == "agree":
         print(json.dumps(e35.compare(folder, A, B)))
         return
-    for part in (speed, profiles, quality, triage):
+    for part in (speed, profiles, quality, original, triage):
         try:
             part(folder)
         except (KeyError, FileNotFoundError, TypeError) as e:  # a part that isn't there yet
