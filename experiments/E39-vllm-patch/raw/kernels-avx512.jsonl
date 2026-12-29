@@ -1,0 +1,56 @@
+{"build":"base","isa":"AVX512_CORE_BF16","round":1,"case":"read 16k","first_ms":87.008,"search_all":[86.738,80.681,81.301,80.698,80.67],"best_all":[107.465,107.008,107.083,107.864,107.134]}
+{"build":"base","isa":"AVX512_CORE_BF16","round":1,"case":"read 131k","first_ms":93.859,"search_all":[93.333,92.271,92.081,91.905,91.855],"best_all":[31.141,31.053,30.503,30.629,30.589]}
+{"build":"base","isa":"AVX512_CORE_BF16","round":1,"case":"read 1M","first_ms":100.473,"search_all":[100.248,93.751,93.8,93.739,94.207],"best_all":[12.376,11.003,10.894,12.976,11.532]}
+{"build":"base","isa":"AVX512_CORE_BF16","round":1,"case":"write, 1 request, 1M","first_ms":1.01,"search_all":[0.956,0.809,0.753,0.758,0.791],"best_all":[0.683,0.681,0.673,0.684,0.701]}
+{"build":"base","isa":"AVX512_CORE_BF16","round":1,"case":"write, 1 request, 16k","first_ms":0.038,"search_all":[0.02,0.018,0.018,0.02,0.018],"best_all":[0.105,0.101,0.107,0.101,0.096]}
+{"build":"base","isa":"AVX512_CORE_BF16","round":1,"case":"write, 64 requests, 40k each","first_ms":3.404,"search_all":[3.173,2.594,1.941,1.864,1.854],"best_all":[1.221,1.274,1.232,1.235,1.271]}
+{"build":"base","isa":"AVX512_CORE_BF16","round":1,"case":"write, 256 requests, 7k each","first_ms":2.343,"search_all":[2.322,1.592,1.353,1.35,1.372],"best_all":[2.286,2.271,2.276,2.303,2.284]}
+{"build":"base","isa":"AVX512_CORE_BF16","round":1,"case":"write, 64 requests, same 1M","first_ms":53.926,"search_all":[46.926,47.066,47.087,46.986,46.906],"best_all":[6.576,6.157,5.431,5.32,6.557]}
+{"build":"base","isa":"AVX512_CORE_BF16","round":1,"case":"write, 64 requests, up to 40k","first_ms":2.347,"search_all":[2.287,1.606,1.363,1.32,1.325],"best_all":[1.033,1.029,1.019,1.02,1.013]}
+{"build":"base","isa":"AVX512_CORE_BF16","round":1,"case":"write, 256 requests, up to 7k","first_ms":1.515,"search_all":[1.436,0.92,0.777,0.755,0.768],"best_all":[1.514,1.504,1.528,1.5,1.492]}
+{"build":"base","isa":"AVX512_CORE_BF16","round":1,"case":"write, 8 requests, up to 262k","first_ms":2.643,"search_all":[2.674,1.734,1.397,1.397,1.399],"best_all":[0.324,0.31,0.307,0.295,0.295]}
+{"build":"base","isa":"AVX512_CORE_BF16","round":1,"case":"deepseek, read 32k keys","first_ms":717.879,"search_all":[718.188,717.648,716.517,716.834,718.239],"best_all":[3.17,3.156,3.155,3.147,3.165]}
+{"build":"base","isa":"AVX512_CORE_BF16","round":1,"case":"deepseek, write, 16 requests, 8k keys","first_ms":22.503,"search_all":[22.474,22.451,22.438,22.443,22.449],"best_all":[0.259,0.253,0.244,0.244,0.24]}
+{"build":"base","isa":"AVX512_CORE_BF16","round":1,"case":"deepseek, write, 1 request, 32k keys","first_ms":5.709,"search_all":[5.633,5.618,5.617,5.592,5.629],"best_all":[0.201,0.193,0.19,0.188,0.187]}
+{"build":"both","isa":"AVX512_CORE_BF16","round":1,"case":"read 16k","first_ms":46.4,"search_all":[44.958,34.343,33.236,32.945,32.9],"best_all":[28.751,28.843,28.921,29.114,28.9]}
+{"build":"both","isa":"AVX512_CORE_BF16","round":1,"case":"read 131k","first_ms":47.043,"search_all":[47.207,41.828,41.944,41.813,41.804],"best_all":[8.783,8.763,8.753,8.737,8.783]}
+{"build":"both","isa":"AVX512_CORE_BF16","round":1,"case":"read 1M","first_ms":41.417,"search_all":[51.29,41.492,42.253,41.627,41.963],"best_all":[3.409,2.889,3.657,3.203,3.343]}
+{"build":"both","isa":"AVX512_CORE_BF16","round":1,"case":"write, 1 request, 1M","first_ms":1.638,"search_all":[1.212,1.001,0.999,0.971,0.939],"best_all":[0.186,0.16,0.16,0.138,0.148]}
+{"build":"both","isa":"AVX512_CORE_BF16","round":1,"case":"write, 1 request, 16k","first_ms":0.053,"search_all":[0.028,0.028,0.027,0.026,0.026],"best_all":[0.024,0.017,0.012,0.009,0.009]}
+{"build":"both","isa":"AVX512_CORE_BF16","round":1,"case":"write, 64 requests, 40k each","first_ms":3.708,"search_all":[3.607,2.926,2.403,2.399,2.431],"best_all":[0.39,0.384,0.369,0.373,0.363]}
+{"build":"both","isa":"AVX512_CORE_BF16","round":1,"case":"write, 256 requests, 7k each","first_ms":2.406,"search_all":[2.442,1.769,1.583,1.585,1.57],"best_all":[0.593,0.562,0.556,0.561,0.592]}
+{"build":"both","isa":"AVX512_CORE_BF16","round":1,"case":"write, 64 requests, same 1M","first_ms":26.368,"search_all":[21.273,21.178,21.136,21.134,21.115],"best_all":[1.516,1.526,1.517,1.512,1.506]}
+{"build":"both","isa":"AVX512_CORE_BF16","round":1,"case":"write, 64 requests, up to 40k","first_ms":2.152,"search_all":[1.996,1.459,1.36,1.354,1.299],"best_all":[0.34,0.329,0.313,0.313,0.322]}
+{"build":"both","isa":"AVX512_CORE_BF16","round":1,"case":"write, 256 requests, up to 7k","first_ms":1.584,"search_all":[1.449,1.101,1.016,1.005,0.998],"best_all":[0.365,0.35,0.349,0.337,0.336]}
+{"build":"both","isa":"AVX512_CORE_BF16","round":1,"case":"write, 8 requests, up to 262k","first_ms":2.029,"search_all":[1.9,1.398,1.361,1.245,1.326],"best_all":[0.11,0.095,0.099,0.082,0.087]}
+{"build":"both","isa":"AVX512_CORE_BF16","round":1,"case":"deepseek, read 32k keys","first_ms":81.38,"search_all":[83.967,81.153,81.254,81.076,81.312],"best_all":[3.123,3.11,3.135,3.12,3.151]}
+{"build":"both","isa":"AVX512_CORE_BF16","round":1,"case":"deepseek, write, 16 requests, 8k keys","first_ms":3.315,"search_all":[3.215,3.176,3.197,3.179,3.178],"best_all":[0.248,0.246,0.252,0.237,0.257]}
+{"build":"both","isa":"AVX512_CORE_BF16","round":1,"case":"deepseek, write, 1 request, 32k keys","first_ms":0.918,"search_all":[0.796,0.815,0.793,0.792,0.791],"best_all":[0.197,0.192,0.187,0.182,0.182]}
+{"build":"base","isa":"AVX512_CORE_BF16","round":2,"case":"read 16k","first_ms":87.048,"search_all":[86.746,80.71,81.065,80.695,80.605],"best_all":[107.27,106.994,107.126,106.762,106.868]}
+{"build":"base","isa":"AVX512_CORE_BF16","round":2,"case":"read 131k","first_ms":94.309,"search_all":[93.528,92.06,92.817,92.278,92.177],"best_all":[31.108,30.756,30.195,30.941,31.147]}
+{"build":"base","isa":"AVX512_CORE_BF16","round":2,"case":"read 1M","first_ms":100.523,"search_all":[100.252,94.322,93.856,93.844,94.066],"best_all":[12.091,11.869,13.027,11.996,12.974]}
+{"build":"base","isa":"AVX512_CORE_BF16","round":2,"case":"write, 1 request, 1M","first_ms":1.014,"search_all":[0.945,0.791,0.779,0.769,0.771],"best_all":[0.653,0.654,0.617,0.647,0.62]}
+{"build":"base","isa":"AVX512_CORE_BF16","round":2,"case":"write, 1 request, 16k","first_ms":0.036,"search_all":[0.019,0.022,0.018,0.018,0.018],"best_all":[0.116,0.099,0.096,0.094,0.092]}
+{"build":"base","isa":"AVX512_CORE_BF16","round":2,"case":"write, 64 requests, 40k each","first_ms":3.278,"search_all":[3.207,2.633,2.009,1.911,1.885],"best_all":[1.266,1.248,1.236,1.237,1.241]}
+{"build":"base","isa":"AVX512_CORE_BF16","round":2,"case":"write, 256 requests, 7k each","first_ms":2.337,"search_all":[2.295,1.599,1.386,1.356,1.385],"best_all":[2.29,2.28,2.284,2.267,2.285]}
+{"build":"base","isa":"AVX512_CORE_BF16","round":2,"case":"write, 64 requests, same 1M","first_ms":53.597,"search_all":[46.914,47.042,47.543,46.918,47.038],"best_all":[6.543,6.066,5.691,5.315,5.373]}
+{"build":"base","isa":"AVX512_CORE_BF16","round":2,"case":"write, 64 requests, up to 40k","first_ms":2.361,"search_all":[2.278,1.63,1.362,1.335,1.327],"best_all":[1.019,1.013,1.015,1.008,1.015]}
+{"build":"base","isa":"AVX512_CORE_BF16","round":2,"case":"write, 256 requests, up to 7k","first_ms":1.527,"search_all":[1.464,0.926,0.772,0.743,0.761],"best_all":[1.554,1.496,1.494,1.499,1.501]}
+{"build":"base","isa":"AVX512_CORE_BF16","round":2,"case":"write, 8 requests, up to 262k","first_ms":2.625,"search_all":[2.674,1.73,1.4,1.394,1.39],"best_all":[0.357,0.344,0.336,0.322,0.32]}
+{"build":"base","isa":"AVX512_CORE_BF16","round":2,"case":"deepseek, read 32k keys","first_ms":718.181,"search_all":[718.617,717.346,716.83,717.378,717.713],"best_all":[3.178,3.139,3.181,3.151,3.144]}
+{"build":"base","isa":"AVX512_CORE_BF16","round":2,"case":"deepseek, write, 16 requests, 8k keys","first_ms":22.493,"search_all":[22.412,22.417,22.489,22.512,22.395],"best_all":[0.267,0.249,0.246,0.241,0.239]}
+{"build":"base","isa":"AVX512_CORE_BF16","round":2,"case":"deepseek, write, 1 request, 32k keys","first_ms":5.676,"search_all":[5.633,5.606,5.631,5.638,5.6],"best_all":[0.194,0.199,0.195,0.195,0.187]}
+{"build":"both","isa":"AVX512_CORE_BF16","round":2,"case":"read 16k","first_ms":46.256,"search_all":[45.15,36.349,33.465,32.777,32.915],"best_all":[28.79,28.954,28.94,28.881,28.962]}
+{"build":"both","isa":"AVX512_CORE_BF16","round":2,"case":"read 131k","first_ms":47.103,"search_all":[47.182,41.764,41.731,41.631,41.699],"best_all":[8.794,8.705,8.753,8.718,8.9]}
+{"build":"both","isa":"AVX512_CORE_BF16","round":2,"case":"read 1M","first_ms":41.058,"search_all":[51.303,41.169,41.904,41.165,41.758],"best_all":[3.403,2.882,3.354,2.989,3.299]}
+{"build":"both","isa":"AVX512_CORE_BF16","round":2,"case":"write, 1 request, 1M","first_ms":1.587,"search_all":[1.122,0.948,0.903,0.892,0.908],"best_all":[0.188,0.177,0.158,0.142,0.135]}
+{"build":"both","isa":"AVX512_CORE_BF16","round":2,"case":"write, 1 request, 16k","first_ms":0.055,"search_all":[0.03,0.028,0.028,0.028,0.028],"best_all":[0.019,0.012,0.011,0.01,0.01]}
+{"build":"both","isa":"AVX512_CORE_BF16","round":2,"case":"write, 64 requests, 40k each","first_ms":3.621,"search_all":[3.582,2.506,2.183,2.152,2.163],"best_all":[0.387,0.372,0.376,0.352,0.365]}
+{"build":"both","isa":"AVX512_CORE_BF16","round":2,"case":"write, 256 requests, 7k each","first_ms":2.504,"search_all":[2.346,1.724,1.568,1.562,1.567],"best_all":[0.574,0.574,0.556,0.571,0.556]}
+{"build":"both","isa":"AVX512_CORE_BF16","round":2,"case":"write, 64 requests, same 1M","first_ms":26.36,"search_all":[21.152,20.94,20.854,21.387,20.82],"best_all":[1.495,1.426,1.502,1.445,1.46]}
+{"build":"both","isa":"AVX512_CORE_BF16","round":2,"case":"write, 64 requests, up to 40k","first_ms":2.107,"search_all":[1.977,1.397,1.247,1.223,1.204],"best_all":[0.329,0.328,0.308,0.301,0.3]}
+{"build":"both","isa":"AVX512_CORE_BF16","round":2,"case":"write, 256 requests, up to 7k","first_ms":1.682,"search_all":[1.497,1.114,1.007,0.993,0.982],"best_all":[0.362,0.352,0.353,0.335,0.33]}
+{"build":"both","isa":"AVX512_CORE_BF16","round":2,"case":"write, 8 requests, up to 262k","first_ms":1.94,"search_all":[1.905,1.321,1.227,1.171,1.208],"best_all":[0.119,0.092,0.093,0.088,0.074]}
+{"build":"both","isa":"AVX512_CORE_BF16","round":2,"case":"deepseek, read 32k keys","first_ms":82.111,"search_all":[84.573,81.713,81.801,81.734,82.318],"best_all":[3.128,3.092,3.115,3.096,3.113]}
+{"build":"both","isa":"AVX512_CORE_BF16","round":2,"case":"deepseek, write, 16 requests, 8k keys","first_ms":3.358,"search_all":[3.231,3.227,3.206,3.196,3.225],"best_all":[0.243,0.245,0.24,0.249,0.239]}
+{"build":"both","isa":"AVX512_CORE_BF16","round":2,"case":"deepseek, write, 1 request, 32k keys","first_ms":0.94,"search_all":[0.802,0.797,0.796,0.795,0.818],"best_all":[0.195,0.188,0.184,0.183,0.179]}

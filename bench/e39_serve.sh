@@ -1,6 +1,7 @@
 #!/bin/bash
 # E39: `vllm serve` + `vllm bench serve` with different builds of the kernels.   deploy.py run VM bench/e39_serve.sh --background serve -e ARMS="base search both"
-# Prompts of random tokens, one at a time: 4 of 16,000 tokens (128 tokens of output) and 3 of 128,000 (32 of output). Then, for the arms in GSM, GSM8K
+# Prompts of random tokens, one at a time: 4 of 16,000 tokens (128 tokens of output), 2 of 128,000 and one of 256,000 (32 of output; the last one not
+# for topk, whose share is small there). Before that, for the arms in GSM, GSM8K
 # with 50 examples in the prompt (about 10,000 tokens, so that the sparse attention has to choose), 250 questions, 64 at a time; one question first, so
 # that the examples are in the prefix cache. LONG=1: also one prompt of 1,000,000 tokens.
 set -uo pipefail
@@ -37,7 +38,7 @@ for arm in ${ARMS:-both base search topk}; do
   if ! curl -sf -m 5 http://127.0.0.1:8000/health > /dev/null; then log "$arm: FAILED: $(grep -iE 'error|exception' $R/e39-server-$arm.log | tail -n 2 | cut -c1-300)"; kill $server; wait $server; continue; fi
   log "$arm: ready"
   case " ${GSM-both base} " in *" $arm "*) gsm8k $arm 1; gsm8k $arm 250;; esac
-  [ -z "${ONLY_LONG:-}" ] && { bench $arm 16000 128 4; bench $arm 128000 32 3; }
+  [ -z "${ONLY_LONG:-}" ] && { bench $arm 16000 128 4; bench $arm 128000 32 2; [ $arm = topk ] || bench $arm 256000 32 1; }
   [ -n "${LONG:-}${ONLY_LONG:-}" ] && bench $arm 1000000 16 1
   kill $server; wait $server 2>/dev/null; sleep 3
 done

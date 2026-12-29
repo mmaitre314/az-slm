@@ -1,0 +1,393 @@
+diff --git a/csrc/cpu/sgl-kernels/paged_mqa_logits.cpp b/csrc/cpu/sgl-kernels/paged_mqa_logits.cpp
+index 4e1c3b25..3fd1c6b0 100644
+--- a/csrc/cpu/sgl-kernels/paged_mqa_logits.cpp
++++ b/csrc/cpu/sgl-kernels/paged_mqa_logits.cpp
+@@ -16,8 +16,8 @@
+ //  - `block_size` is a runtime argument instead of hardcoded `kBlockSize = 64`.
+ //  - `q_fp8`/`weight` drop the redundant `S_q=1` dimension (`[batch, heads,
+ //    128]`/`[batch, heads]`); `weight` is fp32-only and optional.
+-//  - Tiles columns by 32 so each K token is loaded/dequantized once across all
+-//    heads and 4-head queries stay register-resident across the tile.
++//  - Packs a page of K tokens for brgemm and scores it against all consecutive
++//    rows that read it, instead of scoring one row at a time.
+ 
+ #include <algorithm>
+ #include <limits>
+@@ -25,7 +25,9 @@
+ #include <type_traits>
+ 
+ #include "common.h"
++#include "gemm.h"
+ #include "vec.h"
++#include "vec_pack.h"
+ 
+ #if !defined(CPU_CAPABILITY_AVX512)
+ static_assert(false,
+@@ -40,146 +42,152 @@ namespace {
+ constexpr int64_t kIndexHeadDim = 128;
+ constexpr int64_t kIndexHeadDimWithScaleBytes = 132;
+ 
++// Queries per brgemm call: keeps the dot products in L1.
++constexpr int64_t kCallQueries = 64;
++// Most queries to score per packed page: keeps them in L2.
++constexpr int64_t kGroupQueries = 2048;
++constexpr int64_t kMinTasksPerThread = 8;
++
++// Pack a page of K tokens from [block_size, 128] to VNNI layout
++// [64, block_size, 2].
+ template <typename scalar_t>
+-inline void load_128_as_bf16(const scalar_t* ptr, __m512bh out[4]) {
++inline void pack_page(at::BFloat16* __restrict__ dst,
++                      const scalar_t* __restrict__ page, int64_t block_size) {
+   if constexpr (std::is_same_v<scalar_t, at::BFloat16>) {
+-    for (int i = 0; i < 4; ++i) {
+-      out[i] = (__m512bh)_mm512_loadu_si512(ptr + i * 32);
+-    }
++    pack_vnni(dst, page, block_size, kIndexHeadDim, kIndexHeadDim, block_size);
+   } else {
+-    for (int i = 0; i < 4; ++i) {
+-      out[i] = CVT_FP8_TO_BF16(
+-          _mm256_loadu_si256(reinterpret_cast<const __m256i*>(ptr + i * 32)));
++    alignas(64) at::BFloat16 keys[16 * kIndexHeadDim];
++    for (int64_t k = 0; k < block_size; k += 16) {
++      const int64_t num_keys = std::min<int64_t>(16, block_size - k);
++      for (int64_t i = 0; i < num_keys * kIndexHeadDim; i += 32) {
++        const __m256i fp8 = _mm256_loadu_si256(
++            reinterpret_cast<const __m256i*>(page + k * kIndexHeadDim + i));
++        _mm512_store_si512(keys + i, (__m512i)CVT_FP8_TO_BF16(fp8));
++      }
++      pack_vnni(dst + k * 2, keys, num_keys, kIndexHeadDim, kIndexHeadDim,
++                block_size);
+     }
+   }
+ }
+ 
+-inline float dot_bf16_128(const __m512bh k[4], const __m512bh q[4]) {
+-  __m512 acc0 = _mm512_dpbf16_ps(_mm512_setzero_ps(), k[0], q[0]);
+-  __m512 acc1 = _mm512_dpbf16_ps(_mm512_setzero_ps(), k[1], q[1]);
+-  acc0 = _mm512_dpbf16_ps(acc0, k[2], q[2]);
+-  acc1 = _mm512_dpbf16_ps(acc1, k[3], q[3]);
+-  return _mm512_reduce_add_ps(_mm512_add_ps(acc0, acc1));
+-}
+-
+-template <typename scalar_t, typename page_t, bool HasWeight, bool HasScale>
+-inline void score_col_tile(const scalar_t* __restrict__ q_row,
+-                           int64_t q_head_stride,
+-                           const scalar_t* __restrict__ cache_ptr,
+-                           int64_t page_stride, const float* __restrict__ w_row,
+-                           const page_t* __restrict__ pt_row,
+-                           float* __restrict__ out_row, int64_t num_heads,
+-                           int64_t num_pages, int64_t pages_per_req,
+-                           int64_t block_size, int64_t col_start,
+-                           int64_t active_end, float score_scale) {
+-  const int64_t scale_offset_bytes = block_size * kIndexHeadDim;
+-  const float neg_inf = -std::numeric_limits<float>::infinity();
+-
+-  __m512bh q_regs[4][4];
+-  float w_regs[4];
+-  const bool hoist_q = (num_heads == 4);
+-  if (hoist_q) {
+-    for (int h = 0; h < 4; ++h) {
+-      load_128_as_bf16(q_row + h * q_head_stride, q_regs[h]);
+-      w_regs[h] = HasWeight ? w_row[h] : 1.0f;
+-    }
+-  }
+-
+-  auto page_block = [&](int64_t lp) -> const scalar_t* {
+-    if (lp >= pages_per_req) {
+-      return nullptr;
+-    }
+-    const int64_t phys_page = static_cast<int64_t>(pt_row[lp]);
+-    return (phys_page >= 0 && phys_page < num_pages)
+-               ? (cache_ptr + phys_page * page_stride)
+-               : nullptr;
+-  };
+-  int64_t logical_page = col_start / block_size;
+-  int64_t page_offset = col_start % block_size;
+-  const scalar_t* block = page_block(logical_page);
+-
+-  for (int64_t col = col_start; col < active_end; ++col) {
+-    if (block != nullptr) {
+-      __m512bh k[4];
+-      load_128_as_bf16(block + page_offset * kIndexHeadDim, k);
+-
+-      float s = 0.0f;
+-      if (hoist_q) {
+-        for (int h = 0; h < 4; ++h) {
+-          const float dot = std::max(dot_bf16_128(k, q_regs[h]), 0.0f);
+-          s += HasWeight ? dot * w_regs[h] : dot;
+-        }
+-      } else {
+-        for (int64_t h = 0; h < num_heads; ++h) {
+-          __m512bh q[4];
+-          load_128_as_bf16(q_row + h * q_head_stride, q);
+-          const float dot = std::max(dot_bf16_128(k, q), 0.0f);
+-          s += HasWeight ? dot * w_row[h] : dot;
+-        }
+-      }
+-
+-      if constexpr (HasScale) {
+-        const float* scale_ptr = reinterpret_cast<const float*>(
+-            reinterpret_cast<const uint8_t*>(block) + scale_offset_bytes);
+-        out_row[col] = s * scale_ptr[page_offset] * score_scale;
+-      } else {
+-        out_row[col] = s * score_scale;
+-      }
+-    } else {
+-      out_row[col] = neg_inf;
++// out[k] = sum_h(relu(dots[h][k]) * weight[h]) * key_scale[k] * score_scale
++template <bool HasWeight, bool HasScale>
++inline void reduce_heads(float* __restrict__ out,
++                         const float* __restrict__ dots, int64_t ld_dots,
++                         const float* __restrict__ weight,
++                         const float* __restrict__ key_scale, float score_scale,
++                         int64_t num_heads, int64_t num_keys) {
++  using Vec = at::vec::Vectorized<float>;
++  for (int64_t k = 0; k < num_keys; k += Vec::size()) {
++    const int64_t size = std::min<int64_t>(Vec::size(), num_keys - k);
++    Vec score(0.0f);
++    for (int64_t h = 0; h < num_heads; ++h) {
++      const Vec dot = at::vec::clamp_min(
++          Vec::loadu(dots + h * ld_dots + k, size), Vec(0.0f));
++      score =
++          HasWeight ? at::vec::fmadd(dot, Vec(weight[h]), score) : score + dot;
+     }
+-
+-    if (++page_offset == block_size) {
+-      page_offset = 0;
+-      block = page_block(++logical_page);
++    if constexpr (HasScale) {
++      score = score * Vec::loadu(key_scale + k, size);
+     }
++    (score * Vec(score_scale)).store(out + k, size);
+   }
+ }
+ 
+ template <typename scalar_t, typename seq_t, typename page_t, bool HasWeight,
+           bool HasScale>
+ void paged_mqa_logits_cpu_impl(
+-    const scalar_t* __restrict__ q_ptr, int64_t q_row_stride,
+-    int64_t q_head_stride, const scalar_t* __restrict__ cache_ptr,
+-    int64_t page_stride, const float* __restrict__ weight_ptr,
+-    const seq_t* __restrict__ seq_ptr, const page_t* __restrict__ page_ptr,
+-    int64_t pt_req_stride, const int32_t* __restrict__ row_req_ptr,
+-    float* __restrict__ out_ptr, int64_t batch_size, int64_t num_heads,
+-    int64_t num_pages, int64_t num_reqs, int64_t pages_per_req,
+-    int64_t block_size, int64_t max_seq_len, float score_scale) {
+-  constexpr int64_t kColTile = 32;
+-  const int64_t num_col_tiles = (max_seq_len + kColTile - 1) / kColTile;
+-  const float neg_inf = -std::numeric_limits<float>::infinity();
++    const at::BFloat16* __restrict__ q_ptr,
++    const scalar_t* __restrict__ cache_ptr, int64_t page_stride,
++    const float* __restrict__ weight_ptr, const seq_t* __restrict__ seq_ptr,
++    const page_t* __restrict__ page_ptr, int64_t pt_req_stride,
++    const int32_t* __restrict__ row_req_ptr, float* __restrict__ out_ptr,
++    int64_t batch_size, int64_t num_heads, int64_t num_pages, int64_t num_reqs,
++    int64_t pages_per_req, int64_t block_size, int64_t max_seq_len,
++    float score_scale) {
++  const int64_t num_logical_pages = div_up(max_seq_len, block_size);
++  const int64_t rows_per_call = std::max<int64_t>(1, kCallQueries / num_heads);
++  const int64_t rows_per_group =
++      std::clamp<int64_t>(batch_size * num_logical_pages /
++                              (kMinTasksPerThread * at::get_num_threads()),
++                          1, std::max<int64_t>(1, kGroupQueries / num_heads));
++  const int64_t num_groups = div_up(batch_size, rows_per_group);
++
++#pragma omp parallel
++  {
++    at::Tensor packed_buffer =
++        at::empty({block_size, kIndexHeadDim}, at::kBFloat16);
++    at::Tensor dots_buffer =
++        at::empty({rows_per_call * num_heads, block_size}, at::kFloat);
++    at::BFloat16* packed = packed_buffer.data_ptr<at::BFloat16>();
++    float* dots = dots_buffer.data_ptr<float>();
++
++    // Rows see different numbers of pages: deal the pages out in turn.
++#pragma omp for collapse(2) schedule(static, 1)
++    for (int64_t group = 0; group < num_groups; ++group) {
++      for (int64_t logical_page = 0; logical_page < num_logical_pages;
++           ++logical_page) {
++        const int64_t col_start = logical_page * block_size;
++        auto num_visible = [&](int64_t row) {
++          const int64_t seq_len = std::min<int64_t>(seq_ptr[row], max_seq_len);
++          return std::clamp<int64_t>(seq_len - col_start, 0, block_size);
++        };
++        auto find_page = [&](int64_t row) -> const scalar_t* {
++          const int64_t req = row_req_ptr != nullptr ? row_req_ptr[row] : row;
++          if (num_visible(row) == 0 || req < 0 || req >= num_reqs ||
++              logical_page >= pages_per_req) {
++            return nullptr;
++          }
++          const int64_t phys_page =
++              page_ptr[req * pt_req_stride + logical_page];
++          return phys_page >= 0 && phys_page < num_pages
++                     ? cache_ptr + phys_page * page_stride
++                     : nullptr;
++        };
+ 
+-  at::parallel_for(
+-      0, batch_size * num_col_tiles, 1, [&](int64_t begin, int64_t end) {
+-        int64_t b{0}, tile{0};
+-        data_index_init(begin, b, batch_size, tile, num_col_tiles);
+-        for (int64_t idx = begin; idx < end; ++idx) {
+-          const int64_t col_start = tile * kColTile;
+-          const int64_t seq_len = static_cast<int64_t>(seq_ptr[b]);
+-          if (col_start < seq_len) {
+-            const int64_t active_end =
+-                std::min(std::min(col_start + kColTile, max_seq_len), seq_len);
+-            const int64_t req = row_req_ptr != nullptr
+-                                    ? static_cast<int64_t>(row_req_ptr[b])
+-                                    : b;
+-            float* out_row = out_ptr + b * max_seq_len;
+-            if (req < 0 || req >= num_reqs) {
+-              std::fill(out_row + col_start, out_row + active_end, neg_inf);
+-            } else {
+-              score_col_tile<scalar_t, page_t, HasWeight, HasScale>(
+-                  q_ptr + b * q_row_stride, q_head_stride, cache_ptr,
+-                  page_stride,
+-                  HasWeight ? (weight_ptr + b * num_heads) : nullptr,
+-                  page_ptr + req * pt_req_stride, out_row, num_heads, num_pages,
+-                  pages_per_req, block_size, col_start, active_end,
+-                  score_scale);
++        const scalar_t* packed_page = nullptr;
++        const int64_t group_end =
++            std::min((group + 1) * rows_per_group, batch_size);
++        int64_t row_end;
++        for (int64_t row = group * rows_per_group; row < group_end;
++             row = row_end) {
++          // Consecutive rows that read the same page share a brgemm call.
++          const scalar_t* page = find_page(row);
++          const int64_t call_end = std::min(row + rows_per_call, group_end);
++          row_end = row + 1;
++          while (row_end < call_end && find_page(row_end) == page) {
++            ++row_end;
++          }
++
++          if (page == nullptr) {
++            for (int64_t r = row; r < row_end; ++r) {
++              std::fill_n(out_ptr + r * max_seq_len + col_start, num_visible(r),
++                          -std::numeric_limits<float>::infinity());
+             }
++            continue;
++          }
++          if (page != packed_page) {
++            pack_page(packed, page, block_size);
++            packed_page = page;
++          }
++          at::native::cpublas::brgemm(
++              (row_end - row) * num_heads, block_size, kIndexHeadDim,
++              kIndexHeadDim, block_size, block_size, /* add_C */ false,
++              q_ptr + row * num_heads * kIndexHeadDim, packed, dots);
++          const float* key_scale =
++              reinterpret_cast<const float*>(page + block_size * kIndexHeadDim);
++          for (int64_t r = row; r < row_end; ++r) {
++            reduce_heads<HasWeight, HasScale>(
++                out_ptr + r * max_seq_len + col_start,
++                dots + (r - row) * num_heads * block_size, block_size,
++                HasWeight ? weight_ptr + r * num_heads : nullptr, key_scale,
++                score_scale, num_heads, num_visible(r));
+           }
+-          data_index_step(b, batch_size, tile, num_col_tiles);
+         }
+-      });
++      }
++    }
++    at::native::cpublas::brgemm_release();
++  }
+ }
+ 
+ template <typename scalar_t, typename seq_t, typename page_t>
+@@ -190,7 +198,7 @@ void dispatch_weight_scale(const at::Tensor& q, const at::Tensor& kvcache,
+                            const int32_t* row_req_ptr, at::Tensor& logits,
+                            int64_t block_size, int64_t max_seq_len,
+                            float score_scale) {
+-  const auto* q_ptr = reinterpret_cast<const scalar_t*>(q.const_data_ptr());
++  const at::Tensor q_bf16 = q.to(at::kBFloat16).contiguous();
+   const auto* cache_ptr =
+       reinterpret_cast<const scalar_t*>(kvcache.const_data_ptr());
+   const auto* seq_ptr = seq_lens.const_data_ptr<seq_t>();
+@@ -199,7 +207,7 @@ void dispatch_weight_scale(const at::Tensor& q, const at::Tensor& kvcache,
+   const bool has_weight = (weight_ptr != nullptr);
+   AT_DISPATCH_BOOL2(has_weight, kHasWeight, has_k_scale, kHasScale, [&] {
+     paged_mqa_logits_cpu_impl<scalar_t, seq_t, page_t, kHasWeight, kHasScale>(
+-        q_ptr, q.stride(0), q.stride(1), cache_ptr, kvcache.stride(0),
++        q_bf16.const_data_ptr<at::BFloat16>(), cache_ptr, kvcache.stride(0),
+         weight_ptr, seq_ptr, page_ptr, page_table.stride(0), row_req_ptr,
+         out_ptr, q.size(0), q.size(1), kvcache.size(0), page_table.size(0),
+         page_table.size(1), block_size, max_seq_len, score_scale);
+@@ -257,7 +265,7 @@ at::Tensor paged_mqa_logits_cpu(at::Tensor& q, at::Tensor& kvcache,
+                                 const std::optional<at::Tensor>& token_to_req) {
+   const auto st = q.scalar_type();
+   const bool is_bf16 = (st == at::kBFloat16);
+-  TORCH_CHECK(q.dim() == 3 && q.size(2) == kIndexHeadDim &&
++  TORCH_CHECK(q.dim() == 3 && q.size(1) > 0 && q.size(2) == kIndexHeadDim &&
+                   (st == at::kFloat8_e4m3fn || is_bf16) && q.stride(2) == 1,
+               "paged_mqa_logits_cpu: q must be a 3D float8_e4m3fn or bfloat16 "
+               "tensor [batch, heads, 128] contiguous in head_dim");
+diff --git a/tests/kernels/test_deepseek_v4_cpu_kernels.py b/tests/kernels/test_deepseek_v4_cpu_kernels.py
+index d5b945a3..16ed773f 100644
+--- a/tests/kernels/test_deepseek_v4_cpu_kernels.py
++++ b/tests/kernels/test_deepseek_v4_cpu_kernels.py
+@@ -1175,8 +1175,8 @@ def _paged_mqa_logits_page_layout(
+ 
+ 
+ @pytest.mark.parametrize("block_size", [64, 256])
+-def test_paged_mqa_logits_cpu_matches_eager(block_size: int):
+-    num_heads = 4
++@pytest.mark.parametrize("num_heads", [4, 64])
++def test_paged_mqa_logits_cpu_matches_eager(block_size: int, num_heads: int):
+     seq_lens = [1, block_size + 7, 3 * block_size]
+     n_pages, buf_width = _paged_mqa_logits_page_layout(block_size, seq_lens)
+     pages = torch.zeros((n_pages, buf_width), dtype=torch.uint8)
+diff --git a/tests/kernels/test_qwen4_exp_cpu_kernels.py b/tests/kernels/test_qwen4_exp_cpu_kernels.py
+index abfcc537..0291509f 100644
+--- a/tests/kernels/test_qwen4_exp_cpu_kernels.py
++++ b/tests/kernels/test_qwen4_exp_cpu_kernels.py
+@@ -989,6 +989,47 @@ def test_qsa_select_paged_blocks_cpu_parity(indexer_dtype: torch.dtype) -> None:
+         )
+ 
+ 
++@requires_amx_qsa
++@pytest.mark.parametrize(
++    "indexer_dtype",
++    [torch.bfloat16, torch.float8_e4m3fn],
++    ids=["bf16", "fp8"],
++)
++def test_paged_mqa_logits_cpu_prefill_rows_share_pages(
++    indexer_dtype: torch.dtype,
++) -> None:
++    """Prefill rows of two requests with a common first page match a dense
++    matmul, for every number of visible blocks."""
++    torch.manual_seed(13)
++    page_size, num_heads, head_dim = 72, 4, 128
++    page_table = torch.tensor([[2, 0, 4], [2, 3, 1]], dtype=torch.int32)
++    max_blocks = page_table.shape[1] * page_size
++    visible = (torch.arange(4 * max_blocks, dtype=torch.int32) + 1) // 4
++    token_to_req = torch.arange(2, dtype=torch.int32).repeat_interleave(len(visible))
++    k_cache = torch.randn(5, page_size * head_dim).to(indexer_dtype)
++    q = torch.randn(len(token_to_req), num_heads, head_dim).to(indexer_dtype)
++
++    logits = cpu_ops.paged_mqa_logits_cpu(
++        q,
++        k_cache,
++        None,
++        visible.repeat(2),
++        page_table,
++        page_size,
++        max_blocks,
++        has_k_scale=False,
++        score_scale=1.0 / math.sqrt(head_dim),
++        token_to_req=token_to_req,
++    )
++
++    seen = torch.arange(max_blocks) < visible.unsqueeze(1)
++    for req, pages in enumerate(page_table.long()):
++        rows = token_to_req == req
++        keys = k_cache.float()[pages].view(-1, head_dim)
++        expected = (q[rows].float() @ keys.T).relu().sum(1) / math.sqrt(head_dim)
++        torch.testing.assert_close(logits[rows][seen], expected[seen])
++
++
+ @requires_amx_qsa
+ @pytest.mark.parametrize("group_size", [8, 12], ids=["qwen4_g8", "qwen38_g12"])
+ @pytest.mark.parametrize("seq_len", [64, 2049], ids=lambda n: f"seq{n}")

@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""E39: tables for the README and the PR texts from experiments/E39-vllm-patch/raw.
+
+    python3 bench/e39_report.py kernels RAW_DIR        one call of each kernel, main and patched
+    python3 bench/e39_report.py serve RAW_DIR          `vllm bench serve`: time to first token, time per token, same texts?
+"""
+import glob
+import json
+import os
+import statistics
+import sys
+
+NAMES = {
+    "read 16k": "reading, 8,192 tokens × 4,096 keys (16,000 tokens of context)",
+    "read 131k": "reading, 1,024 × 32,768 (131,000)",
+    "read 1M": "reading, 128 × 262,144 (1M)",
+    "write, 1 request, 1M": "writing, 1 request with 1M tokens",
+    "write, 1 request, 16k": "writing, 1 request with 16,000",
+    "write, 64 requests, 40k each": "writing, 64 requests with 40,000 each",
+    "write, 256 requests, 7k each": "writing, 256 requests with 7,000 each",
+    "write, 64 requests, same 1M": "writing, 64 requests about the same 1M",
+    "write, 64 requests, up to 40k": "writing, 64 requests of mixed length, up to 40,000",
+    "write, 256 requests, up to 7k": "writing, 256 requests of mixed length, up to 7,000",
+    "write, 8 requests, up to 262k": "writing, 8 requests of mixed length, up to 262,000",
+    "deepseek, read 32k keys": "DeepSeek V4 layout, reading, 128 × 32,768",
+    "deepseek, write, 16 requests, 8k keys": "DeepSeek V4 layout, writing, 16 requests",
+    "deepseek, write, 1 request, 32k keys": "DeepSeek V4 layout, writing, 1 request",
+}
+
+
+def rows(path):
+    return [json.loads(line) for line in open(path)]
+
+
+def ms(values):
+    m = statistics.median(values)
+    return f"{m:.0f}" if m >= 100 else f"{m:.1f}" if m >= 10 else f"{m:.2f}"
+
+
+def kernels(raw):
+    for isa, new in (("amx", ("search", "both")), ("avx512", ("both",))):
+        data = rows(f"{raw}/kernels-{isa}.jsonl")
+        print(f"\n{isa}: milliseconds per call, median (fastest to slowest); the first call of each process isn't counted\n")
+        print("| case | search, main | patch 1 | | top-512, main | patch 2 | |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: |")
+        for case, name in NAMES.items():
+            cells = []
+            for what, old_builds, new_builds in (("search_all", ("base",), new), ("best_all", ("base",) + (("search",) if isa == "amx" else ()), ("both",))):
+                old = [v for r in data if r["case"] == case and r["build"] in old_builds for v in r[what][1:]]
+                now = [v for r in data if r["case"] == case and r["build"] in new_builds for v in r[what][1:]]
+                cells += [f"{ms(old)} ({ms([min(old)])}–{ms([max(old)])})", f"{ms(now)} ({ms([min(now)])}–{ms([max(now)])})",
+                          f"{statistics.median(old) / statistics.median(now):.1f}×"]
+            print(f"| {name} | " + " | ".join(cells) + " |")
+    for f in sorted(glob.glob(f"{raw}/same-*.jsonl")):
+        r = rows(f)
+        print(f"\n{os.path.basename(f)}: the same picks in {sum(x['rows with the same picks'] for x in r)} of {sum(x['rows'] for x in r)} rows; scores differ by at most",
+              max(x["largest difference of a score, relative to the row's largest"] for x in r), "of the row's largest; other order in:", [x["case"] for x in r if not x["same order"]])
+
+
+def serve(raw):
+    runs = {}
+    for f in glob.glob(f"{raw}/e39-*-*.json"):
+        arm, length = os.path.basename(f)[4:-5].rsplit("-", 1)
+        runs[int(length), arm] = json.load(open(f))
+    for length in sorted({k[0] for k in runs}):
+        base = runs.get((length, "base"))
+        print(f"\nprompts of {length:,} random tokens, one at a time\n")
+        print("| build | requests | first token: mean, s | each, s | | per further token, ms | whole run, s | same texts as main |\n| --- | ---: | ---: | --- | ---: | ---: | ---: | --- |")
+        for arm in ("base", "search", "topk", "both"):
+            r = runs.get((length, arm))
+            if not r:
+                continue
+            first = r["ttfts"]
+            texts = "" if base is None or arm == "base" or "generated_texts" not in r else f"{sum(a == b for a, b in zip(r['generated_texts'], base['generated_texts']))} of {len(first)}"
+            gain = f"{statistics.mean(base['ttfts']) / statistics.mean(first):.2f}×" if base else ""
+            print(f"| {arm} | {r['completed']} | {statistics.mean(first):.1f} | {', '.join(f'{x:.1f}' for x in first)} | {gain} | {r['mean_tpot_ms']:.1f} | {r['duration']:.0f} | {texts} |")
+
+
+if __name__ == "__main__":
+    {"kernels": kernels, "serve": serve}[sys.argv[1]](sys.argv[2])

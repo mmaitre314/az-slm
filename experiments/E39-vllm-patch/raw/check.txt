@@ -1,0 +1,23 @@
+00:11:53 start
+base (_C 17e7560341aa, tree ): 131 passed, 8 warnings in 46.21s
+ csrc/cpu/sgl-kernels/topk.cpp               | 189 ++++++++++++++++------------
+ tests/kernels/test_qwen4_exp_cpu_kernels.py |  23 +++-
+ 2 files changed, 128 insertions(+), 84 deletions(-)
+topk.so 95a28876f834, built in 2 s
+topk (_C 95a28876f834, tree  2 files changed, 128 insertions(+), 84 deletions(-)): 133 passed, 8 warnings in 45.56s
+ csrc/cpu/sgl-kernels/paged_mqa_logits.cpp     | 260 +++++++++++++-------------
+ tests/kernels/test_deepseek_v4_cpu_kernels.py |   4 +-
+ tests/kernels/test_qwen4_exp_cpu_kernels.py   |  41 ++++
+ 3 files changed, 177 insertions(+), 128 deletions(-)
+search.so 8eaf0659b3cb, built in 16 s
+search (_C 8eaf0659b3cb, tree  3 files changed, 177 insertions(+), 128 deletions(-)): 135 passed, 8 warnings in 46.37s
+ csrc/cpu/sgl-kernels/paged_mqa_logits.cpp     | 260 +++++++++++++-------------
+ csrc/cpu/sgl-kernels/topk.cpp                 | 189 +++++++++++--------
+ tests/kernels/test_deepseek_v4_cpu_kernels.py |   4 +-
+ tests/kernels/test_qwen4_exp_cpu_kernels.py   |  64 ++++++-
+ 4 files changed, 305 insertions(+), 212 deletions(-)
+both.so b0c56b44e8ec, built in 2 s
+both (_C b0c56b44e8ec, tree  4 files changed, 305 insertions(+), 212 deletions(-)): 137 passed, 8 warnings in 46.57s
+base (_C 17e7560341aa, tree  4 files changed, 305 insertions(+), 212 deletions(-)): 137 passed, 8 warnings in 46.99s
+00:16:45 timing
+00:18:15 end

@@ -1,0 +1,14 @@
+{"case": "read 16k", "rows": 64, "largest difference of a score, relative to the row's largest": 2.5e-07, "rows with the same picks": 64, "picks that differ": 0, "same order": true}
+{"case": "read 131k", "rows": 64, "largest difference of a score, relative to the row's largest": 2.5e-07, "rows with the same picks": 64, "picks that differ": 0, "same order": true}
+{"case": "read 1M", "rows": 64, "largest difference of a score, relative to the row's largest": 2.3e-07, "rows with the same picks": 64, "picks that differ": 0, "same order": true}
+{"case": "write, 1 request, 1M", "rows": 1, "largest difference of a score, relative to the row's largest": 1.9e-07, "rows with the same picks": 1, "picks that differ": 0, "same order": true}
+{"case": "write, 1 request, 16k", "rows": 1, "largest difference of a score, relative to the row's largest": 1.7e-07, "rows with the same picks": 1, "picks that differ": 0, "same order": true}
+{"case": "write, 64 requests, 40k each", "rows": 64, "largest difference of a score, relative to the row's largest": 2.6e-07, "rows with the same picks": 64, "picks that differ": 0, "same order": true}
+{"case": "write, 256 requests, 7k each", "rows": 64, "largest difference of a score, relative to the row's largest": 2e-07, "rows with the same picks": 64, "picks that differ": 0, "same order": true}
+{"case": "write, 64 requests, same 1M", "rows": 64, "largest difference of a score, relative to the row's largest": 2.9e-07, "rows with the same picks": 64, "picks that differ": 0, "same order": true}
+{"case": "write, 64 requests, up to 40k", "rows": 64, "largest difference of a score, relative to the row's largest": 2.6e-07, "rows with the same picks": 64, "picks that differ": 0, "same order": true}
+{"case": "write, 256 requests, up to 7k", "rows": 64, "largest difference of a score, relative to the row's largest": 2.3e-07, "rows with the same picks": 64, "picks that differ": 0, "same order": true}
+{"case": "write, 8 requests, up to 262k", "rows": 8, "largest difference of a score, relative to the row's largest": 2.3e-07, "rows with the same picks": 8, "picks that differ": 0, "same order": true}
+{"case": "deepseek, read 32k keys", "rows": 64, "largest difference of a score, relative to the row's largest": 2.5e-07, "rows with the same picks": 64, "picks that differ": 0, "same order": false}
+{"case": "deepseek, write, 16 requests, 8k keys", "rows": 16, "largest difference of a score, relative to the row's largest": 1.8e-07, "rows with the same picks": 16, "picks that differ": 0, "same order": false}
+{"case": "deepseek, write, 1 request, 32k keys", "rows": 1, "largest difference of a score, relative to the row's largest": 1.4e-07, "rows with the same picks": 1, "picks that differ": 0, "same order": true}

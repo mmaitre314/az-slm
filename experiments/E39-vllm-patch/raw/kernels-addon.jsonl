@@ -1,0 +1,66 @@
+{"build":"now","isa":"amx","round":1,"case":"read 16k","first_ms":20.79,"search_all":[20.797,6.338,6.326,6.324,6.354],"best_all":[57.127,57.384,57.282,57.056,57.183]}
+{"build":"now","isa":"amx","round":1,"case":"read 131k","first_ms":5.789,"search_all":[5.759,4.601,4.532,4.46,4.482],"best_all":[14.996,14.838,14.859,14.822,14.833]}
+{"build":"now","isa":"amx","round":1,"case":"read 1M","first_ms":6.231,"search_all":[4.915,5.977,5.053,5.898,5.27],"best_all":[3.417,3.721,3.519,3.641,3.482]}
+{"build":"now","isa":"amx","round":1,"case":"write, 1 request, 1M","first_ms":1.306,"search_all":[1.205,0.961,0.847,0.853,0.85],"best_all":[0.236,0.198,0.206,0.198,0.189]}
+{"build":"now","isa":"amx","round":1,"case":"write, 1 request, 16k","first_ms":0.049,"search_all":[0.028,0.026,0.027,0.025,0.027],"best_all":[0.061,0.056,0.054,0.053,0.05]}
+{"build":"now","isa":"amx","round":1,"case":"write, 64 requests, 40k each","first_ms":3.209,"search_all":[3.219,2.512,1.997,1.953,1.952],"best_all":[0.718,0.695,0.665,0.676,0.69]}
+{"build":"now","isa":"amx","round":1,"case":"write, 256 requests, 7k each","first_ms":2.812,"search_all":[2.64,1.677,1.423,1.465,1.434],"best_all":[1.362,1.339,1.328,1.336,1.351]}
+{"build":"now","isa":"amx","round":1,"case":"write, 64 requests, same 1M","first_ms":2.667,"search_all":[2.72,2.594,2.337,2.227,2.198],"best_all":[1.889,1.775,1.803,1.701,1.757]}
+{"build":"now","isa":"amx","round":1,"case":"write, 64 requests, up to 40k","first_ms":3.138,"search_all":[3.058,2.312,1.883,1.795,1.756],"best_all":[0.607,0.594,0.561,0.563,0.575]}
+{"build":"now","isa":"amx","round":1,"case":"write, 256 requests, up to 7k","first_ms":2.371,"search_all":[2.202,1.636,1.407,1.365,1.398],"best_all":[1.034,1.014,1.025,1.0,0.989]}
+{"build":"now","isa":"amx","round":1,"case":"write, 8 requests, up to 262k","first_ms":2.514,"search_all":[2.457,1.812,1.51,1.455,1.458],"best_all":[0.183,0.155,0.153,0.154,0.149]}
+{"build":"tile","isa":"amx","round":1,"case":"read 16k","first_ms":69.129,"search_all":[68.933,5.756,5.733,5.753,5.754],"best_all":[57.487,57.341,57.407,57.445,57.343]}
+{"build":"tile","isa":"amx","round":1,"case":"read 131k","first_ms":14.433,"search_all":[14.255,5.616,5.862,5.624,5.747],"best_all":[15.087,15.109,15.081,15.076,15.066]}
+{"build":"tile","isa":"amx","round":1,"case":"read 1M","first_ms":7.115,"search_all":[5.232,6.845,5.357,6.762,5.451],"best_all":[3.357,3.767,3.364,3.759,3.377]}
+{"build":"tile","isa":"amx","round":1,"case":"write, 1 request, 1M","first_ms":1.193,"search_all":[1.137,0.956,0.887,0.88,0.878],"best_all":[0.242,0.203,0.191,0.187,0.185]}
+{"build":"tile","isa":"amx","round":1,"case":"write, 1 request, 16k","first_ms":0.054,"search_all":[0.033,0.029,0.028,0.03,0.027],"best_all":[0.055,0.047,0.053,0.038,0.039]}
+{"build":"tile","isa":"amx","round":1,"case":"write, 64 requests, 40k each","first_ms":3.409,"search_all":[3.361,2.763,2.247,2.147,2.13],"best_all":[0.737,0.699,0.687,0.677,0.666]}
+{"build":"tile","isa":"amx","round":1,"case":"write, 256 requests, 7k each","first_ms":2.807,"search_all":[2.538,1.806,1.521,1.506,1.532],"best_all":[1.428,1.39,1.35,1.332,1.342]}
+{"build":"tile","isa":"amx","round":1,"case":"write, 64 requests, same 1M","first_ms":3.754,"search_all":[4.046,3.399,3.541,3.07,3.333],"best_all":[1.901,1.758,1.792,1.697,1.757]}
+{"build":"tile","isa":"amx","round":1,"case":"write, 64 requests, up to 40k","first_ms":1.912,"search_all":[1.835,1.379,1.26,1.229,1.212],"best_all":[0.602,0.586,0.572,0.561,0.561]}
+{"build":"tile","isa":"amx","round":1,"case":"write, 256 requests, up to 7k","first_ms":1.561,"search_all":[1.507,1.178,0.968,0.947,0.954],"best_all":[1.048,1.02,1.003,0.987,1.031]}
+{"build":"tile","isa":"amx","round":1,"case":"write, 8 requests, up to 262k","first_ms":1.879,"search_all":[1.794,1.294,1.237,1.177,1.17],"best_all":[0.179,0.158,0.15,0.145,0.148]}
+{"build":"page","isa":"amx","round":1,"case":"read 16k","first_ms":37.582,"search_all":[37.378,5.337,5.388,5.382,5.356],"best_all":[57.339,57.262,57.106,57.02,57.27]}
+{"build":"page","isa":"amx","round":1,"case":"read 131k","first_ms":9.728,"search_all":[9.603,4.733,4.782,4.72,4.726],"best_all":[14.959,14.969,14.981,14.929,14.961]}
+{"build":"page","isa":"amx","round":1,"case":"read 1M","first_ms":6.436,"search_all":[4.829,6.158,5.155,6.296,5.12],"best_all":[3.35,3.703,3.46,3.71,3.459]}
+{"build":"page","isa":"amx","round":1,"case":"write, 1 request, 1M","first_ms":1.129,"search_all":[1.087,0.88,0.836,0.813,0.8],"best_all":[0.231,0.2,0.199,0.185,0.19]}
+{"build":"page","isa":"amx","round":1,"case":"write, 1 request, 16k","first_ms":0.053,"search_all":[0.027,0.025,0.023,0.022,0.032],"best_all":[0.056,0.049,0.047,0.043,0.041]}
+{"build":"page","isa":"amx","round":1,"case":"write, 64 requests, 40k each","first_ms":3.167,"search_all":[3.175,2.441,1.984,1.998,1.94],"best_all":[0.722,0.69,0.684,0.667,0.675]}
+{"build":"page","isa":"amx","round":1,"case":"write, 256 requests, 7k each","first_ms":3.285,"search_all":[3.223,2.312,1.936,1.901,1.91],"best_all":[1.379,1.329,1.34,1.338,1.329]}
+{"build":"page","isa":"amx","round":1,"case":"write, 64 requests, same 1M","first_ms":3.248,"search_all":[3.581,3.067,3.091,2.79,2.905],"best_all":[1.905,1.797,1.851,1.731,1.805]}
+{"build":"page","isa":"amx","round":1,"case":"write, 64 requests, up to 40k","first_ms":1.904,"search_all":[1.863,1.402,1.109,1.1,1.138],"best_all":[0.591,0.564,0.567,0.554,0.55]}
+{"build":"page","isa":"amx","round":1,"case":"write, 256 requests, up to 7k","first_ms":2.099,"search_all":[2.006,1.44,1.231,1.246,1.235],"best_all":[1.029,1.074,1.019,1.011,0.993]}
+{"build":"page","isa":"amx","round":1,"case":"write, 8 requests, up to 262k","first_ms":1.765,"search_all":[1.717,1.21,1.049,1.092,1.045],"best_all":[0.178,0.16,0.147,0.146,0.141]}
+{"build":"now","isa":"amx","round":1,"case":"read 16k","first_ms":20.549,"search_all":[20.685,6.528,6.467,6.434,6.471],"best_all":[57.242,57.322,57.35,57.185,57.568]}
+{"build":"now","isa":"amx","round":1,"case":"read 131k","first_ms":9.656,"search_all":[5.983,4.533,4.526,4.543,4.55],"best_all":[14.943,14.808,14.897,14.893,14.81]}
+{"build":"now","isa":"amx","round":1,"case":"read 1M","first_ms":6.331,"search_all":[4.889,6.121,5.027,5.987,5.162],"best_all":[3.347,3.712,3.393,3.714,3.471]}
+{"build":"now","isa":"amx","round":1,"case":"write, 1 request, 1M","first_ms":1.373,"search_all":[1.246,0.936,0.838,0.833,0.835],"best_all":[0.241,0.2,0.193,0.182,0.181]}
+{"build":"now","isa":"amx","round":1,"case":"write, 1 request, 16k","first_ms":0.06,"search_all":[0.034,0.027,0.024,0.024,0.024],"best_all":[0.058,0.048,0.046,0.04,0.035]}
+{"build":"now","isa":"amx","round":1,"case":"write, 64 requests, 40k each","first_ms":3.637,"search_all":[3.471,2.39,1.988,1.968,1.985],"best_all":[0.711,0.683,0.676,0.666,0.675]}
+{"build":"now","isa":"amx","round":1,"case":"write, 256 requests, 7k each","first_ms":2.35,"search_all":[2.662,1.704,1.443,1.431,1.433],"best_all":[1.361,1.35,1.369,1.323,1.358]}
+{"build":"now","isa":"amx","round":1,"case":"write, 64 requests, same 1M","first_ms":2.693,"search_all":[6.342,6.304,2.556,2.464,2.405],"best_all":[1.949,1.951,1.934,1.898,1.863]}
+{"build":"now","isa":"amx","round":1,"case":"write, 64 requests, up to 40k","first_ms":3.068,"search_all":[2.992,2.216,1.829,1.771,1.761],"best_all":[0.609,0.598,0.558,0.556,0.56]}
+{"build":"now","isa":"amx","round":1,"case":"write, 256 requests, up to 7k","first_ms":2.277,"search_all":[2.207,1.602,1.443,1.412,1.595],"best_all":[1.018,1.018,0.998,1.059,1.035]}
+{"build":"now","isa":"amx","round":1,"case":"write, 8 requests, up to 262k","first_ms":2.624,"search_all":[2.529,1.793,1.508,1.483,1.468],"best_all":[0.186,0.159,0.149,0.144,0.14]}
+{"build":"tile","isa":"amx","round":1,"case":"read 16k","first_ms":71.756,"search_all":[70.736,5.915,5.917,5.925,5.911],"best_all":[57.63,57.282,57.366,57.373,57.45]}
+{"build":"tile","isa":"amx","round":1,"case":"read 131k","first_ms":14.79,"search_all":[14.745,5.558,5.721,5.548,5.607],"best_all":[15.235,15.005,15.083,15.154,15.242]}
+{"build":"tile","isa":"amx","round":1,"case":"read 1M","first_ms":7.023,"search_all":[5.116,6.749,5.215,6.586,5.38],"best_all":[3.361,3.796,3.425,3.728,3.485]}
+{"build":"tile","isa":"amx","round":1,"case":"write, 1 request, 1M","first_ms":1.151,"search_all":[1.112,0.94,0.913,0.892,0.876],"best_all":[0.235,0.2,0.194,0.193,0.202]}
+{"build":"tile","isa":"amx","round":1,"case":"write, 1 request, 16k","first_ms":0.057,"search_all":[0.031,0.027,0.027,0.026,0.031],"best_all":[0.059,0.057,0.056,0.056,0.043]}
+{"build":"tile","isa":"amx","round":1,"case":"write, 64 requests, 40k each","first_ms":3.451,"search_all":[3.382,2.656,2.185,2.129,2.145],"best_all":[0.727,0.696,0.713,0.685,0.682]}
+{"build":"tile","isa":"amx","round":1,"case":"write, 256 requests, 7k each","first_ms":2.444,"search_all":[2.408,1.772,1.527,1.524,1.573],"best_all":[1.382,1.364,1.326,1.338,1.347]}
+{"build":"tile","isa":"amx","round":1,"case":"write, 64 requests, same 1M","first_ms":3.852,"search_all":[4.106,3.57,3.615,3.196,3.455],"best_all":[1.914,1.863,1.858,1.782,1.827]}
+{"build":"tile","isa":"amx","round":1,"case":"write, 64 requests, up to 40k","first_ms":1.93,"search_all":[1.828,1.357,1.256,1.208,1.179],"best_all":[0.6,0.581,0.572,0.564,0.573]}
+{"build":"tile","isa":"amx","round":1,"case":"write, 256 requests, up to 7k","first_ms":1.579,"search_all":[1.508,1.111,1.006,0.971,0.968],"best_all":[1.045,1.034,1.024,1.021,1.005]}
+{"build":"tile","isa":"amx","round":1,"case":"write, 8 requests, up to 262k","first_ms":1.853,"search_all":[1.773,1.265,1.204,1.187,1.153],"best_all":[0.179,0.153,0.151,0.143,0.143]}
+{"build":"page","isa":"amx","round":1,"case":"read 16k","first_ms":39.154,"search_all":[39.489,8.569,9.669,7.539,5.303],"best_all":[67.203,69.978,62.507,59.413,58.342]}
+{"build":"page","isa":"amx","round":1,"case":"read 131k","first_ms":9.587,"search_all":[10.289,6.136,4.912,4.677,5.946],"best_all":[17.517,16.094,14.972,14.856,17.533]}
+{"build":"page","isa":"amx","round":1,"case":"read 1M","first_ms":8.076,"search_all":[9.699,9.096,5.538,6.33,4.93],"best_all":[3.777,4.651,3.499,3.84,3.422]}
+{"build":"page","isa":"amx","round":1,"case":"write, 1 request, 1M","first_ms":1.158,"search_all":[1.1,0.917,0.855,0.839,0.838],"best_all":[0.226,0.267,0.195,0.186,0.184]}
+{"build":"page","isa":"amx","round":1,"case":"write, 1 request, 16k","first_ms":0.057,"search_all":[0.041,0.07,0.033,0.029,0.028],"best_all":[0.087,0.074,0.047,0.042,0.043]}
+{"build":"page","isa":"amx","round":1,"case":"write, 64 requests, 40k each","first_ms":3.196,"search_all":[3.15,2.553,2.053,2.009,1.991],"best_all":[0.747,0.7,0.678,0.668,0.707]}
+{"build":"page","isa":"amx","round":1,"case":"write, 256 requests, 7k each","first_ms":3.263,"search_all":[3.105,2.362,1.978,1.953,1.949],"best_all":[1.387,1.331,1.326,1.334,1.345]}
+{"build":"page","isa":"amx","round":1,"case":"write, 64 requests, same 1M","first_ms":3.266,"search_all":[3.675,3.088,3.124,2.811,2.982],"best_all":[1.939,1.813,1.808,1.749,1.805]}
+{"build":"page","isa":"amx","round":1,"case":"write, 64 requests, up to 40k","first_ms":1.955,"search_all":[1.901,1.397,1.146,1.124,1.12],"best_all":[0.581,0.566,0.579,0.568,0.553]}
+{"build":"page","isa":"amx","round":1,"case":"write, 256 requests, up to 7k","first_ms":2.08,"search_all":[1.955,1.481,1.324,1.224,1.218],"best_all":[1.045,1.016,1.024,1.01,1.02]}
+{"build":"page","isa":"amx","round":1,"case":"write, 8 requests, up to 262k","first_ms":1.788,"search_all":[1.718,1.225,1.057,1.054,1.049],"best_all":[0.181,0.162,0.171,0.151,0.145]}
