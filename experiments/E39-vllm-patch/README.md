@@ -25,3 +25,63 @@ requests; CPUs without AMX must gain, too; and all of vLLM's tests of these func
 
 ## Method
 
+1. **Build** (`bench/e39_setup.sh`): vLLM's CPU backend from source, and one library of kernels for each version: main, each patch alone,
+   and both.
+2. **Tests** (`bench/e39_tests.sh`): vLLM's two test files for these kernels with every library, the new tests also with main's
+   kernels, vLLM's model test for Qwen4 on CPU with both patches, and vLLM's `pre-commit` checks.
+3. **Kernels alone** (`bench/e39_kernels.py`): one call of each function as the model makes it, with random numbers of the right shape: 11
+   cases for Qwen4 (reading at three depths, writing with 1 to 256 requests of equal and of mixed length) and 3 in DeepSeek V4's layout.
+   4 calls after a first one that isn't counted, in 3 rounds that alternate between the versions, on 8 threads. Then without AMX
+   (`ONEDNN_MAX_CPU_ISA=AVX512_CORE_BF16`), 2 rounds. The picks of up to 64 rows per case are compared with main's.
+4. **The model** (`bench/e39_serve.sh`): Qwen4-35B-A3B FP8 with `vllm serve` and `vllm bench serve`, random prompts one at a time: 4 of
+   16,000 tokens, 2 of 128,000 and 1 of 256,000. Main, each patch alone, and both.
+5. **Accuracy:** GSM8K through `lm_eval` with 50 worked examples in the prompt, about 10,000 tokens, so that the search matters.
+   250 questions, 64 at a time, main and both.
+
+`python3 bench/e39_report.py kernels|serve experiments/E39-vllm-patch/raw` prints the tables.
+
+## Measurements
+
+### Tests
+
+| kernels | tests | result |
+| --- | --- | --- |
+| main | main's | 131 passed |
+| patch 1 | + 4 new | 135 passed |
+| patch 2 | + 2 new | 133 passed |
+| both | + 6 new | 137 passed |
+| main | + 6 new | 137 passed |
+| both | model test for Qwen4 on CPU | 3 passed |
+
+All hooks of vLLM's `pre-commit` that apply to the changed files passed (18), and changed nothing.
+
+### Kernels alone
+
+@@KERNELS@@
+
+### The model
+
+@@SERVE@@
+
+## Analysis
+
+**Two things make the search faster, and the run without AMX separates them.** Loading a page once for all tokens that read it gives 2.2
+to 2.4 times the speed. Multiplying with AMX instead of AVX-512 gives another 7 times. Both only pay when several tokens read the same
+page: when a prompt is read, or when many requests ask about one text. When every request writes with its own text, each page is packed for
+a single token, and the search takes about as long as before.
+
+**DeepSeek V4 gains the most, 76 times**, because main loads and converts each of its 64 queries again for every key. With Qwen4's 4
+queries, main keeps them in registers.
+
+**The choice of the 512 best was the larger part for short prompts.** With 16,000 tokens of context it took 108 ms per call, and the search
+81.
+
+**Requests of mixed length almost got slower.** The first version split the pages into one block per core. All my test cases had requests of
+equal length, and in those it was fine. A review of the code showed the gap, and with mixed lengths the search was 38 to 82% slower than
+main: the pages that only the longest texts reach all went to the last cores, which had little to do, while the first ones did most of the
+work. Dealing the pages out in turn fixed it. The add-on still splits its work the old way. There it costs up to 0.5 ms per call, less than
+its faster choice of the 512 saves.
+
+**The build type matters.** My first build used CMake's `Release` (`-O3`), in which main's search takes 142 ms instead of 81. vLLM's
+releases are built with `RelWithDebInfo`. Against the wrong build, the patch would have looked nearly twice as good.
+

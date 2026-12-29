@@ -63,6 +63,11 @@ in that case either.
 - **Many requests about the same long text:** with 64 requests and 1M tokens, writing was 2.1 times as fast.
 - It changes nothing for prompts below 2,048 tokens, where the model needs no search, nor for writing when every request has its own text.
 
+## As a change to vLLM itself
+
+[`vllm-patch/`](vllm-patch/) has the same search as two changes to vLLM's source, ready to submit but not submitted. They also work without
+AMX. Once vLLM has them, this add-on isn't needed any more. Until then the add-on is the way to use the faster search with the unchanged image.
+
 ## Tested
 
 With vLLM 0.36.0rc1.dev666 (the nightly CPU image of 2026-12-23, by the digest above) and Qwen4-35B-A3B FP8:
@@ -80,3 +85,4 @@ With vLLM 0.36.0rc1.dev666 (the nightly CPU image of 2026-12-23, by the digest a
 | `amx_search.c` | the search, and the choice of the 512 best blocks |
 | `amx_search.py` | puts them into vLLM's worker, after the check at the start |
 | `test_amx_search.py` | the test |
+| `vllm-patch/` | the changes for vLLM's own source |

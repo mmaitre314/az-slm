@@ -126,6 +126,10 @@ ARM conventions:
   the `max_num_seqs` requests: 1M tokens × 640 requests is 10.7 GB. Reading slows from about 550 tokens/s to 105 at 1M, whatever the batch size.
   [amx_search/](amx_search/README.md) loads a faster search into the unchanged image (370 at 1M): `--worker-extension-cls amx_search.Worker`.
   It pays for prompts above about 16,000 tokens.
+- Changing vLLM's CPU kernels (E39): `bench/e39_setup.sh` builds vLLM from source, `bench/e39_check.sh` tests and times patches. Build with
+  `RelWithDebInfo` like the releases; with `-O3`, main's search takes 142 ms instead of 81. Time decode also with requests of mixed length:
+  a split of the work that is fine for equal ones was 38–82% slower there. [amx_search/vllm-patch/](amx_search/vllm-patch/README.md) has two
+  changes for vLLM. Only the user submits them: vLLM bans agents that do.
 - Qwen4 in BF16 (E35) answers no better than FP8 and is as fast, but needs 137 GiB: an E20 size, whose 20 vCPUs are the
   whole regional quota of a VM family. FP8's answers change a little with what else is in the batch.
 
