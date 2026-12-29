@@ -2,7 +2,7 @@
 
 ### Motivation
 
-Qwen4's sparse attention scores the index keys of the whole context for every token (`paged_mqa_logits_cpu`), and picks 512 blocks from the result. On CPU this dominates long prompts: with 1M tokens of context it takes 111 s of a 154 s step (16,128 prompt tokens, Qwen4-35B-A3B-FP8, 8 cores).
+Qwen4's sparse attention scores the index keys of the whole context for every token (`paged_mqa_logits_cpu`), and picks 512 blocks from the result. On CPU, this takes a growing share of the time as prompts get longer: with 1M tokens of context, 111 s of a 154 s step (16,128 prompt tokens, Qwen4-35B-A3B-FP8, 8 cores).
 
 The kernel handles one row at a time and loads every visible key for it, although all rows of a prompt read the same pages. It also uses AVX-512 dot products where AMX is available.
 

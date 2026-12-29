@@ -37,8 +37,8 @@ it with up to 512 tokens before it goes on to the next page. The multiplication 
 has it, and AVX-512 otherwise.
 
 How the work is split between the cores matters more than one would think. The number of keys that a token may see differs: tokens early
-in a prompt see fewer, and so do requests with short texts. If each core gets one block of pages, the first cores work and the last ones
-wait. So the pages are dealt out in turn, like cards (`schedule(static, 1)`).
+in a prompt see fewer, and so do requests with short texts. If each core gets one block of pages, some have much more to do than others,
+which then wait. So the pages are dealt out in turn, like cards (`schedule(static, 1)`).
 
 ## Change 2: the choice of the 512 best
 
@@ -74,15 +74,27 @@ With both changes, Qwen4-35B-A3B FP8 on 8 cores, one request at a time:
   tokens that were compared.
 - **Only one machine type was measured** (8 cores of a Xeon Platinum 8573C).
 
+## Practice on your fork
+
+Change 1 is a [pull request on your own fork](https://github.com/mmaitre314/vllm/pull/1), where nothing reaches vLLM. 29 comments next to the code explain every
+changed line, and the last comment has 10 questions that reviewers are likely to ask, with answers to open after you've tried. What's left for you is at its end:
+resolve the conversations as you understand them, sign off the commit, tick the boxes, and close the pull request without merging it.
+
+- **The issue** that belongs to it is ready as [`issue-1-search.md`](issue-1-search.md), but GitHub switches issues off on forks. Tick *Settings → General → Features →
+  Issues* on your fork, then ask me to open it, or use the form "Discussion on the performance of vllm" yourself.
+- **Keep vLLM's repository out of it.** On a fork, GitHub's button "Compare & pull request" suggests vLLM's repository as the target, so change "base repository" to
+  your fork. And write the numbers of vLLM's issues and pull requests in code style, like `#57345`: GitHub turns plain ones into links, which can leave a note on
+  vLLM's side.
+
 ## How to submit
 
 ### Now, without Azure
 
 1. **Read both patches** until you could explain every line. That's vLLM's main rule: the person who submits "must understand and defend the change end-to-end,
    review every changed line, and run the relevant tests", and breaking it can get them banned
-   ([AGENTS.md](https://github.com/vllm-project/vllm/blob/main/AGENTS.md)). The sections above and the PR texts say why the code is the way it is. If something
-   isn't clear, ask me.
-2. **Fork vLLM** on GitHub and clone your fork. The name and email of the `Signed-off-by` line, which vLLM requires, become public. GitHub's
+   ([AGENTS.md](https://github.com/vllm-project/vllm/blob/main/AGENTS.md)). The sections above and the PR texts say why the code is the way it is, and the
+   practice pull request explains change 1 line by line. If something isn't clear, ask me.
+2. **Clone your fork.** The name and email of the `Signed-off-by` line, which vLLM requires, become public. GitHub's
    `...@users.noreply.github.com` address is an alternative; set it before you commit.
 
    ```bash
@@ -92,8 +104,8 @@ With both changes, Qwen4-35B-A3B FP8 on 8 cores, one request at a time:
    uv tool install pre-commit && pre-commit install    # vLLM's format checks, run with every commit
    ```
 3. **Optional: announce it.** Open an [issue](https://github.com/vllm-project/vllm/issues/new/choose) of the kind "Discussion on the performance of vllm". Say in your
-   own words what's slow, what you have, and when the pull requests will come. Others then know that somebody is on it, and the people who look after
-   the CPU code can say early if they want it done differently.
+   own words what's slow, what you have, and when the pull requests will come ([`issue-1-search.md`](issue-1-search.md) is a draft for change 1). Others then know
+   that somebody is on it, and the people who look after the CPU code can say early if they want it done differently.
 
 Don't open a pull request yet, not even a draft: vLLM's checklist applies to drafts, too, and it wants the complete output of the speed test.
 
@@ -110,10 +122,10 @@ Don't open a pull request yet, not even a draft: vLLM's checklist applies to dra
 
    ```bash
    git fetch upstream main
-   git checkout -b cpu-qsa-search upstream/main
+   git checkout -B cpu-qsa-search upstream/main        # -B replaces the practice branch
    git apply --index /path/to/az-slm/amx_search/vllm-patch/1-search.patch
    git commit -s                                       # -s adds your Signed-off-by line
-   git push origin cpu-qsa-search
+   git push --force-with-lease origin cpu-qsa-search
    ```
 
    Commit messages:
@@ -135,9 +147,9 @@ Don't open a pull request yet, not even a draft: vLLM's checklist applies to dra
 
    Co-authored-by: Claude
    ```
-7. **Open the pull request for change 1** with the title from the first line of the PR text and the rest as its body. Add what you checked yourself to the line about
-   AI (marked TO DO), because vLLM doesn't accept "pure agent PRs". Tick the four open boxes when they're true. Leave "Allow edits by maintainers" on, because
-   their CI bot needs it to bring your branch up to date.
+7. **Open the pull request for change 1**, this time with vLLM's repository as the base. The title is in the first line of the PR text, and the rest is the body. Add
+   what you checked yourself to the line about AI (marked TO DO), because vLLM doesn't accept "pure agent PRs". Tick the four open boxes when they're true. Leave
+   "Allow edits by maintainers" on, because their CI bot needs it to bring your branch up to date.
 8. **Answer the review yourself.** GitHub asks the owner of `csrc/cpu` for it. If nothing has happened after 7 days, remind them or ask in `#pr-reviews` on
    [vLLM's Slack](https://slack.vllm.ai). Two things about their CI:
    - A red `pre-run-check` is normal at first. With fewer than 4 merged pull requests you need a maintainer's label (`verified` or `ready`) before their format checks

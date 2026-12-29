@@ -138,7 +138,8 @@ ARM conventions:
 - Changing vLLM's CPU kernels (E39): `bench/e39_setup.sh` builds vLLM from source, `bench/e39_check.sh` tests and times patches. Build with
   `RelWithDebInfo` like the releases; with `-O3`, main's search takes 142 ms instead of 81. Time decode also with requests of mixed length:
   a split of the work that is fine for equal ones was 38–82% slower there. [amx_search/vllm-patch/](amx_search/vllm-patch/README.md) has two
-  changes for vLLM. Only the user submits them: vLLM bans agents that do.
+  changes for vLLM. Only the user submits them: vLLM bans agents that do. Practice runs go to the user's fork (`add_repo`, then `gh api` with the fork as the base;
+  `gh pr create` would target vLLM). Write vLLM's issue numbers in code style there, because links leave a note in vLLM's repository.
 - INT8 experts for Qwen4 (E40): `quantization_config={"moe": "int8_per_channel_weight_only"}` converts the FP8 checkpoint while vLLM loads it. Whole jobs
   get 21% faster (−17% cost), but it lost 1.2 points on 5,000 MMLU questions answered with one letter. Stay with FP8 for labels and the triage; for bulk
   text (GSM8K −0.3 points, within chance) it's an option to test. The setting also takes the original BF16 checkpoint, which should stay closer to the original (not run yet).

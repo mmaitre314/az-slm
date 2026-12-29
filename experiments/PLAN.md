@@ -240,6 +240,8 @@ Status values: planned, queued, running, done, blocked, candidate (only if earli
   1.2 points less than FP8 on the same kind of question (E35).
 - 2026-12-29 (E41 against E40): E41 predicted +25% for whole jobs with INT8, and the VM showed +21%; reading +27% and +25%, writing +23% and +11%. The gap comes from FP8, which
   ran slower in E41's sandbox than the released vLLM does on the VM.
+- 2026-12-29 (E39): **Practice before the real submission.** Change 1 is a [pull request on the owner's fork of vLLM](https://github.com/mmaitre314/vllm/pull/1), with
+  comments that explain every changed line. Nothing went to vLLM. The issue for it waits until the owner has switched on issues there, which agents can't do.
 - **To finish E39 and E40** (about 4.6 hours on one E16ds_v6, $6.10; without INT8 from the original 3.3 hours, $4.40), when the owner has said so and
   `python3 scripts/check_azure_access.py` says that the subscription is enabled:
   1. `deploy.py start i8-b`, then `deploy.py fetch i8-b /var/lib/azslm/bundle.tar.xz FILE`: FP8's answers from E40, on the VM's permanent disk
