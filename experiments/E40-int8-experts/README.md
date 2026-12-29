@@ -16,8 +16,8 @@ vLLM can turn the experts of the FP8 checkpoint into INT8 while it loads them:
 LLM(..., quantization_config={"moe": "int8_per_channel_weight_only"})
 ```
 
-In the maintainer's tests with a small checkpoint of the same layout, the experts ran 2 times as fast, in prefill and in decode with 256 or more
-requests, and the results were right.
+That's the tip this experiment tests. It came with tests on a small checkpoint of the same layout: the experts ran 2 times as fast, in prefill and in
+decode with 256 or more requests, and the results were right.
 
 1. How much faster and cheaper does that make whole jobs with the real model?
 2. Do its answers stay as good? This is the open question.
@@ -113,3 +113,31 @@ FP8 it's one operator; with INT8 I added up the operators that replace it.
 | decode, 1 request | 15 | 18 | 0.9× | 76 | 76 |
 
 @@QUALITY@@
+
+## Cost per token
+
+E16ds_v6 on demand, $1.326/h with disk ([COST_MODEL.md](../COST_MODEL.md)), the VM busy all the time.
+
+| $ per million tokens | FP8 | INT8 | |
+| --- | ---: | ---: | ---: |
+| whole job, 512 in and 128 out, 608 at once | 0.63 | **0.52** | −17% |
+| tokens read (32 × 512 in a step) | 0.47 | 0.38 | −20% |
+| tokens written, 608 requests | 1.21 | 1.09 | −10% |
+| tokens written, 256 requests | 1.60 | 1.47 | −8% |
+
+E36 measured $0.78 for FP8 on a slow host. This VM is on a fast one, so compare only within the table.
+
+## Analysis
+
+**It works, as the tip says (H1 confirmed).** The pinned image converts the real checkpoint while it loads. That takes 73 seconds more, and at the
+tightest moment 5 GiB of memory were left instead of 6.
+
+**Reading gets much faster, writing only a little (H2 and H3 half right).** With 16,384 tokens in a step, the expert block is 1.9 times as fast, as
+expected. With 256 requests that write, it's only 1.2 times as fast; I had expected 1.7 to 2.3. The whole job is still 21% faster, because most of its
+time goes into reading: of the 114 seconds saved, about 89 come from the prompts and 25 from the answers.
+
+**Memory is what limits writing.** Every step has to load nearly all of the 32 GB of expert weights, whether 256 requests share them or one more, and INT8
+weights are as large as FP8 weights. INT8 gets through them at 93 GB/s, FP8 at 70, and the VM's memory delivers at most 131. So even an infinitely fast
+multiplication would only bring 1.9 times. When a prompt is read, each expert gets about 512 tokens per step instead of 8, and loading the weights
+hardly matters. A small checkpoint may fit into the CPU's cache, where loading costs little. That's my guess why the tip saw 2 times for writing, too.
+

@@ -36,10 +36,13 @@ requests; CPUs without AMX must gain, too; and all of vLLM's tests of these func
    case are compared with main's.
 4. **The model** (`bench/e39_serve.sh`): Qwen4-35B-A3B FP8 with `vllm serve` and `vllm bench serve`, random prompts one at a time: 4 of
    16,000 tokens, 2 of 128,000 and 1 of 256,000. Main, each patch alone, and both.
-5. **Accuracy:** GSM8K through `lm_eval` with 50 worked examples in the prompt, about 10,000 tokens, so that the search matters.
+5. **Deep in a long text** (`bench/e39_depth.sh`): one step of 8,000 tokens after 0 to 1,032,000 earlier ones, which are random numbers in the
+   cache, as in [E37](../E37-context-size/). Main and both, each step twice. Reading a whole text of 1M tokens is calculated from these steps.
+6. **Accuracy:** GSM8K through `lm_eval` with 50 worked examples in the prompt, about 10,000 tokens, so that the search matters.
    250 questions, 64 at a time, main and both.
 
-`python3 bench/e39_report.py kernels|serve experiments/E39-vllm-patch/raw` prints the tables.
+Step 4 ran on `vp-a`, 5 and 6 on `i8-a`, 1 to 3 on both. `python3 bench/e39_report.py kernels|short|serve|depth experiments/E39-vllm-patch/raw` prints the
+tables.
 
 ## Measurements
 
@@ -66,17 +69,17 @@ Milliseconds per call, medians (`e39_report.py kernels` also prints the ranges a
 | reading 8,192 tokens, 16,000 tokens of context | 80.7 | 4.63 (17×) | 32.7 (2.5×) | 107 | 28.3 (3.8×) |
 | reading 1,024 tokens, 131,000 of context | 91.9 | 5.37 (17×) | 41.4 (2.2×) | 30.8 | 8.61 (3.6×) |
 | reading 128 tokens, 1M of context | 93.9 | 5.93 (16×) | 41.8 (2.2×) | 11.0 | 3.08 (3.6×) |
-| writing, 1 request with 1M tokens | 0.76 | 0.62 (1.2×) | 0.94 (0.8×) | 0.67 | 0.12 (5.9×) |
-| writing, 1 request with 16,000 | 0.016 | 0.015 (1.1×) | 0.021 (0.8×) | 0.085 | 0.010 (8.5×) |
-| writing, 64 requests with 40,000 each | 1.87 | 1.56 (1.2×) | 2.35 (0.8×) | 1.23 | 0.34 (3.6×) |
-| writing, 256 requests with 7,000 each | 1.35 | 1.25 (1.1×) | 1.81 (0.7×) | 2.28 | 0.54 (4.2×) |
+| writing, 1 request with 1M tokens | 0.76 | 0.62 (1.23×) | 0.94 (0.81×) | 0.67 | 0.12 (5.9×) |
+| writing, 1 request with 16,000 | 0.016 | 0.015 (1.07×) | 0.021 (0.76×) | 0.085 | 0.010 (8.5×) |
+| writing, 64 requests with 40,000 each | 1.87 | 1.56 (1.20×) | 2.35 (0.79×) | 1.23 | 0.34 (3.6×) |
+| writing, 256 requests with 7,000 each | 1.35 | 1.25 (1.08×) | 1.81 (0.75×) | 2.28 | 0.54 (4.2×) |
 | writing, 64 requests about the same 1M | 47.0 | 2.98 (16×) | 20.9 (2.2×) | 6.33 | 1.25 (5.1×) |
-| writing, 64 requests of mixed length, up to 40,000 | 1.32 | 0.86 (1.5×) | 1.28 (1.0×) | 1.01 | 0.30 (3.4×) |
-| writing, 256 requests of mixed length, up to 7,000 | 0.76 | 0.66 (1.1×) | 1.09 (0.9×) | 1.49 | 0.32 (4.7×) |
-| writing, 8 requests of mixed length, up to 262,000 | 1.38 | 0.81 (1.7×) | 1.25 (1.1×) | 0.30 | 0.061 (4.9×) |
-| DeepSeek V4's layout, reading | 717 | 9.94 (72×) | 81.6 (8.8×) | 3.14 | 3.25 (1.0×) |
-| DeepSeek V4's layout, writing, 16 requests | 22.5 | 0.95 (24×) | 3.18 (7.0×) | 0.24 | 0.25 (1.0×) |
-| DeepSeek V4's layout, writing, 1 request | 5.62 | 0.23 (25×) | 0.79 (7.1×) | 0.19 | 0.20 (0.9×) |
+| writing, 64 requests of mixed length, up to 40,000 | 1.32 | 0.86 (1.53×) | 1.28 (1.03×) | 1.01 | 0.30 (3.4×) |
+| writing, 256 requests of mixed length, up to 7,000 | 0.76 | 0.66 (1.15×) | 1.09 (0.69×) | 1.49 | 0.32 (4.7×) |
+| writing, 8 requests of mixed length, up to 262,000 | 1.38 | 0.81 (1.71×) | 1.25 (1.11×) | 0.30 | 0.061 (4.9×) |
+| DeepSeek V4's layout, reading | 717 | 9.94 (72×) | 81.6 (8.8×) | 3.14 | 3.25 (0.97×) |
+| DeepSeek V4's layout, writing, 16 requests | 22.5 | 0.95 (24×) | 3.18 (7.1×) | 0.24 | 0.25 (0.97×) |
+| DeepSeek V4's layout, writing, 1 request | 5.62 | 0.23 (25×) | 0.79 (7.1×) | 0.19 | 0.20 (0.93×) |
 
 A step that writes makes 10 calls of each function, one per layer with sparse attention. Main takes the same time with and without AMX.
 

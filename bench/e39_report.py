@@ -4,6 +4,7 @@
     python3 bench/e39_report.py kernels RAW_DIR        one call of each kernel, main and patched
     python3 bench/e39_report.py short RAW_DIR          the same, condensed for the README and the PR texts
     python3 bench/e39_report.py serve RAW_DIR          `vllm bench serve`: time to first token, time per token, same texts? GSM8K
+    python3 bench/e39_report.py depth RAW_DIR          single steps deep in a long text, and whole texts calculated from them
 """
 import glob
 import json
@@ -69,26 +70,29 @@ def kernels(raw):
 
 
 def short(raw):
-    """The tables of the README and of the two PR texts: each patch on its own, with and without AMX."""
+    """The tables of the README and of the two PR texts: each patch on its own. Main doesn't use AMX, so its times from the run with AMX stand for both."""
     data = {isa: rows(f"{raw}/kernels-{isa}.jsonl") for isa in ("amx", "avx512")}
 
-    def cell(isa, case, build, what, against=None):
-        value = lambda b: statistics.median([v for r in data[isa] if r["case"] == case and r["build"] == b for v in r[what][1:]])
-        x = value(build)
-        text = f"{x:.3f}" if x < 0.1 else ms([x])
-        return text + (f" ({value(against) / x:.{0 if value(against) / x >= 10 else 1}f}×)" if against else "")
+    def cell(isa, case, build, what):
+        x, main = (statistics.median([v for r in data[i] if r["case"] == case and r["build"] == b for v in r[what][1:]]) for i, b in ((isa, build), ("amx", "base")))
+        gain = main / x
+        return (f"{x:.3f}" if x < 0.1 else ms([x])) + ("" if build == "base" else f" ({gain:.{0 if gain >= 10 else 1 if gain >= 2 else 2}f}×)")
 
-    for title, columns in {
-        "README": (("search: main", "amx", "base", "search_all", None), ("patch 1", "amx", "search", "search_all", "base"), ("patch 1 without AMX", "avx512", "search", "search_all", "base"),
-                   ("choice of the 512: main", "amx", "base", "best_all", None), ("patch 2", "amx", "topk", "best_all", "base")),
-        "PR 1": (("main", "amx", "base", "search_all", None), ("this PR", "amx", "search", "search_all", "base"), ("main, no AMX", "avx512", "base", "search_all", None),
-                 ("this PR, no AMX", "avx512", "search", "search_all", "base")),
-        "PR 2": (("main", "amx", "base", "best_all", None), ("this PR", "amx", "topk", "best_all", "base")),
-    }.items():
-        print(f"\n{title}\n\n| case | " + " | ".join(c[0] for c in columns) + " |\n| --- |" + " ---: |" * len(columns))
-        for case, name in NAMES.items():
-            if not (title == "PR 2" and case.startswith("deepseek")):
-                print(f"| {name} | " + " | ".join(cell(isa, case, build, what, against) for _, isa, build, what, against in columns) + " |")
+    qwen = {"read 16k": "prompt, 8,192 rows, 16,000 tokens of context", "read 131k": "prompt, 1,024 rows, 131,000 tokens of context", "read 1M": "prompt, 128 rows, 1M tokens of context",
+            "write, 1 request, 1M": "decode, 1 request with 1M tokens", "write, 1 request, 16k": "decode, 1 request with 16,000",
+            "write, 64 requests, 40k each": "decode, 64 requests with 40,000 each", "write, 256 requests, 7k each": "decode, 256 requests with 7,000 each",
+            "write, 64 requests, same 1M": "decode, 64 requests sharing 1M", "write, 64 requests, up to 40k": "decode, 64 requests of mixed length, up to 40,000",
+            "write, 256 requests, up to 7k": "decode, 256 requests of mixed length, up to 7,000", "write, 8 requests, up to 262k": "decode, 8 requests of mixed length, up to 262,000"}
+    deepseek = {"deepseek, read 32k keys": "DeepSeek-V4 layout, prompt, 128 rows, 32,768 keys", "deepseek, write, 16 requests, 8k keys": "DeepSeek-V4 layout, decode, 16 requests",
+                "deepseek, write, 1 request, 32k keys": "DeepSeek-V4 layout, decode, 1 request"}
+    search = (("amx", "base", "search_all"), ("amx", "search", "search_all"), ("avx512", "search", "search_all"))
+    best = (("amx", "base", "best_all"), ("amx", "topk", "best_all"))
+    for title, names, head, columns in (
+            ("README", NAMES, "search: main | patch 1 | patch 1 without AMX | choice of the 512: main | patch 2", search + best),
+            ("PR 1", qwen | deepseek, "main | this PR | this PR without AMX", search), ("PR 2", qwen, "main | this PR", best)):
+        print(f"\n{title}\n\n| case | {head} |\n| --- |" + " ---: |" * len(columns))
+        for case, name in names.items():
+            print(f"| {name} | " + " | ".join(cell(isa, case, build, what) for isa, build, what in columns) + " |")
 
 
 def serve(raw):
@@ -118,5 +122,31 @@ def serve(raw):
                   f"only main right {minus}, only patched right {plus}; the same answer {sum(a[q][1] == b[q][1] for q in a)}")
 
 
+def depth(raw):
+    """Steps of 8,000 tokens after so many earlier ones (e39_depth.sh), and what they add up to for a whole text."""
+    data = {arm: [r for r in rows(f"{raw}/depth-{arm}.jsonl") if r["kind"] == "read"] for arm in ("base", "both")}
+    mean = lambda arm, d, n, what: statistics.mean(r[what] for r in data[arm] if (r["depth"], r["tokens"]) == (d, n))
+    print("\n| earlier tokens | tokens in the step | main, s | search | choice | both patches, s | search | choice | faster |\n| ---: |" + " ---: |" * 8)
+    for n, d in sorted({(r["tokens"], r["depth"]) for r in data["base"]}):
+        a, b = ([mean(arm, d, n, x) for x in ("seconds", "scan_s", "best_s")] for arm in ("base", "both"))
+        print(f"| {d:,} | {n:,} | " + " | ".join(ms([x]) for x in a + b) + f" | {a[0] / b[0]:.2f}× |")
+    spread = [max(v) / min(v) - 1 for arm in data for n, d in {(r["tokens"], r["depth"]) for r in data[arm]} for v in [[r["seconds"] for r in data[arm] if (r["tokens"], r["depth"]) == (n, d)]]]
+    print(f"\nThe two measurements of each step differ by {100 * statistics.median(spread):.1f}% (median), at most {100 * max(spread):.1f}%")
+
+    def whole(arm, size):  # seconds, with the milliseconds per token between two measured depths in a straight line
+        points = sorted((d + 4000, mean(arm, d, 8000, "ms_per_token")) for d in {r["depth"] for r in data[arm] if r["tokens"] == 8000})
+        total = 0
+        for x in range(2000, size, 4000):
+            i = max(1, min(len(points) - 1, sum(p[0] < x for p in points)))
+            (a, p), (b, q) = points[i - 1:i + 1]
+            total += 4 * (p if x < points[0][0] else p + (q - p) * (x - a) / (b - a))
+        return total
+
+    print("\n| a text of so many tokens | main, minutes | both patches | faster |\n| ---: | ---: | ---: | ---: |")
+    for n in (16_000, 64_000, 128_000, 256_000, 512_000, 1_048_000):
+        a, b = whole("base", n), whole("both", n)
+        print(f"| {n:,} | {a / 60:.1f} | {b / 60:.1f} | {a / b:.2f}× |")
+
+
 if __name__ == "__main__":
-    {"kernels": kernels, "short": short, "serve": serve}[sys.argv[1]](sys.argv[2])
+    {"kernels": kernels, "short": short, "serve": serve, "depth": depth}[sys.argv[1]](sys.argv[2])

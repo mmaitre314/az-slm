@@ -25,7 +25,38 @@ also with 64 heads. Both also pass on main.
 
 ### Result
 
-@@RESULT1@@
+**The model.** Mean time to first token in seconds, `vllm serve` + `vllm bench serve`, random prompts, one request at a time:
+
+@@SERVE1@@
+
+**The kernel alone.** Median of one call in milliseconds, 8 threads on 8 cores, random data. For Qwen4: 4 queries of 128 numbers per row, pages of 160 keys.
+Main takes the same time with and without AMX.
+
+| case | main | this PR | this PR without AMX |
+| --- | ---: | ---: | ---: |
+| prompt, 8,192 rows, 16,000 tokens of context | 80.7 | 4.63 (17×) | 32.7 (2.5×) |
+| prompt, 1,024 rows, 131,000 tokens of context | 91.9 | 5.37 (17×) | 41.4 (2.2×) |
+| prompt, 128 rows, 1M tokens of context | 93.9 | 5.93 (16×) | 41.8 (2.2×) |
+| decode, 1 request with 1M tokens | 0.76 | 0.62 (1.23×) | 0.94 (0.81×) |
+| decode, 1 request with 16,000 | 0.016 | 0.015 (1.07×) | 0.021 (0.76×) |
+| decode, 64 requests with 40,000 each | 1.87 | 1.56 (1.20×) | 2.35 (0.79×) |
+| decode, 256 requests with 7,000 each | 1.35 | 1.25 (1.08×) | 1.81 (0.75×) |
+| decode, 64 requests sharing 1M | 47.0 | 2.98 (16×) | 20.9 (2.2×) |
+| decode, 64 requests of mixed length, up to 40,000 | 1.32 | 0.86 (1.53×) | 1.28 (1.03×) |
+| decode, 256 requests of mixed length, up to 7,000 | 0.76 | 0.66 (1.15×) | 1.09 (0.69×) |
+| decode, 8 requests of mixed length, up to 262,000 | 1.38 | 0.81 (1.71×) | 1.25 (1.11×) |
+| DeepSeek-V4 layout, prompt, 128 rows, 32,768 keys | 717 | 9.94 (72×) | 81.6 (8.8×) |
+| DeepSeek-V4 layout, decode, 16 requests | 22.5 | 0.95 (24×) | 3.18 (7.1×) |
+| DeepSeek-V4 layout, decode, 1 request | 5.62 | 0.23 (25×) | 0.79 (7.1×) |
+
+**Same results.** The 512 picks are the same as main's in 603 of 603 compared rows, with and without AMX.
+
+@@ACCURACY@@
+
+**Unit tests** (`tests/kernels/test_qwen4_exp_cpu_kernels.py`, `tests/kernels/test_deepseek_v4_cpu_kernels.py`), on main at `dfca3785`:
+
+- main: `131 passed, 10 warnings in 103.82s (0:01:43)`
+- this PR: `135 passed, 8 warnings in 44.68s`
 
 ---
 
@@ -50,7 +81,45 @@ I found no open or merged PR that changes this kernel's loops. It was introduced
 
 **Reproduce**
 
-@@REPRO@@
+Azure `E16ds_v6` VMs (8 cores of a Xeon Platinum 8573C, 128 GiB), Ubuntu 24.04, Python 3.14.11, torch 2.14.0+cpu, g++ 13.3.0. The builds that are
+compared ran on the same VM, one after the other, each with a freshly started server. Speed was measured on main at `32a5b8bc`, the kernels alone, the
+accuracy and the unit tests on another VM at `dfca3785`; the files of this PR are the same in both.
+
+```bash
+# Build. The type matters: with Release (-O3), main's scoring kernel takes 142 ms instead of 81, which would flatter this PR.
+cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DVLLM_TARGET_DEVICE=cpu -DVLLM_PYTHON_EXECUTABLE=$(which python) -DCMAKE_INSTALL_PREFIX=.
+cmake --build build --target _C && cp build/_C*.so vllm/_C.abi3.so
+
+# Server
+M=/path/to/Qwen4-35B-A3B-FP8   # revision 96ea0a85
+export VLLM_CPU_KVCACHE_SPACE=48 VLLM_CPU_OMP_THREADS_BIND=0,2,4,6,8,10,12,14   # one CPU of each core
+LD_PRELOAD=.venv/lib/libiomp5.so:/usr/lib/x86_64-linux-gnu/libtcmalloc_minimal.so.4 \
+vllm serve $M --served-model-name qwen4 --tokenizer $M/tokenizer-compat --tokenizer-mode hf --language-model-only --dtype bfloat16 \
+  --mamba-ssm-cache-dtype bfloat16 --max-model-len 262144 --max-num-seqs 64 --max-num-batched-tokens 16384 --enable-prefix-caching
+
+# Speed. INPUT/OUTPUT/PROMPTS = 16000/128/4, 128000/32/2, 256000/32/1. Every length has its own seed; otherwise the longer prompts would
+# start with the shorter ones and come partly from the prefix cache.
+vllm bench serve --backend openai --model qwen4 --tokenizer $M/tokenizer-compat --tokenizer-mode hf --dataset-name random --seed $INPUT \
+  --random-input-len $INPUT --random-output-len $OUTPUT --num-prompts $PROMPTS --max-concurrency 1 --ignore-eos --temperature 0
+
+# Accuracy: GSM8K with 50 examples, about 10,000 tokens per prompt, so that the sparse attention has to choose
+mkdir -p tasks && cp $(python -c 'import lm_eval, os; print(os.path.dirname(lm_eval.__file__))')/tasks/gsm8k/gsm8k.yaml tasks/
+cat > tasks/gsm8k_long.yaml <<'YAML'
+include: gsm8k.yaml
+task: gsm8k_long
+fewshot_config: {sampler: first_n, split: train}
+YAML
+lm_eval --model local-completions --tasks gsm8k_long --include_path tasks --num_fewshot 50 --limit 250 --gen_kwargs temperature=0,max_gen_toks=512 \
+  --model_args "model=qwen4,base_url=http://127.0.0.1:8000/v1/completions,num_concurrent=64,max_retries=1,tokenized_requests=False,tokenizer=$M/tokenizer-compat,max_length=20000,timeout=3000"
+
+# Unit tests
+VLLM_CPU_KVCACHE_SPACE=1 pytest -q tests/kernels/test_qwen4_exp_cpu_kernels.py tests/kernels/test_deepseek_v4_cpu_kernels.py
+```
+
+The kernels alone were timed with [this script](https://github.com/mmaitre314/az-slm/blob/main/bench/e39_kernels.py): 3 rounds in turn with main, 24
+counted calls per round for the decode cases and 4 for the prompts.
+
+@@OUTPUT@@
 
 ---
 
