@@ -1,9 +1,9 @@
 #!/bin/bash
 # E39: vLLM's CPU backend from source at a fixed commit, for testing a change to its C++ kernels. About 15 minutes on an E16ds_v6.
-#   deploy.py run VM bench/e39_setup.sh --background setup
+#   deploy.py run VM bench/e39_setup.sh --background setup [-e COMMIT=...]
 # Afterwards: /mnt/data/vllm (source, editable install in .venv), /mnt/data/build (CMake), /mnt/data/lib/base.so (kernels without the change)
 set -uo pipefail
-COMMIT=32a5b8bc8b30fc18d3874560309a08ce29b8eaa0  # main of 2026-12-28
+COMMIT=${COMMIT:-32a5b8bc8b30fc18d3874560309a08ce29b8eaa0}  # main of 2026-12-28
 REPO=Qwen/Qwen4-35B-A3B-FP8
 REV=96ea0a8503cae69ab63ba4710bce595e50d2998e
 W=/mnt/data
@@ -29,10 +29,14 @@ cd $W/vllm
 source .venv/bin/activate
 step build-deps uv pip install -r requirements/build/cpu.txt --torch-backend cpu --index-strategy unsafe-best-match
 step deps uv pip install -r requirements/cpu.txt --torch-backend cpu --index-strategy unsafe-best-match
-step test-deps uv pip install pytest pytest-asyncio pytest-shard pre-commit "lm-eval[api]" datasets
+# the packages of vLLM's tests, the way docker/Dockerfile.cpu installs them: join the lines with hashes, and don't replace the CPU build of triton
+awk '/\\$/ {sub(/\\$/, ""); printf "%s", $0; next} {print}' requirements/test/cpu.txt | sed '/^triton==/d' > $W/test-cpu.txt
+CFLAGS=-std=gnu17 step test-deps uv pip install -r $W/test-cpu.txt --torch-backend cpu
+step more-deps uv pip install pre-commit "lm-eval[api]" datasets
 VLLM_USE_PRECOMPILED=1 step editable uv pip install -e . --torch-backend cpu --no-build-isolation --index-strategy unsafe-best-match
 
-step configure cmake -G Ninja -S . -B $W/build -DCMAKE_BUILD_TYPE=Release -DVLLM_TARGET_DEVICE=cpu -DVLLM_PYTHON_EXECUTABLE=$W/vllm/.venv/bin/python \
+# the build type of vLLM's releases (setup.py); with Release, main's search is 1.8 times as slow
+step configure cmake -G Ninja -S . -B $W/build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DVLLM_TARGET_DEVICE=cpu -DVLLM_PYTHON_EXECUTABLE=$W/vllm/.venv/bin/python \
   -DCMAKE_INSTALL_PREFIX=$W/vllm -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache
 step build cmake --build $W/build --target _C -j 16
 cp "$(find $W/build -maxdepth 1 -name '_C*.so' | head -1)" $W/lib/base.so && log "base.so $(sha256sum $W/lib/base.so | cut -c1-12)"
