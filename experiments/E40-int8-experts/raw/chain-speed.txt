@@ -1,0 +1,63 @@
+2026-12-28T23:56:56Z setup start
+2026-12-28T23:58:26Z setup done: 57G, Python files in the checkpoint: 0
+2026-12-28T23:58:41Z ARM e40-fp8 start
+2026-12-29T00:19:33Z ARM e40-fp8 rc=0 {"arm": "e40-fp8", "cache_gib": 54, "min_available_gib": 6, "max_anon_gib": 117}
+  (EngineCore pid=114) INFO 12-29 00:00:17 [kv_cache_utils.py:1200] CPU KV cache size: 627,419 tokens, Maximum concurrency for 1,024 tokens per request: 612.71x
+  SUMMARY {"tag": "fp8", "kind": "engine", "steps": "prefill top ladder", "budget": 16384, "seqs": 1024, "load_s": 129.1, "fit": 612, "blocks": 4289, "block_tokens": 640, "corpus": 249770}
+  SUMMARY {"tag": "fp8", "kind": "prefill", "prompts": 1, "length": 16, "tokens": 16, "seconds": [0.1906, 0.1802, 0.1828], "one_step": true, "tok_s": 87.5}
+  SUMMARY {"tag": "fp8", "kind": "prefill", "prompts": 1, "length": 32, "tokens": 32, "seconds": [0.2824, 0.2544, 0.2706], "one_step": true, "tok_s": 118.2}
+  SUMMARY {"tag": "fp8", "kind": "prefill", "prompts": 1, "length": 64, "tokens": 64, "seconds": [0.343, 0.3329, 0.3257], "one_step": true, "tok_s": 192.3}
+  SUMMARY {"tag": "fp8", "kind": "prefill", "prompts": 1, "length": 128, "tokens": 128, "seconds": [0.5076, 0.5092, 0.5112], "one_step": true, "tok_s": 251.4}
+  SUMMARY {"tag": "fp8", "kind": "prefill", "prompts": 1, "length": 256, "tokens": 256, "seconds": [0.8067, 0.7772, 0.7531], "one_step": true, "tok_s": 329.4}
+  SUMMARY {"tag": "fp8", "kind": "prefill", "prompts": 1, "length": 512, "tokens": 512, "seconds": [1.229, 1.2462, 1.2256], "one_step": true, "tok_s": 416.6}
+  SUMMARY {"tag": "fp8", "kind": "prefill", "prompts": 2, "length": 512, "tokens": 1024, "seconds": [1.8668, 1.8235, 1.8285], "one_step": true, "tok_s": 560.0}
+  SUMMARY {"tag": "fp8", "kind": "prefill", "prompts": 4, "length": 512, "tokens": 2048, "seconds": [3.0594, 3.0427, 3.0429], "one_step": true, "tok_s": 673.0}
+  SUMMARY {"tag": "fp8", "kind": "prefill", "prompts": 8, "length": 512, "tokens": 4096, "seconds": [5.7432, 5.7297, 5.759], "one_step": true, "tok_s": 713.2}
+  SUMMARY {"tag": "fp8", "kind": "prefill", "prompts": 16, "length": 512, "tokens": 8192, "seconds": [10.8274, 10.8152], "one_step": true, "tok_s": 757.0}
+  SUMMARY {"tag": "fp8", "kind": "prefill", "prompts": 32, "length": 512, "tokens": 16384, "seconds": [20.9441, 21.0625], "one_step": true, "tok_s": 780.1}
+  SUMMARY {"tag": "fp8", "kind": "job", "requests": 608, "together": 608, "seconds": 668.38, "tok_s": 582.2, "all_begun_s": 429.78, "first_end_s": 643.94, "steps": 148, "full_steps": 107, "full_s": 214.16, "decode_tok_s": 303.77}
+  SUMMARY {"tag": "fp8", "kind": "decode", "requests": 256, "median_s": 1.1111, "tok_s": 230.5}
+  SUMMARY {"tag": "fp8", "kind": "decode", "requests": 192, "median_s": 0.8958, "tok_s": 208.55}
+  SUMMARY {"tag": "fp8", "kind": "decode", "requests": 128, "median_s": 0.6775, "tok_s": 188.99}
+  SUMMARY {"tag": "fp8", "kind": "decode", "requests": 96, "median_s": 0.5487, "tok_s": 174.67}
+  SUMMARY {"tag": "fp8", "kind": "decode", "requests": 64, "median_s": 0.4349, "tok_s": 147.33}
+  SUMMARY {"tag": "fp8", "kind": "decode", "requests": 48, "median_s": 0.365, "tok_s": 129.53}
+  SUMMARY {"tag": "fp8", "kind": "decode", "requests": 32, "median_s": 0.3305, "tok_s": 97.13}
+  SUMMARY {"tag": "fp8", "kind": "decode", "requests": 24, "median_s": 0.2965, "tok_s": 80.82}
+  SUMMARY {"tag": "fp8", "kind": "decode", "requests": 16, "median_s": 0.2154, "tok_s": 74.5}
+  SUMMARY {"tag": "fp8", "kind": "decode", "requests": 8, "median_s": 0.1627, "tok_s": 48.54}
+  SUMMARY {"tag": "fp8", "kind": "decode", "requests": 4, "median_s": 0.1327, "tok_s": 30.28}
+  SUMMARY {"tag": "fp8", "kind": "decode", "requests": 2, "median_s": 0.1078, "tok_s": 18.65}
+  SUMMARY {"tag": "fp8", "kind": "decode", "requests": 1, "median_s": 0.09, "tok_s": 11.07}
+  ALL STEPS DONE
+2026-12-29T00:20:03Z ARM e40-int8 start
+2026-12-29T00:39:09Z ARM e40-int8 rc=0 {"arm": "e40-int8", "cache_gib": 54, "min_available_gib": 5, "max_anon_gib": 117}
+  (EngineCore pid=63) INFO 12-29 00:22:53 [kv_cache_utils.py:1200] CPU KV cache size: 627,419 tokens, Maximum concurrency for 1,024 tokens per request: 612.71x
+  SUMMARY {"tag": "int8", "kind": "engine", "steps": "prefill top ladder", "budget": 16384, "seqs": 1024, "load_s": 201.6, "fit": 612, "blocks": 4289, "block_tokens": 640, "corpus": 249770}
+  SUMMARY {"tag": "int8", "kind": "prefill", "prompts": 1, "length": 16, "tokens": 16, "seconds": [0.189, 0.1796, 0.1817], "one_step": true, "tok_s": 88.1}
+  SUMMARY {"tag": "int8", "kind": "prefill", "prompts": 1, "length": 32, "tokens": 32, "seconds": [0.2759, 0.2489, 0.2625], "one_step": true, "tok_s": 121.9}
+  SUMMARY {"tag": "int8", "kind": "prefill", "prompts": 1, "length": 64, "tokens": 64, "seconds": [0.3328, 0.319, 0.3085], "one_step": true, "tok_s": 200.6}
+  SUMMARY {"tag": "int8", "kind": "prefill", "prompts": 1, "length": 128, "tokens": 128, "seconds": [0.4813, 0.4786, 0.4772], "one_step": true, "tok_s": 267.4}
+  SUMMARY {"tag": "int8", "kind": "prefill", "prompts": 1, "length": 256, "tokens": 256, "seconds": [0.7369, 0.7019, 0.685], "one_step": true, "tok_s": 364.7}
+  SUMMARY {"tag": "int8", "kind": "prefill", "prompts": 1, "length": 512, "tokens": 512, "seconds": [1.1015, 1.1111, 1.1], "one_step": true, "tok_s": 464.8}
+  SUMMARY {"tag": "int8", "kind": "prefill", "prompts": 2, "length": 512, "tokens": 1024, "seconds": [1.5821, 1.5616, 1.8358], "one_step": true, "tok_s": 647.2}
+  SUMMARY {"tag": "int8", "kind": "prefill", "prompts": 4, "length": 512, "tokens": 2048, "seconds": [2.5777, 2.5554, 2.5597], "one_step": true, "tok_s": 800.1}
+  SUMMARY {"tag": "int8", "kind": "prefill", "prompts": 8, "length": 512, "tokens": 4096, "seconds": [4.5412, 4.5074, 4.5287], "one_step": true, "tok_s": 904.5}
+  SUMMARY {"tag": "int8", "kind": "prefill", "prompts": 16, "length": 512, "tokens": 8192, "seconds": [8.6753, 8.625], "one_step": true, "tok_s": 947.0}
+  SUMMARY {"tag": "int8", "kind": "prefill", "prompts": 32, "length": 512, "tokens": 16384, "seconds": [16.8693, 16.7931], "one_step": true, "tok_s": 973.4}
+  SUMMARY {"tag": "int8", "kind": "job", "requests": 608, "together": 608, "seconds": 553.95, "tok_s": 702.4, "all_begun_s": 338.56, "first_end_s": 531.58, "steps": 148, "full_steps": 107, "full_s": 193.019, "decode_tok_s": 337.04}
+  SUMMARY {"tag": "int8", "kind": "decode", "requests": 256, "median_s": 1.0227, "tok_s": 249.88}
+  SUMMARY {"tag": "int8", "kind": "decode", "requests": 192, "median_s": 0.8329, "tok_s": 225.22}
+  SUMMARY {"tag": "int8", "kind": "decode", "requests": 128, "median_s": 0.6397, "tok_s": 199.99}
+  SUMMARY {"tag": "int8", "kind": "decode", "requests": 96, "median_s": 0.5171, "tok_s": 184.94}
+  SUMMARY {"tag": "int8", "kind": "decode", "requests": 64, "median_s": 0.3926, "tok_s": 161.06}
+  SUMMARY {"tag": "int8", "kind": "decode", "requests": 48, "median_s": 0.3419, "tok_s": 138.04}
+  SUMMARY {"tag": "int8", "kind": "decode", "requests": 32, "median_s": 0.319, "tok_s": 100.41}
+  SUMMARY {"tag": "int8", "kind": "decode", "requests": 24, "median_s": 0.289, "tok_s": 82.54}
+  SUMMARY {"tag": "int8", "kind": "decode", "requests": 16, "median_s": 0.2075, "tok_s": 77.12}
+  SUMMARY {"tag": "int8", "kind": "decode", "requests": 8, "median_s": 0.1585, "tok_s": 49.71}
+  SUMMARY {"tag": "int8", "kind": "decode", "requests": 4, "median_s": 0.1242, "tok_s": 32.16}
+  SUMMARY {"tag": "int8", "kind": "decode", "requests": 2, "median_s": 0.1053, "tok_s": 18.97}
+  SUMMARY {"tag": "int8", "kind": "decode", "requests": 1, "median_s": 0.0921, "tok_s": 10.8}
+  ALL STEPS DONE
+2026-12-29T00:39:24Z chain done; bundle 13624 bytes

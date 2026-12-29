@@ -4,8 +4,10 @@
   e40_report.py agree RESULTS_DIR > e40-agree.json      on the VM: both versions read the texts that FP8 wrote
   e40_report.py tables experiments/E40-int8-experts/raw
 """
+import glob
 import json
 import math
+import os
 import re
 import statistics
 import sys
@@ -30,6 +32,31 @@ def speed(raw):
     print("### Whole jobs, 512 tokens in and 128 out\n")
     table(["version", "requests", "at once", "seconds", "tokens/s", "decode tokens/s", "$ per million tokens"],
           [[t, r["requests"], r["together"], r["seconds"], r["tok_s"], r["decode_tok_s"], f"{PRICE / (r['tok_s'] * 3600) * 1e6:.2f}"] for t in (A, B) for r in rows[t] if r["kind"] == "job"])
+
+
+def profiles(raw):
+    """Seconds per operation in the same steps, from the PyTorch profiler."""
+    unit = {"us": 1e-6, "ms": 1e-3, "s": 1.0}
+
+    def ops(path):
+        found = {}
+        for line in open(path):
+            cols = re.split(r"\s{2,}", line.strip())
+            t = re.match(r"Self CPU time total: ([\d.]+)(us|ms|s)", line)
+            if t:
+                found["all"] = float(t[1]) * unit[t[2]]
+            v = re.fullmatch(r"([\d.]+)(us|ms|s)", cols[2]) if len(cols) >= 7 and re.fullmatch(r"[\d.]+%", cols[1]) else None
+            if v:
+                found[cols[0]] = found.get(cols[0], 0) + float(v[1]) * unit[v[2]]
+        return found
+
+    for f in sorted(glob.glob(f"{raw}/e36-profile-{A}-*.txt")):
+        other = f.replace(f"profile-{A}-", f"profile-{B}-")
+        if os.path.exists(other):
+            a, b = ops(f), ops(other)
+            names = sorted(set(a) | set(b), key=lambda n: -max(a.get(n, 0), b.get(n, 0)))[:16]
+            print(f"### Seconds per operation: {os.path.basename(f)[len(f'e36-profile-{A}-'):-4]}\n")
+            table(["operation", "FP8", "INT8"], [[n, round(a.get(n, 0), 3), round(b.get(n, 0), 3)] for n in names])
 
 
 def quality(raw):
@@ -80,7 +107,7 @@ def main():
     if what == "agree":
         print(json.dumps(e35.compare(folder, A, B)))
         return
-    for part in (speed, quality, triage):
+    for part in (speed, profiles, quality, triage):
         try:
             part(folder)
         except (KeyError, FileNotFoundError, TypeError) as e:  # a part that isn't there yet

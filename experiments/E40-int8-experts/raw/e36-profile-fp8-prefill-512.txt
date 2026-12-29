@@ -1,0 +1,56 @@
+------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                                      Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg    # of Calls  
+------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  
+                          _C::qwen_moe_cpu        51.22%        1.266s        51.27%        1.267s      15.837ms            80  
+                             _C::onednn_mm        23.76%     587.318ms        23.78%     587.738ms       3.194ms           184  
+             _C::hc_gated_residual_mix_cpu        13.91%     343.837ms        14.11%     348.684ms       2.152ms           162  
+                       _C::gdn_forward_cpu         6.68%     165.008ms         7.85%     193.904ms       3.232ms            60  
+           ## Call CompiledFxGraph None ##         0.86%      21.295ms        98.48%        2.434s        1.217s             2  
+                               aten::copy_         0.75%      18.625ms         0.75%      18.625ms      19.605us           950  
+           _C::cpu_attention_with_kv_cache         0.37%       9.146ms         0.37%       9.146ms     457.308us            20  
+        vllm::qwen4_exp_cpu_ple_short_conv         0.33%       8.209ms         0.35%       8.646ms       4.323ms             2  
+       vllm::qwen4_exp_cpu_qsa_with_output         0.27%       6.618ms         0.91%      22.602ms       1.130ms            20  
+    execute_context_1(512)_generation_0(0)         0.25%       6.185ms        98.81%        2.442s        1.221s             2  
+                   vllm::qwen4_exp_cpu_gdn         0.22%       5.359ms         8.15%     201.337ms       3.356ms            60  
+                               aten::empty         0.15%       3.824ms         0.15%       3.824ms       1.056us          3620  
+                               aten::fill_         0.15%       3.763ms         0.15%       3.763ms      12.629us           298  
+                  _C::weight_packed_linear         0.12%       3.086ms         0.12%       3.086ms      51.438us            60  
+                         aten::index_fill_         0.10%       2.536ms         0.10%       2.583ms      43.045us            60  
+              vllm::qwen4_exp_cpu_ple_gate         0.09%       2.275ms         0.09%       2.287ms       1.143ms             2  
+                               aten::slice         0.07%       1.848ms         0.11%       2.722ms       1.426us          1909  
+                          aten::as_strided         0.06%       1.385ms         0.06%       1.385ms       0.476us          2907  
+                               aten::index         0.05%       1.146ms         0.09%       2.156ms      23.960us            90  
+                              aten::narrow         0.04%     972.726us         0.09%       2.261ms       2.270us           996  
+            _C::cpu_attn_reshape_and_cache         0.03%     775.615us         0.03%     775.615us      38.781us            20  
+                         Pregraph bytecode         0.03%     712.512us         0.03%     712.512us     356.256us             2  
+                               aten::clone         0.03%     690.586us         0.65%      16.124ms      31.007us           520  
+                       aten::empty_strided         0.03%     658.927us         0.03%     658.927us       1.144us           576  
+                            aten::_to_copy         0.02%     602.578us         0.07%       1.640ms       5.326us           308  
+                                aten::view         0.02%     547.404us         0.02%     547.404us       1.150us           476  
+                                 aten::sub         0.02%     514.425us         0.05%       1.127ms       8.409us           134  
+                              aten::gather         0.02%     482.594us         0.03%     713.488us      35.674us            20  
+                                 aten::mul         0.02%     464.493us         0.02%     464.493us       3.871us           120  
+                          aten::empty_like         0.02%     450.343us         0.05%       1.278ms       1.621us           788  
+                         aten::logical_not         0.02%     444.916us         0.03%     769.138us       6.409us           120  
+                          aten::contiguous         0.02%     386.372us         0.67%      16.510ms      31.750us           520  
+                             aten::reshape         0.01%     361.014us         0.02%     528.333us       2.469us           214  
+               _C::qsa_compress_groups_cpu         0.01%     360.808us         0.02%     431.781us      21.589us            20  
+                             aten::nonzero         0.01%     360.190us         0.02%     555.889us       9.265us            60  
+                                aten::item         0.01%     315.808us         0.02%     439.831us       1.946us           226  
+                                aten::add_         0.01%     309.711us         0.01%     309.711us     154.855us             2  
+                           aten::transpose         0.01%     291.030us         0.02%     409.714us       2.028us           202  
+                                  aten::to         0.01%     263.396us         0.08%       1.904ms       3.162us           602  
+                              aten::select         0.01%     258.624us         0.01%     316.008us       1.285us           246  
+                                 aten::sum         0.01%     258.302us         0.01%     342.606us      10.706us            32  
+         vllm::qwen4_exp_cpu_ple_ngram_ids         0.01%     255.113us         0.01%     255.113us     127.556us             2  
+                                 aten::pow         0.01%     248.707us         0.01%     268.904us      13.445us            20  
+                                 aten::add         0.01%     239.545us         0.01%     350.968us       5.318us            66  
+                                 aten::cat         0.01%     238.764us         0.01%     278.725us       6.059us            46  
+              _C::qsa_store_cache_rows_cpu         0.01%     234.195us         0.01%     234.195us       3.903us            60  
+                               aten::zeros         0.01%     231.018us         0.15%       3.759ms      58.735us            64  
+                         aten::as_strided_         0.01%     184.791us         0.01%     184.791us       3.080us            60  
+                                aten::div_         0.01%     182.180us         0.01%     227.340us      11.367us            20  
+                           aten::unsqueeze         0.01%     169.208us         0.01%     210.533us       0.923us           228  
+------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  
+Self CPU time total: 2.471s
+

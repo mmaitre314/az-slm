@@ -1,0 +1,2 @@
+{"arm": "e40-fp8", "cache_gib": 54, "min_available_gib": 6, "max_anon_gib": 117}
+{"arm": "e40-int8", "cache_gib": 54, "min_available_gib": 5, "max_anon_gib": 117}
