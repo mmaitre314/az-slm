@@ -208,4 +208,4 @@ $0.34 (free to explain) and $0.64 (light thinking). GSM8K with Qwen4: $0.79 per 
 
 - Repeat the best setting on E16s_v6 (RESEARCH.md R53).
 - Serve it to a real coding agent (R54), using the serving results above.
-- Watch for an INT8 checkpoint and kernel for this architecture: INT8 has twice BF16's AMX peak (R55).
+- INT8 experts: done in [E40](../E40-int8-experts/). vLLM can convert this checkpoint while it loads it; whole jobs get 17% cheaper, at 1.2 points less on MMLU by letter.

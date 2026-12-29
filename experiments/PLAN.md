@@ -104,8 +104,8 @@ E13, E12; 02:37–10:49), `bench-vllm` (westus3) and `bench-ov` (centralus), bot
 | [E36](E36-batch-size/) | Batch size against tokens per second for Qwen4-35B-A3B FP8, prefill and decode apart: 1 request to as many as fit, with the VM's memory and AMX speed measured next to it (R59); a 16-bit state so that more fit (R60) | bs-a | orchestrator | **done** (2026-12-28): decode 10 / 124 / 191 / 210 tok/s with 1 / 64 / 256 / 384 requests, whole job $8.39 / 1.10 / 0.86 / 0.83 per million tokens; 16-bit state: 608 requests, **$0.78**, answers as good |
 | [E37](E37-context-size/) | Context size for Qwen4-35B-A3B FP8: how long the context can be at each batch size, how reading and writing slow down up to 1M tokens, and whether the model still finds facts in such a text (R62); a faster search of the index with AMX (R63) | cx-a, cx-b | orchestrator | **done** (2026-12-28): 2 requests of 1M tokens, 64 of 39,680 or 256 of 7,040 fit at once; reading falls from 546 to 105 tokens/s, 1M tokens cost $2.23 (**$0.87** with the AMX search); writing 16–31% slower with a full cache; single facts found at every length, two facts together 63% at 1M |
 | [E38](E38-vm-speed/) | Why VMs of the same size are not equally fast: the same VM on several hosts, small VMs in eight regions (R64); the AMX search as an add-on for `vllm serve` | hx-a, hx-b, 8 × E4ds_v6 | orchestrator | **done** (2026-12-28): it's the physical host. With AMX, slow hosts run at 2.3 GHz and fast ones at 3.4, at the same price; 8 of 24 placements were fast, 4 of 4 in northcentralus and swedencentral. [amx_search/](../amx_search/) works in the unchanged vLLM image |
-| [E39](E39-vllm-patch/) | The faster search of amx_search/ as two changes to vLLM's source, with tests, timings and PR texts (R65); nothing is sent to vLLM | vp-a | orchestrator | running (2026-12-29) |
-| [E40](E40-int8-experts/) | INT8 experts for Qwen4-35B-A3B, converted by vLLM while it loads the FP8 checkpoint: speed, cost and quality against FP8 (R55) | i8-a, i8-b | orchestrator | running (2026-12-29) |
+| [E39](E39-vllm-patch/) | The faster search of amx_search/ as two changes to vLLM's source, with tests, timings and PR texts (R65); nothing is sent to vLLM | vp-a, i8-a | orchestrator | **done** (2026-12-29) but for one repeat: both patches together read 256,000 tokens 1.60× as fast and 1M 2.7× (calculated), with the same picks and the same accuracy, and vLLM's tests pass. The complete output of the speed test is lost; vLLM wants it, so it has to run again (2 h, $2.70) before the owner can submit |
+| [E40](E40-int8-experts/) | INT8 experts for Qwen4-35B-A3B, converted by vLLM while it loads the FP8 checkpoint: speed, cost and quality against FP8 (R55) | i8-a, i8-b | orchestrator | **speed done, quality partly** (2026-12-29): whole job $0.52 instead of $0.63/M (−17%), but 1.22 points less on 5,000 MMLU letters, so FP8 stays the default; GSM8K −0.3. INT8's single answers are lost; to repeat: 75 min, $1.70 |
 
 Status values: planned, queued, running, done, blocked, candidate (only if earlier results warrant it).
 
@@ -219,3 +219,20 @@ Status values: planned, queued, running, done, blocked, candidate (only if earli
   starting a VM moves it to another host in 2 minutes. northcentralus and swedencentral had only fast hosts (4 of 4 placements); eastus2
   and westus2, where most v6 experiments ran, 2 of 11. So their costs per token are probably on the high side; E36's VM was a slow one.
   Lesson: moving a VM told four explanations apart within half an hour, for the price of one more benchmark run.
+- 2026-12-29 (E39): **The faster search works as two small changes to vLLM's own source.** Each page of the index is loaded once for all tokens that read it, and
+  multiplied through PyTorch's AMX function; the 512 best are chosen 16 scores at a time. Reading 256,000 tokens takes 489 s instead of 784, and GSM8K stays at 90.8%.
+  Main itself changes 22 of 250 answers from run to run, the patches 21. Lessons: build like the releases (`-O3` made the old code look nearly half as fast), test with
+  requests of mixed length, and use another seed for each prompt length, or the prefix cache spoils the test.
+- 2026-12-29 (E40): **FP8 stays the default for Qwen4; INT8 experts are an option for bulk jobs that write text.** One setting makes whole jobs 21% faster, mostly in
+  reading, because writing waits for the memory. On 5,000 MMLU letters INT8 lost 1.22 points, more than the 1 point allowed in advance. With GSM8K and with
+  `low` thinking the loss was within chance (0.3 and 0.5 points).
+- 2026-12-29 02:15 UTC: **Azure disabled the subscription in the middle of both runs.** Nothing says why, but the offer has a spending limit, so most likely the month's
+  credit was used up. This project's VMs took about $34 of it since 2026-12-23, $20 of that in the last 13 hours. Both VMs stopped within 10 seconds, which wiped
+  `/mnt/data`: E39's complete speed output, patch 2 alone with 128,000 tokens, and INT8's single answers are gone. The totals survived in a watch outside the VMs. Both chains
+  had broken the rule of 2026-10-04 to save after every step; they follow it now. While the subscription is disabled, only reading and deleting work.
+- **To finish E39 and E40** (about 3.3 hours on one E16ds_v6, $4.40), when `python3 scripts/check_azure_access.py` says that the subscription is enabled:
+  1. `deploy.py start i8-b`, then `deploy.py fetch i8-b /var/lib/azslm/bundle.tar.xz FILE`: FP8's answers from E40, on the VM's permanent disk
+     (which costs $0.31 a day again from then on).
+  2. On the same VM, with FP8's files copied from `/var/lib/azslm/results` back to `/mnt/data/results`: `bench/e40_chain.sh` with `PARTS=quality VARIANTS=int8`.
+  3. The commands of [the guide](../amx_search/vllm-patch/README.md#how-to-repeat-the-tests) for E39.
+  4. Fill in the places marked TO DO in the PR texts and the open rows of E40's quality table, then tear down.

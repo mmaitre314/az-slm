@@ -112,6 +112,7 @@ for a in $ARMS; do
       echo "{\"arm\": \"$tag\", \"min_available_gib\": $((lo/1048576)), \"max_anon_gib\": $((hi/1048576))}" > /tmp/mem-last.json
       sleep 2
     done ) & watch=$!
+  ( while sleep 120; do save; done ) & saver=$!  # /mnt/data is gone if the VM is stopped, which cost E40 the answers of a whole version
   side=""
   if wants_triage; then
     rm -rf $Q && install -d -o triage -g triage -m 755 $Q
@@ -124,7 +125,7 @@ for a in $ARMS; do
     | tr '\r' '\n' > "$R/e35-$tag.log"
   rc=${PIPESTATUS[0]}
   if [ -n "$side" ]; then touch $Q/failed; wait $side; fi  # the pipeline doesn't wait for an engine that is gone
-  kill $watch 2>/dev/null; wait $watch 2>/dev/null; cat /tmp/mem-last.json >> $R/mem.jsonl
+  kill $watch $saver 2>/dev/null; wait $watch $saver 2>/dev/null; cat /tmp/mem-last.json >> $R/mem.jsonl
   docker rm -f e35 >/dev/null 2>&1
   log "ARM $tag rc=$rc $(cat /tmp/mem-last.json)"
   grep -E '^SUMMARY|^ALL STEPS' "$R/e35-$tag.log" | cut -c1-400 | sed 's/^/  /' >> "$LOG"

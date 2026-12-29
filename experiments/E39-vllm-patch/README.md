@@ -2,9 +2,10 @@
 
 | | |
 | --- | --- |
-| Status | running |
+| Status | done, but the speed test of the model has to be repeated before anything can be submitted: its complete output is lost ([below](#the-model)) |
 | VMs | `vp-a` (northcentralus) and `i8-a` (swedencentral), both on fast hosts, `Standard_E16ds_v6`: 8 cores, 16 vCPUs, Xeon Platinum 8573C, 128 GiB, Regular |
 | Dates | 2026-12-28 and 29 |
+| Cost of the experiment | about $7.50 (5.7 hours of VM time) |
 | Code | vLLM main at `32a5b8bc` (on `vp-a`) and `dfca3785` (on `i8-a`), both of 2026-12-28, built as its release images are (CMake `RelWithDebInfo`, Python 3.14.11, torch 2.14.0+cpu) |
 | Patches, PR texts, how to submit | [`amx_search/vllm-patch/`](../../amx_search/vllm-patch/) |
 | Raw data | [`raw/`](raw/) |
@@ -95,7 +96,20 @@ disturbed. There, patch 1 alone looked up to 13% slower than main; measured prop
 
 ### The model
 
-@@SERVE@@
+Mean time to the first token of the answer in seconds, one request at a time, on `vp-a`:
+
+| prompts | main | patch 1 | patch 2 | both |
+| --- | ---: | ---: | ---: | ---: |
+| 4 × 16,000 tokens | 31.5 | 29.9 (1.05×) | 30.0 (1.05×) | 28.2 (1.12×) |
+| 2 × 128,000 tokens | 324.6 | 270.9 (1.20×) | lost | 238.2 (1.36×) |
+| 1 × 256,000 tokens | 783.6 | 562.5 (1.39×) | not planned | **489.4 (1.60×)** |
+
+Compared with patch 1 alone, both patches together are 1.06, 1.14 and 1.15 times as fast. Every further token took 100 to 108 ms, in no order. Each
+combination ran once; only the prompts of 16,000 tokens ran twice with both patches, and took 28.2 and 28.7 s.
+
+**Part of this test is lost.** At 02:15 UTC on 2026-12-29 Azure disabled the subscription and stopped the VM, most likely because the monthly credit was used
+up. That wiped the local disk with the complete output, while patch 2 was reading its prompts of 128,000 tokens. The numbers above come from log lines that a
+watch outside the VM had copied ([`raw/serve-watch.txt`](raw/serve-watch.txt)). vLLM wants to see the complete output with a pull request.
 
 **Deep in a long text.** Seconds for one step of 8,000 tokens, with the parts that the patches change:
 
@@ -109,7 +123,7 @@ disturbed. There, patch 1 alone looked up to 13% slower than main; measured prop
 | 512,000 | 49.0 | 29.1 | 4.87 | 18.2 | 1.98 | 1.31 | 2.69× |
 | 1,032,000 | 81.2 | 58.6 | 7.46 | 21.1 | 3.96 | 2.04 | **3.85×** |
 
-What these steps add up to for a whole text, in minutes:
+What these steps add up to for a whole text, in minutes. For 16,000 to 256,000 tokens this calculation is within 4% of the times measured above, on the other VM:
 
 | tokens | main | both patches | |
 | ---: | ---: | ---: | ---: |
@@ -127,6 +141,9 @@ answers depend a little on which requests share a step ([E35](../E35-qwen4-bf16-
 **All criteria of R65 are met.** The picks are the same in all 603 compared rows, a prompt of 256,000 tokens is read 1.60 times as fast (needed: 1.4), and one of
 1M tokens 2.7 times (needed: 2.5). The last number is calculated from single steps. Reading the whole text with both builds would have taken two and a half
 hours more.
+
+**Each patch pays on its own.** What patch 1 saves grows with the text, because every token is compared with everything before it: 0.35 s in a step of
+8,000 tokens at the beginning of a text, 13.6 s after 256,000 tokens. What patch 2 saves grows more slowly, from 0.8 to 2.6 s.
 
 **Writing doesn't get faster or slower** in a way that this test can show: 0.10 s per token with one request, with and without the patches. The search is a tiny part
 of such a step.
@@ -154,3 +171,12 @@ releases are built with `RelWithDebInfo`. Against the wrong build, the patch wou
 **The first speed test of the model was wrong, too.** `vllm bench serve` makes random prompts from a seed. With one seed for all lengths, a prompt of 128,000
 tokens begins with the same tokens as one of 16,000, and vLLM took that part from its cache. It showed because 256,000 tokens seemed to take hardly longer
 than 128,000 (254 s after 212). Now every length has its own seed. The numbers above are from the second run.
+
+**Results belong on the permanent disk after every step.** `e39_serve.sh` kept them on the local one until the end. It now saves after each run.
+
+## Next steps
+
+- Repeat the speed test when the subscription is active again (2 hours, about $2.70): the complete output for both PR texts, and patch 2 alone with 128,000 tokens.
+- Submitting the patches is up to the owner of this repository: vLLM accepts code written with AI only from a person who understands it and stands behind it.
+  [The guide](../../amx_search/vllm-patch/) explains both changes and the steps.
+- The next larger piece of reading is the hyper-connection kernel, with 25% of a step (R71 in [RESEARCH.md](../RESEARCH.md)).

@@ -1,0 +1,29 @@
+# vp-a, 2026-12-29 (UTC), vLLM main 32a5b8bc. These lines are all that is left of the speed test: at 02:15 Azure disabled the subscription and
+# deallocated the VM, which wiped the disk with the complete output. A watch outside the VM had copied the log lines below every 40 seconds.
+# 00:24 to 00:46 is the first run, with one seed for all lengths: its prompts of 128,000 and 256,000 tokens came partly from the prefix cache
+# and don't count. Its prompts of 16,000 tokens do. The GSM8K run of 00:50 gave up on requests after 300 s and has no result.
+# From 00:56 every length has its own seed. topk, 2 x 128000 tokens, was running when the VM went away.
+00:24:41 both: ready
+00:25:17 both: GSM8K, 1 questions:  gsm8k_long 3 flexible-extract 50 exact_match ↑ 1 ± N/A ; strict-match 50 exact_match ↑ 1 ± N/A 
+00:31:45 both: GSM8K, 250 questions:  gsm8k_long 3 flexible-extract 50 exact_match ↑ 0.924 ± 0.0168 ; strict-match 50 exact_match ↑ 0.924 ± 0.0168 
+00:34:39 both, 4 x 16000 tokens: Benchmark duration (s): 163.94 ;Mean TTFT (ms): 28724.66 ;Mean TPOT (ms): 96.54 
+00:42:02 both, 2 x 128000 tokens: Benchmark duration (s): 432.80 ;Mean TTFT (ms): 213304.40 ;Mean TPOT (ms): 99.87 
+00:46:29 both, 1 x 256000 tokens: Benchmark duration (s): 256.68 ;Mean TTFT (ms): 253473.61 ;Mean TPOT (ms): 103.45 
+00:48:11 base: ready
+00:48:45 base: GSM8K, 1 questions:  gsm8k_long 3 flexible-extract 50 exact_match ↑ 1 ± N/A ; strict-match 50 exact_match ↑ 1 ± N/A 
+00:50:58 base: ready
+00:51:33 base: GSM8K, 1 questions:  gsm8k_long 3 flexible-extract 50 exact_match ↑ 1 ± N/A ; strict-match 50 exact_match ↑ 1 ± N/A 
+00:56:47 base: GSM8K, 250 questions: 
+00:59:55 base, 4 x 16000 tokens: Benchmark duration (s): 178.20 ;Mean TTFT (ms): 31460.72 ;Mean TPOT (ms): 103.06 
+01:11:01 base, 2 x 128000 tokens: Benchmark duration (s): 655.94 ;Mean TTFT (ms): 324620.80 ;Mean TPOT (ms): 108.01 
+01:24:18 base, 1 x 256000 tokens: Benchmark duration (s): 786.81 ;Mean TTFT (ms): 783603.80 ;Mean TPOT (ms): 103.55 
+01:25:59 both: ready
+01:28:56 both, 4 x 16000 tokens: Benchmark duration (s): 166.17 ;Mean TTFT (ms): 28168.76 ;Mean TPOT (ms): 105.31 
+01:37:09 both, 2 x 128000 tokens: Benchmark duration (s): 482.58 ;Mean TTFT (ms): 238198.60 ;Mean TPOT (ms): 99.64 
+01:45:32 both, 1 x 256000 tokens: Benchmark duration (s): 492.53 ;Mean TTFT (ms): 489397.73 ;Mean TPOT (ms): 101.03 
+01:47:11 search: ready
+01:50:13 search, 4 x 16000 tokens: Benchmark duration (s): 171.74 ;Mean TTFT (ms): 29903.93 ;Mean TPOT (ms): 102.60 
+01:59:32 search, 2 x 128000 tokens: Benchmark duration (s): 548.12 ;Mean TTFT (ms): 270897.01 ;Mean TPOT (ms): 102.09 
+02:09:08 search, 1 x 256000 tokens: Benchmark duration (s): 565.70 ;Mean TTFT (ms): 562484.66 ;Mean TPOT (ms): 103.83 
+02:10:50 topk: ready
+02:13:52 topk, 4 x 16000 tokens: Benchmark duration (s): 171.83 ;Mean TTFT (ms): 30023.64 ;Mean TPOT (ms): 101.85 

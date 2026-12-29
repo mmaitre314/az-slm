@@ -1,0 +1,20 @@
+# i8-b, 2026-12-29 (UTC): the totals of the quality steps, copied by a watch outside the VM (which didn't note the version; that comes from the order
+# in which the lines appeared). At 02:15 Azure disabled the subscription and deallocated the VM, which wiped the disk with INT8's answers. INT8 was reading
+# the triage reports then. FP8's answers are complete on the VM's OS disk, but can't be fetched before the subscription is active again.
+# Both versions also passed the 3 sanity questions.
+2026-12-29T00:03:53Z ARM fp8 start
+2026-12-29T01:15:04Z triage fp8 rc=0: 01:15:04 done in 864 s
+2026-12-29T01:15:12Z ARM fp8 rc=0 {"arm": "fp8", "min_available_gib": 28, "max_anon_gib": 95}
+2026-12-29T01:15:15Z ARM int8 start
+{"tag": "fp8", "step": "load", "seconds": 131.7, "max_num_seqs": 256}
+{"tag": "fp8", "step": "letter", "n": 5000, "right": 3723, "accuracy": 0.7446, "seconds": 1070.4, "tokens_in": 812098, "tokens_out": 5000, "no_answer": 2, "cut_off": 5000}
+{"tag": "fp8", "step": "gsm8k", "n": 1319, "right": 1269, "accuracy": 0.9621, "seconds": 1429.1, "tokens_in": 174043, "tokens_out": 249882, "no_answer": 0, "cut_off": 15}
+{"tag": "fp8", "step": "low", "n": 400, "right": 365, "accuracy": 0.9125, "seconds": 521.9, "tokens_in": 64359, "tokens_out": 37948, "no_answer": 3, "cut_off": 3}
+{"tag": "fp8", "step": "agree", "texts": 300, "positions": 38796, "seconds": 161.9}
+{"tag": "fp8", "step": "letter2", "n": 400, "right": 311, "accuracy": 0.7775, "seconds": 86.7, "tokens_in": 64759, "tokens_out": 400, "no_answer": 0, "cut_off": 400}
+{"tag": "int8", "step": "load", "seconds": 180.2, "max_num_seqs": 256}
+{"tag": "int8", "step": "letter", "n": 5000, "right": 3662, "accuracy": 0.7324, "seconds": 878.2, "tokens_in": 812098, "tokens_out": 5000, "no_answer": 4, "cut_off": 5000}
+{"tag": "int8", "step": "gsm8k", "n": 1319, "right": 1265, "accuracy": 0.9591, "seconds": 1249.4, "tokens_in": 174043, "tokens_out": 237093, "no_answer": 0, "cut_off": 13}
+{"tag": "int8", "step": "low", "n": 400, "right": 363, "accuracy": 0.9075, "seconds": 504.7, "tokens_in": 64359, "tokens_out": 40535, "no_answer": 3, "cut_off": 3}
+{"tag": "int8", "step": "agree", "texts": 300, "positions": 38796, "seconds": 144.5}
+{"tag": "int8", "step": "letter2", "n": 400, "right": 302, "accuracy": 0.755, "seconds": 72.5, "tokens_in": 64759, "tokens_out": 400, "no_answer": 0, "cut_off": 400}

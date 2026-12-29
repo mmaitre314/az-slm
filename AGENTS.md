@@ -75,8 +75,11 @@ ARM conventions:
 - The subscription is a Visual Studio (MSDN) offer: **Spot VMs are not available** (Azure only
   allows Spot on EA, pay-as-you-go and Sponsored offers) and fail with a misleading
   `SkuNotAvailable` "Capacity Restrictions" error for every size and region. Deploy with
-  `-p priority=Regular`. A spending limit caps total cost.
-- `python3 scripts/check_azure_access.py` re-validates access and prints no identifiers.
+  `-p priority=Regular`. A spending limit caps total cost: when the monthly credit is used up, Azure disables the subscription (as it did
+  on 2026-12-29, most likely for that reason) without a warning that an agent can see. All VMs stop at once, which wipes `/mnt/data`, and everything but reading and deleting
+  fails with `ReadOnlyDisabledSubscription`. So save results to the OS disk after every step, not only at the end of a chain.
+- `python3 scripts/check_azure_access.py` re-validates access and prints no identifiers. It also shows whether the subscription is enabled and what the
+  resource group has cost this month (billing is a day or two behind). Look at it before long runs, and tell the user what a run will cost.
 
 ## Working with VMs
 
@@ -131,6 +134,9 @@ ARM conventions:
   `RelWithDebInfo` like the releases; with `-O3`, main's search takes 142 ms instead of 81. Time decode also with requests of mixed length:
   a split of the work that is fine for equal ones was 38–82% slower there. [amx_search/vllm-patch/](amx_search/vllm-patch/README.md) has two
   changes for vLLM. Only the user submits them: vLLM bans agents that do.
+- INT8 experts for Qwen4 (E40): `quantization_config={"moe": "int8_per_channel_weight_only"}` converts the FP8 checkpoint while vLLM loads it. Whole jobs
+  get 21% faster (−17% cost), but it lost 1.2 points on 5,000 MMLU questions answered with one letter. Stay with FP8 for labels and the triage; for bulk
+  text (GSM8K −0.3 points, within chance) it's an option to test.
 - Qwen4 in BF16 (E35) answers no better than FP8 and is as fast, but needs 137 GiB: an E20 size, whose 20 vCPUs are the
   whole regional quota of a VM family. FP8's answers change a little with what else is in the batch.
 

@@ -2,8 +2,10 @@
 
 | | |
 | --- | --- |
-| Status | running |
-| VMs | two `Standard_E16ds_v6` (8 cores, 16 vCPUs, 128 GiB), Regular |
+| Status | speed: done. Quality: decided, but not complete, because INT8's single answers are lost ([below](#quality)) |
+| VMs | `i8-a` (swedencentral, speed) and `i8-b` (westus3, quality), `Standard_E16ds_v6`: 8 cores, 16 vCPUs, 128 GiB, Regular |
+| Date | 2026-12-29 |
+| Cost of the experiment | about $4.20 (3.1 hours of VM time) |
 | Stack | vLLM 0.36.0rc1.dev666 CPU, image pinned as in [E33](../E33-qwen4-moe-cpu/) |
 | Model | `Qwen/Qwen4-35B-A3B-FP8` @ `96ea0a85` |
 | Raw data | [`raw/`](raw/) |
@@ -112,7 +114,27 @@ FP8 it's one operator; with INT8 I added up the operators that replace it.
 | decode, 16 requests | 110 | 102 | 1.1× | 105 | 106 |
 | decode, 1 request | 15 | 18 | 0.9× | 76 | 76 |
 
-@@QUALITY@@
+### Quality
+
+| test | questions | FP8 | INT8 | difference | tokens/s, FP8 → INT8 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| MMLU, answer with one letter at once | 5,000 | 74.46% | 73.24% | **−1.22 points** | 763 → 930 (+22%) |
+| 400 of these again in another order | 400 | 77.75% | 75.50% | −2.25 | 752 → 899 (+20%) |
+| GSM8K, written solution without thinking | 1,319 | 96.21% | 95.91% | −0.30 | 297 → 329 (+11%) |
+| MMLU with `low` thinking | 400 | 91.25% | 90.75% | −0.50 | 196 → 208 (+6%) |
+| triage reports misplaced, of 97 | 159 reports | not fetched yet | lost | | |
+| the same most likely next token | 38,796 positions | | lost | | |
+
+**A part of this is lost.** At 02:15 UTC Azure disabled the subscription and stopped the VM, most likely because the monthly credit was used up. INT8 was reading
+the triage reports then, and its single answers were only on the local disk, which was wiped. The totals above come from a copy of the log
+([`raw/quality-watch.txt`](raw/quality-watch.txt)). FP8's answers are complete on the VM's permanent disk.
+
+The planned test compares the answers question by question, so it can't be made now. The totals still allow this much:
+
+- **Letters: the loss is very probably real.** INT8 got 61 questions fewer right. That is significant (p < 0.05, exact McNemar test) unless more than 937 of the 5,000
+  questions, 18.7%, are right with one version and wrong with the other. Between BF16 and FP8 it was 8.6% (E35, 2,000 of the same questions). With 9 to 15%, p would be
+  0.005 to 0.03.
+- **GSM8K and `low`: no difference that these tests can show.** With 4 questions of 1,319 and 2 of 400, the test can't become significant, whichever questions they are.
 
 ## Cost per token
 
@@ -141,3 +163,27 @@ weights are as large as FP8 weights. INT8 gets through them at 93 GB/s, FP8 at 7
 multiplication would only bring 1.9 times. When a prompt is read, each expert gets about 512 tokens per step instead of 8, and loading the weights
 hardly matters. A small checkpoint may fit into the CPU's cache, where loading costs little. That's my guess why the tip saw 2 times for writing, too.
 
+**Answers of one letter get worse, long ones hardly (H4 only half right).** I expected at most 1 point less on both large tests. With one letter as the whole
+answer it's 1.22 points less, on GSM8K 0.3. A possible reason: a letter has to be right at the first try, while a written solution or a short thought can
+make up for a small error. The triage reports and H5 are open.
+
+**The loss is no bigger than the one from FP8 to the original BF16 file.** On 2,000 of these questions, BF16 got 73.4% right and FP8 74.6% (E35, p = 0.08), and
+nobody would call the original the worse model. So part of the 1.22 points may be luck of FP8's rounding on this test. Comparing INT8 with BF16 question
+by question would tell, and needs the lost answers, too.
+
+**The decision, by the rule set in advance: INT8 does not become the default.** The whole job is 17% cheaper, more than the 10% asked for, but the loss on the letters is
+above the limit of 1 point. The rule's other end, "not recommended", needs p < 0.05 on the lost answers. It's likely to be met.
+
+What to use:
+
+- **Jobs that choose a label or a letter at once: FP8.** That includes the triage, whose reports INT8 has yet to prove itself on.
+- **Bulk jobs that write text or think first: INT8 is worth a test on your own data**, for 17% less cost. Of 1,719 such questions it got 6 fewer right, which is
+  within chance. A loss of about a point could still be there.
+
+## Next steps
+
+- Repeat INT8's quality run when the subscription is active again (75 minutes, about $1.70). Together with FP8's saved answers it settles the paired test, the
+  triage reports and H5, and E35's saved answers allow the comparison with BF16. `e35_chain.sh` now saves every 2 minutes, so that a stopped VM can't
+  cost a whole run again.
+- 4-bit experts for few requests with long contexts (R70 in [RESEARCH.md](../RESEARCH.md)).
+- With INT8 experts, the hyper-connection kernel is the largest part of reading, 31% of a step (R71).

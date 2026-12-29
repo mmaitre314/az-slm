@@ -19,7 +19,7 @@ $1.681/h on demand ($0.325/h Spot), E16ds_v6 $1.326/h ($0.260/h Spot), E20ds_v6 
 
 | Stack | Configuration | VM | On demand | Spot-equivalent | Quality evidence | Source |
 | --- | --- | --- | ---: | ---: | --- | --- |
-| **vLLM nightly CPU, Qwen4-35B-A3B** | **FP8 (official), 608 requests at once with a 16-bit state, 8 threads** (vLLM's default 32-bit state: 384 requests, 0.83) | **E16ds_v6** | **0.78** | **0.15** | vs the 27B below: GSM8K +4.0; MMLU −6.75, or +4.5 with light thinking | [E36](experiments/E36-batch-size/), quality: [E33](experiments/E33-qwen4-moe-cpu/) |
+| **vLLM nightly CPU, Qwen4-35B-A3B** | **FP8 (official), 608 requests at once with a 16-bit state, 8 threads** (vLLM's default 32-bit state: 384 requests, 0.83) | **E16ds_v6** | **0.78**, on a fast host 0.63 ([E40](experiments/E40-int8-experts/)) | **0.15** | vs the 27B below: GSM8K +4.0; MMLU −6.75, or +4.5 with light thinking | [E36](experiments/E36-batch-size/), quality: [E33](experiments/E33-qwen4-moe-cpu/) |
 | vLLM nightly CPU, Qwen4-35B-A3B | BF16 (official), about 175 requests at once, 10 threads (FP8 in the same test: 0.93) | E20ds_v6 | 0.88 | 0.17 | = FP8 on GSM8K and MMLU; needs 160 GiB instead of 128 | [E35](experiments/E35-qwen4-bf16-high/) |
 | vLLM 0.31.0 CPU | INT8 W8A8 (community quant), 64 prompts, 8 threads | E16ds_v6 | 2.39 | 0.47 | = BF16 on GSM8K; −2.75 points on MMLU | [E18](experiments/E18-vllm-emerald-rapids/), [E16](experiments/E16-task-quality/) |
 | vLLM 0.31.0 CPU | INT8 W8A8, 64 prompts | E16ds_v7 | 3.47 | 0.67 | same | [E17](experiments/E17-vllm-scaling-mtp/) |
@@ -49,8 +49,11 @@ give 10 times the tokens per second of a single one, and no batch that fits is t
 ([E36](experiments/E36-batch-size/)). Long texts work up to the full window of 1M tokens, but only two of
 them fit at once, reading slows down with length ($2.23 for a text of 1M tokens, 1 hour and 41 minutes), and
 batches don't make it cheaper ([E37](experiments/E37-context-size/)); [amx_search/](amx_search/) reads such a text 2.5 times as
-fast. The same VM size is a quarter faster on some physical hosts, so check a new VM for 15 seconds before
-loading a model ([E38](experiments/E38-vm-speed/)). For Qwen3.8-27B: vLLM CPU with INT8 W8A8 weights on
+fast, and [two changes to vLLM's source](amx_search/vllm-patch/) do the same without an add-on
+([E39](experiments/E39-vllm-patch/)). INT8 experts, one setting in vLLM, make whole jobs 17% cheaper, but
+lost 1.2 points on MMLU by letter, so FP8 stays the default ([E40](experiments/E40-int8-experts/)). The same
+VM size is a quarter faster on some physical hosts, so check a new VM for 15 seconds before loading a
+model ([E38](experiments/E38-vm-speed/)). For Qwen3.8-27B: vLLM CPU with INT8 W8A8 weights on
 an E16ds_v6, 64+ requests in flight, one thread per physical core: ~$2.4 per million tokens on
 demand. Check quality on the actual task first; the 27B's BF16 file costs ~1.6× more. W4A16 is 4–6×
 slower and 16 threads halve throughput on this stack ([E17](experiments/E17-vllm-scaling-mtp/)). The
@@ -184,7 +187,7 @@ spend are in [PLAN.md](experiments/PLAN.md).
 | [`infra/triage.bicep`](infra/triage.bicep) | Shared pieces of the advisory triage: private storage, Prompt Shields, an identity for the VM |
 | [`bench/`](bench/) | Scripts that run on the VM (see below) |
 | [`triage/`](triage/) | The advisory triage: steps, prompts, tests, and the maintainer's script to hand reports over |
-| [`amx_search/`](amx_search/) | An add-on for vLLM's CPU image that makes Qwen4 read long texts up to 2.5 times as fast |
+| [`amx_search/`](amx_search/) | An add-on for vLLM's CPU image that makes Qwen4 read long texts up to 2.5 times as fast; [`vllm-patch/`](amx_search/vllm-patch/): the same as two changes to vLLM's source, with PR texts |
 | [`scripts/e38_hosts.py`](scripts/e38_hosts.py) | Checks how fast a VM's physical host is, and moves the VM until it's on a fast one |
 | [`data/amx_families.json`](data/amx_families.json) | AMX support of 170 ARM VM families, classified from Microsoft Learn (E01) |
 | [`results/spot_amx_2026-10-04.csv`](results/spot_amx_2026-10-04.csv) | Spot and pay-as-you-go prices, quotas and eviction rates per region and AMX size (E01) |

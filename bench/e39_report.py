@@ -9,6 +9,7 @@
 import glob
 import json
 import os
+import re
 import statistics
 import sys
 
@@ -95,7 +96,22 @@ def short(raw):
             print(f"| {name} | " + " | ".join(cell(isa, case, build, what) for isa, build, what in columns) + " |")
 
 
+def watched(raw):
+    """The mean times from the log lines that survived the end of the VM (serve-watch.txt). The last run of a kind counts."""
+    line = re.compile(r"[\d:]+ (\w+), (\d+) x (\d+) tokens: Benchmark duration \(s\): ([\d.]+) ;Mean TTFT \(ms\): ([\d.]+) ;Mean TPOT \(ms\): ([\d.]+)")
+    runs = {(int(m[3]), m[1]): (int(m[2]), float(m[5]) / 1000, float(m[6])) for m in map(line.match, open(f"{raw}/serve-watch.txt")) if m}
+    print("| prompts, one at a time | main | patch 1 | patch 2 | both |\n| --- | ---: | ---: | ---: | ---: |")
+    for length in sorted({k[0] for k in runs}):
+        n, base, _ = runs[length, "base"]
+        cells = [f"{runs[length, arm][1]:.1f}" + (f" ({base / runs[length, arm][1]:.2f}×)" if arm != "base" else "") if (length, arm) in runs else "–" for arm in ("base", "search", "topk", "both")]
+        print(f"| {n} × {length:,} tokens | " + " | ".join(cells) + " |")
+    each = [r[2] for r in runs.values()]
+    print(f"\nEach further token: {min(each):.0f} to {max(each):.0f} ms;", ", ".join(f"{arm} {length:,}: {r[2]:.1f}" for (length, arm), r in sorted(runs.items())))
+
+
 def serve(raw):
+    if os.path.exists(f"{raw}/serve-watch.txt") and not glob.glob(f"{raw}/e39-*-*.json"):
+        watched(raw)
     runs = {}
     for f in glob.glob(f"{raw}/e39-*-*.json"):
         arm, length = os.path.basename(f)[4:-5].rsplit("-", 1)

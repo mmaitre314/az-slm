@@ -1,17 +1,44 @@
 #!/usr/bin/env python3
-"""Validate Azure access from the agent sandbox: env vars set, resource group readable,
-caller has Owner-equivalent permissions on it, and Azure docs reachable.
+"""Validate Azure access from the agent sandbox: env vars set, subscription enabled, resource group
+readable, caller has Owner-equivalent permissions on it, and Azure docs reachable. Also shows what the
+resource group has cost this month, because Azure disables the subscription when its credit is used up.
 
 Prints no subscription/tenant IDs. Exits non-zero on any failure.
 """
 
 import os
 import sys
+import time
 import urllib.request
 
 import arm
 
 DOCS_URL = "https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/overview"
+
+
+def check_subscription():
+    status, body = arm.request("GET", f"/subscriptions/{os.environ['AZURE_SUBSCRIPTION_ID']}", "2022-12-01")
+    if status != 200:
+        return False, f"subscription GET returned HTTP {status}"
+    # Disabled: VMs are stopped, and only GET and DELETE work.
+    return body["state"] == "Enabled", f"subscription is {body['state']} (spending limit: {body['subscriptionPolicies'].get('spendingLimit')})"
+
+
+def check_cost():
+    now = time.gmtime()
+    query = {
+        "type": "ActualCost",
+        "timeframe": "Custom",
+        "timePeriod": {"from": time.strftime("%Y-%m-01T00:00:00Z", now), "to": time.strftime("%Y-%m-%dT23:59:59Z", now)},
+        "dataset": {"granularity": "Daily", "aggregation": {"totalCost": {"name": "Cost", "function": "Sum"}}},
+    }
+    status, body = arm.request("POST", arm.rg_path() + "/providers/Microsoft.CostManagement/query", "2023-11-01", query)
+    if status != 200:
+        return False, f"cost query returned HTTP {status}"
+    rows = body["properties"]["rows"]  # [cost, yyyymmdd, currency]
+    if not rows:
+        return True, "no cost recorded for the resource group this month yet"
+    return True, f"cost of the resource group this month: {sum(r[0] for r in rows):.2f} {rows[0][2]} up to {max(r[1] for r in rows)} (the last day or two are missing)"
 
 
 def check_resource_group():
@@ -50,7 +77,7 @@ def main():
     if failed:
         return 1
 
-    for check in (check_resource_group, check_owner, check_docs):
+    for check in (check_subscription, check_resource_group, check_owner, check_cost, check_docs):
         try:
             ok, msg = check()
         except Exception as e:  # e.g. proxy denial (URLError) or timeout

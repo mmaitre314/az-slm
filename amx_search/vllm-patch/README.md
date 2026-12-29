@@ -1,7 +1,11 @@
-# Two changes for vLLM, ready to submit
+# Two changes for vLLM
 
 They put the faster search of [amx_search/](../) into vLLM's own source. **Nothing has been sent to vLLM.** Its rules allow code written
 with AI only if a person understands it, has read every line and stands behind it, so submitting is up to you.
+
+**One thing is missing before you can submit:** the speed test of the model has to run again. vLLM asks for its complete output, and that got lost when
+Azure stopped the VM ([E39](../../experiments/E39-vllm-patch/#the-model)). The patches, their tests, the timings of the functions and the accuracy
+are done. The lines marked TO DO in the PR texts show where the output goes.
 
 | | change | PR text |
 | --- | --- | --- |
@@ -56,7 +60,7 @@ With both changes, Qwen4-35B-A3B FP8 on 8 cores, one request at a time:
 | time to the first token of the answer, prompt of 16,000 tokens | 31.5 s | 28.2 s | 1.12× |
 | 128,000 tokens | 325 s | 238 s | 1.36× |
 | 256,000 tokens | 784 s | 489 s | 1.60× |
-| 1M tokens, calculated from single steps on another VM | 107 min | 40 min | 2.7× |
+| 1M tokens, calculated from single steps (within 4% for the prompts above) | 107 min | 40 min | 2.7× |
 | each further token | 0.10 s | 0.10 s | the same |
 | GSM8K with 50 examples in the prompt, 250 questions | 90.8% | 90.8% | the same |
 
@@ -104,14 +108,15 @@ With both changes, Qwen4-35B-A3B FP8 on 8 cores, one request at a time:
 
    Co-authored-by: Claude
    ```
-4. **Run the tests again if vLLM's main branch has moved on** (next section). vLLM wants to know on which commit they passed.
+4. **Run the tests and the speed test again** (next section), if possible on vLLM's current main branch: vLLM wants to know on which commit they
+   passed. Replace the lines marked TO DO in the PR text, and the numbers if they changed.
 5. Open the pull request with the title from the first line of the PR text and the rest as its body. Tick the four open boxes when
    they're true. Submit change 1 first, and change 2 once somebody has looked at the first.
 6. A maintainer has to start vLLM's CI for you. Reviewers will probably ask for changes; you can hand me their comments.
 
 ## How to repeat the tests
 
-On an `E16ds_v6` VM (about 25 minutes until all tests and timings are done, $0.55):
+On an `E16ds_v6` VM: about 25 minutes until all tests and timings are done, then 95 minutes for the model, together $2.70. You can also ask me to do it.
 
 ```bash
 python3 scripts/deploy.py deploy infra/main.bicep --name vp-b -p vmName=vp-b -p priority=Regular -p location=northcentralus
@@ -119,6 +124,10 @@ python3 scripts/deploy.py push vp-b bench
 python3 scripts/deploy.py push vp-b amx_search/vllm-patch --dest /mnt/data/patch
 python3 scripts/deploy.py run vp-b bench/e39_setup.sh --background setup     # builds vLLM; another commit: -e COMMIT=...
 python3 scripts/deploy.py run vp-b bench/e39_check.sh --background check     # tests and timings, log in /mnt/data/results/e39-check.log
-python3 scripts/deploy.py run vp-b bench/e39_serve.sh --background serve     # the model itself, another 100 minutes
+python3 scripts/deploy.py run vp-b bench/e39_serve.sh --background serve -e GSM=none     # the model; without GSM=none also GSM8K, 15 minutes more
+python3 scripts/deploy.py run vp-b bench/e39_pack.sh
+python3 scripts/deploy.py fetch vp-b /mnt/data/e39-serve.tar.xz e39-serve.tar.xz         # e39-base-16000.txt and so on: the complete output
 python3 scripts/deploy.py teardown --run vp-b
 ```
+
+Each `--background` job has to end before the next one starts; `python3 scripts/deploy.py job vp-b setup` shows its state.

@@ -11,6 +11,7 @@ export VLLM_CPU_OMP_THREADS_BIND=$(lscpu -p=CPU,CORE | grep -v '^#' | sort -t, -
 cd /mnt/data/vllm && source .venv/bin/activate
 preload=$PWD/.venv/lib/libiomp5.so:/usr/lib/x86_64-linux-gnu/libtcmalloc_minimal.so.4
 log() { echo "$(date -u +%T) $*" | tee -a $R/e39-serve.log; }
+save() { bash /opt/azslm/bench/save_results.sh e39-serve.log 'e39-*.json' 'e39-*.txt' > /dev/null 2>&1; }  # after every run: /mnt/data is gone if the VM is stopped
 mkdir -p /mnt/data/tasks && cat > /mnt/data/tasks/gsm8k_long.yaml <<'YAML'
 include: gsm8k.yaml
 task: gsm8k_long
@@ -23,12 +24,14 @@ bench() {  # name, input tokens, output tokens, prompts
     --random-input-len $2 --random-output-len $3 --num-prompts $4 --max-concurrency 1 --ignore-eos --temperature 0 --ready-check-timeout-sec 0 --disable-tqdm \
     --percentile-metrics ttft,tpot,e2el --save-result --save-detailed --result-dir $R --result-filename e39-$1-$2.json > $R/e39-$1-$2.txt 2>&1
   log "$1, $4 x $2 tokens: $(grep -E 'Mean TTFT|Mean TPOT|Benchmark duration' $R/e39-$1-$2.txt | tr -s ' ' | paste -sd';')"
+  save
 }
 gsm8k() {  # name, questions, file
   timeout 3000 lm_eval --model local-completions --tasks gsm8k_long --include_path /mnt/data/tasks --num_fewshot 50 --limit $2 --log_samples --output_path $R/gsm-$1-$2 \
     --model_args "model=qwen4,base_url=http://127.0.0.1:8000/v1/completions,num_concurrent=64,max_retries=1,tokenized_requests=False,tokenizer=$T,max_length=20000,timeout=3000" \
     --gen_kwargs temperature=0,max_gen_toks=512 > $R/e39-gsm-$1-$2.txt 2>&1
   log "$1: GSM8K, $2 questions: $(grep -E 'exact_match' $R/e39-gsm-$1-$2.txt | tr -s ' |' ' ' | paste -sd';')"
+  save
 }
 for arm in ${ARMS:-base both search topk}; do
   cp /mnt/data/lib/$arm.so vllm/_C.abi3.so

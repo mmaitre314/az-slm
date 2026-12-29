@@ -23,7 +23,16 @@ It also passes on main.
 
 **The model.** Mean time to first token in seconds, `vllm serve` + `vllm bench serve`, random prompts, one request at a time:
 
-@@SERVE2@@
+| prompts | main | this PR | only my other PR (the search kernel) | both |
+| --- | ---: | ---: | ---: | ---: |
+| 4 × 16,000 tokens | 31.5 | 30.0 (1.05×) | 29.9 | 28.2 (1.06× of the other PR alone) |
+| 2 × 128,000 tokens | 325 | TO DO | 271 | 238 (1.14×) |
+| 1 × 256,000 tokens | 784 | not measured | 562 | 489 (1.15×) |
+
+Time per further token: 100 to 108 ms in all runs, in no order. One run each. With both changes, the prompts of 16,000 tokens ran twice: 28.2 and 28.7 s.
+
+**TO DO before submitting:** repeat this test and paste its complete output below. The complete output of the run behind these numbers is lost; they come
+from a copy of its log.
 
 **The kernel alone.** Median of one call in milliseconds, 8 threads on 8 cores, random data:
 
@@ -115,7 +124,38 @@ VLLM_CPU_KVCACHE_SPACE=1 pytest -q tests/kernels/test_qwen4_exp_cpu_kernels.py t
 The kernels alone were timed with [this script](https://github.com/mmaitre314/az-slm/blob/main/bench/e39_kernels.py): 3 rounds in turn with main, 24
 counted calls per round for the decode cases and 4 for the prompts.
 
-@@OUTPUT@@
+<details>
+<summary>Raw output</summary>
+
+**Speed**
+
+**TO DO before submitting:** paste `e39-base-*.txt` and `e39-topk-*.txt` of the repeated test here (the guide says how to get them).
+
+**Accuracy**: `lm_eval` 0.4.12, transformers 5.27.0. Main, main again, and both changes:
+
+```text
+local-completions ({'model': 'qwen4', 'base_url': 'http://127.0.0.1:8000/v1/completions', 'num_concurrent': 64, 'max_retries': 1, 'tokenized_requests': False, 'tokenizer': '$M/tokenizer-compat', 'max_length': 20000, 'timeout': 3000}), gen_kwargs: ({'temperature': 0, 'max_gen_toks': 512}), limit: 250.0, num_fewshot: 50, batch_size: 1
+
+main
+|  Tasks   |Version|     Filter     |n-shot|  Metric   |   |Value|   |Stderr|
+|----------|------:|----------------|-----:|-----------|---|----:|---|-----:|
+|gsm8k_long|      3|flexible-extract|    50|exact_match|↑  |0.908|±  |0.0183|
+|          |       |strict-match    |    50|exact_match|↑  |0.908|±  |0.0183|
+
+main, second run
+|  Tasks   |Version|     Filter     |n-shot|  Metric   |   |Value|   |Stderr|
+|----------|------:|----------------|-----:|-----------|---|----:|---|-----:|
+|gsm8k_long|      3|flexible-extract|    50|exact_match|↑  |0.892|±  |0.0197|
+|          |       |strict-match    |    50|exact_match|↑  |0.892|±  |0.0197|
+
+both changes
+|  Tasks   |Version|     Filter     |n-shot|  Metric   |   |Value|   |Stderr|
+|----------|------:|----------------|-----:|-----------|---|----:|---|-----:|
+|gsm8k_long|      3|flexible-extract|    50|exact_match|↑  |0.908|±  |0.0183|
+|          |       |strict-match    |    50|exact_match|↑  |0.908|±  |0.0183|
+```
+
+</details>
 
 ---
 

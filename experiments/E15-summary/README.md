@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | done for rounds 1–2 (2026-10-04 18:00 UTC); extended by the RESEARCH.md queue |
 | Owner | orchestrator |
-| Sources | E03, E05, E06, E09, E10, E12, E13, E16, E17, E18; decision jobs: E28–E32; Qwen4: E33, E35, E36, E37, E38 |
+| Sources | E03, E05, E06, E09, E10, E12, E13, E16, E17, E18; decision jobs: E28–E32; Qwen4: E33, E35 to E40 |
 
 > **Update 2026-12-23 ([E33](../E33-qwen4-moe-cpu/README.md)): Qwen4-35B-A3B-FP8 is now the cheapest generator, $0.91 per
 > million tokens** (512/128, 128–256 requests at once) against $2.39 for Qwen3.8-27B W8A8 on the same VM. Without
@@ -28,6 +28,10 @@
 > **Update 2026-12-28 ([E38](../E38-vm-speed/README.md)): the same VM size is 26 to 29% faster on some physical hosts,** at the same price.
 > 8 of 24 placements were on such a host, all 4 in northcentralus and swedencentral among them. Check a VM before loading a model, and
 > move it if it's slow. Most v6 costs here come from eastus2 and westus2, where fast hosts were rare, so they are probably on the high side.
+>
+> **Update 2026-12-29 ([E40](../E40-int8-experts/README.md)): INT8 experts make Qwen4 17% cheaper, but FP8 stays the default.** One setting converts the
+> experts while the model loads: $0.52 instead of $0.63 per million tokens on the same (fast) VM. On 5,000 MMLU questions answered with one letter INT8 got
+> 73.2% right instead of 74.5%; on GSM8K 95.9% instead of 96.2%, which is within chance. It's an option for bulk jobs that write text.
 
 ## Question
 
@@ -45,7 +49,7 @@ are what the same throughput would cost on an EA or pay-as-you-go subscription.
 
 | stack | configuration | VM | blended $/M, 512/128, on demand | Spot | quality evidence | source |
 | --- | --- | --- | ---: | ---: | --- | --- |
-| **vLLM nightly CPU, Qwen4-35B-A3B** | **FP8 (official), 608 requests at once with a 16-bit state, 8 threads** (32-bit state: 384 requests, 0.83) | **E16ds_v6** | **0.78** | **0.15** | vs the 27B W8A8: GSM8K +4.0, MMLU −6.75 (no thinking) or +4.5 (light thinking) | E36, quality E33 |
+| **vLLM nightly CPU, Qwen4-35B-A3B** | **FP8 (official), 608 requests at once with a 16-bit state, 8 threads** (32-bit state: 384 requests, 0.83) | **E16ds_v6** | **0.78**, on a fast host 0.63 (E40) | **0.15** | vs the 27B W8A8: GSM8K +4.0, MMLU −6.75 (no thinking) or +4.5 (light thinking) | E36, quality E33 |
 | vLLM nightly CPU, Qwen4-35B-A3B | BF16 (official), about 175 requests at once, 10 threads (FP8 in the same test: 0.93) | E20ds_v6 | 0.88 | 0.17 | = FP8 on GSM8K and MMLU | E35 |
 | vLLM 0.31.0 CPU | W8A8 (community), 64 prompts, 8 threads | E16ds_v6 | 2.39 | 0.47 | = BF16 on GSM8K; −2.75 points on MMLU (p = 0.035) | E18, E16 |
 | vLLM 0.31.0 CPU | W8A8, 64 prompts, 8 threads | E16ds_v7 (slow instance) | 3.47 | 0.67 | same | E17 |
