@@ -88,6 +88,7 @@ ARM conventions:
   - `deploy.py run <vm> bench/x.sh [-e K=V]`: runs as root under bash; returns the script's exit code.
     Run Command keeps only the **last 4 KiB** of output and times out after 90 minutes, so use
     `--background <job>` for anything long and `deploy.py job <vm> <job>` to poll it.
+  - Azure runs one Run Command per VM at a time and answers a second one with HTTP 409. Stop whatever polls the VM before a `fetch`.
   - `deploy.py fetch <vm> <remote> <local>` copies small files: ~2.9 KB per call at 20–40 s each, so 100 KB
     takes ~15 min. Shrink results on the VM first (scores computed there, compact per-item data, `xz`;
     `bench/dm_pack.sh` does this for decision runs) and make it a chain's last step.
@@ -157,6 +158,8 @@ orders to an AI, so for reports that aren't published:
   swedencentral, 2 of 3 in westus3, 2 of 9 in eastus2, 0 of 8 in centralus, eastus, southcentralus and westus2. Before loading a model:
   `deploy.py push <vm> bench`, then `python3 scripts/e38_hosts.py <vm> 5 /dev/null --until 3.2`, which moves the VM until it's on a fast host.
   Compare configurations on the same VM, or include a reference run on each VM. Two E16ds_v7 differed by 9–25%, too (E08).
+- Prefix caching can spoil a speed test (E39): with one `--seed`, the random prompts of `vllm bench serve` begin with the same tokens at every length, so the
+  longer ones come partly from the cache. Use another seed per length. `lm_eval` gives up on a request after 300 s; set `timeout=3000` in `--model_args`.
 - Quality varies too: the same model misplaced 5 to 11 of 97 test reports from run to run (E35). Pair by question, and
   repeat a run before believing a difference of a few items.
 - Being Owner doesn't include reading or writing blobs; that needs a role such as Storage Blob Data Contributor.
