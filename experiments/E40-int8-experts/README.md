@@ -104,11 +104,12 @@ AMX on all cores at 3.4 GHz, memory 131 GB/s.
 ### Where the time goes
 
 Milliseconds per step, from the PyTorch profiler. The expert block is the router, the choice of 8 experts per token, the experts and the shared expert. With
-FP8 it's one operator; with INT8 I added up the operators that replace it.
+FP8 it's one operator; with INT8 I added up the operators that replace it. The profile with 16,384 tokens also contains a step with 512, which is
+subtracted here.
 
 | | expert block, FP8 | INT8 | | the rest of the step, FP8 | INT8 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| prefill, 16,384 tokens | 4,084 | 2,142 | **1.9×** | 6,974 | 7,193 |
+| prefill, 16,384 tokens | 7,534 | 3,780 | **2.0×** | 13,346 | 13,785 |
 | prefill, 512 tokens | 633 | 504 | 1.3× | 602 | 600 |
 | decode, 256 requests | 460 | 373 | 1.2× | 650 | 659 |
 | decode, 64 requests | 242 | 209 | 1.2× | 200 | 198 |
@@ -155,7 +156,7 @@ E36 measured $0.78 for FP8 on a slow host. This VM is on a fast one, so compare 
 **It works, as the tip says (H1 confirmed).** The pinned image converts the real checkpoint while it loads. That takes 73 seconds more, and at the
 tightest moment 5 GiB of memory were left instead of 6.
 
-**Reading gets much faster, writing only a little (H2 and H3 half right).** With 16,384 tokens in a step, the expert block is 1.9 times as fast, as
+**Reading gets much faster, writing only a little (H2 and H3 half right).** With 16,384 tokens in a step, the expert block is 2.0 times as fast, as
 expected. With 256 requests that write, it's only 1.2 times as fast; I had expected 1.7 to 2.3. The whole job is still 21% faster, because most of its
 time goes into reading: of the 114 seconds saved, about 89 come from the prompts and 25 from the answers.
 

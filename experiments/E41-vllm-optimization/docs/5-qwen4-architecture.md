@@ -454,7 +454,7 @@ old columns again, because everything it needs from them is in the memory of the
 ## 5. The parts in your profiles
 
 One step of each kind, FP8 on 8 cores ([E40](../../E40-int8-experts/README.md)): prefill with 16,384 tokens took 20.9 s, decode with 256 requests 1.1
-s. (E40's own table has 11.1 s for the first one, because it averages it with a step of 512 tokens from the same profile.)
+s.
 
 | Part | Weights | Used per token | Memory | Prefill | Decode | In the profile |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
