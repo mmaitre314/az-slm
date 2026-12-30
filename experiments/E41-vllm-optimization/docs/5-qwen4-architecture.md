@@ -411,6 +411,32 @@ flowchart TD
 An expert is a small network: 2,048 numbers in, 512 in the middle, with a gate, and 2,048 out. Each layer has 256 of its own. The router scores them
 for every token, the best 8 are calculated, and their results are added up, weighted by the scores. The shared expert is calculated for every token.
 
+**How the 8 are chosen.** The router has a learned vector of 2,048 numbers for each expert. The expert's score is the dot product of that vector with
+`x`. All 256 vectors together are a matrix, so a single multiplication gives all scores, before any expert runs. Here it is in small, with 4 experts,
+vectors of 2 numbers, the best 2 chosen, and `x = [1, 2]`:
+
+| Expert | Its vector | Score | Softmax | Weight |
+| --- | --- | ---: | ---: | ---: |
+| A | [2, 0] | 2 | 0.26 | 0.27 |
+| B | [0, 1.5] | 3 | 0.70 | 0.73 |
+| C | [-1, 0.5] | 0 | 0.03 | not used |
+| D | [1, -1] | -1 | 0.01 | not used |
+
+1. **Score**: the dot product of `x` with the expert's vector.
+2. **Softmax**: makes all scores positive, adding up to 1.
+3. **Select**: keep the best ones, 2 here and 8 in Qwen4.
+4. **Weight**: divide those by their sum, so that they add up to 1 again.
+
+Only now do the chosen experts run. The result is `0.27 · A(x) + 0.73 · B(x)`, plus the shared expert. Per token and layer, the router takes 0.5
+million multiplications and the 8 experts 25 million. All 256 would take 805 million.
+
+**How the router knows which expert is good.** It doesn't check, it predicts. Its vectors are trained together with the experts. Each expert's result
+is multiplied by its weight, so training can tell whether more or less of it would have helped, and adjusts the vector. Over time, the vector points
+towards the kind of `x` that its expert handles well. Experts that weren't chosen get no such signal, so some could end up never being used. The
+reference implementation therefore has an extra training term that favors even use.
+
+Three more things to know:
+
 - **The name says it**: 35B weights in all, A3B means about 3 billion *active* per token. That's the knowledge of a large model for the arithmetic of
   a small one. 92% of the 35 billion are experts.
 - **The choice is new for each token in each layer.** Don't picture one expert for biology and one for law. In Mixtral, an earlier model with 8
@@ -426,7 +452,32 @@ The better they match, the higher the score. This is the embedding table's step 
 
 Picking the next token from the scores is vLLM's job: always the best one, or a random one of the good ones, depending on the temperature.
 
-### 3.8 What your runs leave out
+### 3.8 Between the matrices: nonlinear functions
+
+Two matrices in a row are worth one, because their product is just another matrix. So something nonlinear has to sit in between, or stacking layers
+would add nothing. Every part has that, except the embedding table and the output layer:
+
+| Part | Nonlinear functions |
+| --- | --- |
+| Experts | SiLU inside; softmax and "best 8" in the router |
+| Hyper-connections | sigmoid for the gate and the 4 weights; SiLU between its two matrices |
+| Linear attention | SiLU on keys, queries and values; sigmoid gates; softplus and exp for forgetting |
+| Sparse attention | softmax over the tokens; sigmoid gate; ReLU in the search |
+| N-gram table | sigmoid gate; SiLU |
+
+- **SiLU**, `x · sigmoid(x)`, has replaced the sigmoid in the middle of networks. It is like a smooth ReLU: negative numbers end up near 0, large
+  positive ones pass almost unchanged. An expert calculates `C · (silu(A · x) × (B · x))`, where A, B and C are its three matrices and × multiplies
+  number by number. Most current LLMs use this form, called *SwiGLU*.
+- The **sigmoid** is still there, but as a gate: a number between 0 and 1 that turns something up or down.
+- **Scaling** a vector to a standard length is nonlinear, too. So is multiplying two things that both depend on the input, as attention does with
+  queries and keys.
+
+This document is mostly about matrices because they are nearly all of the arithmetic. In your jobs with 512 + 128 tokens, a token takes 3.3 billion
+multiplications with parameters, but only about 1.4 million values of nonlinear functions. Almost half of those are in the hyper-connections.
+
+Plots of these functions, and what each one is good at, are in the [crash course on nonlinear functions](6-nonlinear-functions.md).
+
+### 3.9 What your runs leave out
 
 - The **vision encoder** turns pictures into vectors that take the place of token embeddings. From there on, the model treats them like text.
   `language_model_only=True` leaves it out.
@@ -492,7 +543,7 @@ state forgets.
 - What the model calculates for a token: notes, keys, queries, values, gates, router scores. These are called *activations*.
 - The memory of a request: the state and the KV cache.
 - What people decided before the training: 40 layers, 256 experts, 8 of them used, 2,048 numbers per copy. These are *hyperparameters*.
-- Fixed formulas: softmax, the rotation in RoPE, the hashes for the n-gram table.
+- Fixed formulas: softmax, sigmoid and SiLU, the rotation in RoPE, the hashes for the n-gram table.
 
 The parameters also give the size in memory. In your checkpoint, the experts and the n-gram table are in FP8, one byte per parameter, and everything
 else in BF16, two bytes. That makes 58 GB.

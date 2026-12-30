@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 356" width="480" height="356" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title id="t">The gate matters more than the function</title>
+<desc id="d">Test error (log-perplexity, lower is better): GEGLU (GELU + gate) 1.633, SwiGLU (SiLU + gate) 1.636, ReGLU (ReLU + gate) 1.645, gate, no function 1.648, GLU (sigmoid + gate) 1.663, ReLU 1.677, GELU 1.679, SiLU 1.683.</desc>
+<rect width="480" height="356" rx="6" fill="#ffffff"/>
+<text x="16" y="28" font-size="19" fill="#191919" font-weight="600">The gate matters more than the function</text>
+<text x="16.0" y="52.0" font-size="15" fill="#666666" text-anchor="start" font-weight="400">Test error of the same transformer (lower is better)</text>
+<circle cx="21" cy="71" r="6" fill="#257de0"/>
+<text x="34.0" y="76.0" font-size="16" fill="#191919" text-anchor="start" font-weight="400">with a gate</text>
+<circle cx="141" cy="71" r="6" fill="#f47230"/>
+<text x="154.0" y="76.0" font-size="16" fill="#191919" text-anchor="start" font-weight="400">without</text>
+<line x1="226.7" x2="226.7" y1="92" y2="322" stroke="#ececec" stroke-width="1"/>
+<text x="226.7" y="342.0" font-size="15" fill="#666666" text-anchor="middle" font-weight="400">1.64</text>
+<line x1="308.0" x2="308.0" y1="92" y2="322" stroke="#ececec" stroke-width="1"/>
+<text x="308.0" y="342.0" font-size="15" fill="#666666" text-anchor="middle" font-weight="400">1.66</text>
+<line x1="389.3" x2="389.3" y1="92" y2="322" stroke="#ececec" stroke-width="1"/>
+<text x="389.3" y="342.0" font-size="15" fill="#666666" text-anchor="middle" font-weight="400">1.68</text>
+<text x="16.0" y="113.0" font-size="15" fill="#191919" text-anchor="start" font-weight="400">GEGLU (GELU + gate)</text>
+<circle cx="198.2" cy="108" r="6.5" fill="#257de0"/>
+<text x="211.2" y="113.0" font-size="15" fill="#191919" text-anchor="start" font-weight="400">1.633</text>
+<text x="16.0" y="141.0" font-size="15" fill="#191919" text-anchor="start" font-weight="400">SwiGLU (SiLU + gate)</text>
+<circle cx="210.4" cy="136" r="6.5" fill="#257de0"/>
+<text x="223.4" y="141.0" font-size="15" fill="#191919" text-anchor="start" font-weight="400">1.636</text>
+<text x="16.0" y="169.0" font-size="15" fill="#191919" text-anchor="start" font-weight="400">ReGLU (ReLU + gate)</text>
+<circle cx="247.0" cy="164" r="6.5" fill="#257de0"/>
+<text x="260.0" y="169.0" font-size="15" fill="#191919" text-anchor="start" font-weight="400">1.645</text>
+<text x="16.0" y="197.0" font-size="15" fill="#191919" text-anchor="start" font-weight="400">gate, no function</text>
+<circle cx="259.2" cy="192" r="6.5" fill="#257de0"/>
+<text x="272.2" y="197.0" font-size="15" fill="#191919" text-anchor="start" font-weight="400">1.648</text>
+<text x="16.0" y="225.0" font-size="15" fill="#191919" text-anchor="start" font-weight="400">GLU (sigmoid + gate)</text>
+<circle cx="320.2" cy="220" r="6.5" fill="#257de0"/>
+<text x="333.2" y="225.0" font-size="15" fill="#191919" text-anchor="start" font-weight="400">1.663</text>
+<text x="16.0" y="253.0" font-size="15" fill="#191919" text-anchor="start" font-weight="400">ReLU</text>
+<circle cx="377.1" cy="248" r="6.5" fill="#f47230"/>
+<text x="390.1" y="253.0" font-size="15" fill="#191919" text-anchor="start" font-weight="400">1.677</text>
+<text x="16.0" y="281.0" font-size="15" fill="#191919" text-anchor="start" font-weight="400">GELU</text>
+<circle cx="385.3" cy="276" r="6.5" fill="#f47230"/>
+<text x="398.3" y="281.0" font-size="15" fill="#191919" text-anchor="start" font-weight="400">1.679</text>
+<text x="16.0" y="309.0" font-size="15" fill="#191919" text-anchor="start" font-weight="400">SiLU</text>
+<circle cx="401.5" cy="304" r="6.5" fill="#f47230"/>
+<text x="414.5" y="309.0" font-size="15" fill="#191919" text-anchor="start" font-weight="400">1.683</text>
+</svg>

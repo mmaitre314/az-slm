@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" width="480" height="300" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title id="t">Softmax: scores in, weights out</title>
+<desc id="d">Scores 2, 3, 0 and -1 become the weights 0.26, 0.70, 0.03 and 0.01, which add up to 1.</desc>
+<rect width="480" height="300" rx="6" fill="#ffffff"/>
+<text x="16" y="28" font-size="19" fill="#191919" font-weight="600">Softmax: scores in, weights out</text>
+<text x="16.0" y="56.0" font-size="16" fill="#191919" text-anchor="start" font-weight="400">scores (any numbers)</text>
+<text x="262.0" y="56.0" font-size="16" fill="#191919" text-anchor="start" font-weight="400">weights (add up to 1)</text>
+<line x1="16" x2="218" y1="204" y2="204" stroke="#c9c9c9" stroke-width="1"/>
+<line x1="262" x2="464" y1="204" y2="204" stroke="#c9c9c9" stroke-width="1"/>
+<path d="M32.0,204.0 V136.0 Q32.0,132.0 36.0,132.0 H52.0 Q56.0,132.0 56.0,136.0 V204.0 Z" fill="#9c9c9c"/>
+<text x="44.0" y="124.0" font-size="15" fill="#191919" text-anchor="middle" font-weight="400">2</text>
+<text x="44.0" y="286.0" font-size="15" fill="#666666" text-anchor="middle" font-weight="400">A</text>
+<path d="M278.0,204.0 V168.3 Q278.0,164.3 282.0,164.3 H298.0 Q302.0,164.3 302.0,168.3 V204.0 Z" fill="#257de0"/>
+<text x="290.0" y="156.3" font-size="15" fill="#191919" text-anchor="middle" font-weight="400">0.26</text>
+<text x="290.0" y="286.0" font-size="15" fill="#666666" text-anchor="middle" font-weight="400">A</text>
+<path d="M81.0,204.0 V100.0 Q81.0,96.0 85.0,96.0 H101.0 Q105.0,96.0 105.0,100.0 V204.0 Z" fill="#9c9c9c"/>
+<text x="93.0" y="88.0" font-size="15" fill="#191919" text-anchor="middle" font-weight="400">3</text>
+<text x="93.0" y="286.0" font-size="15" fill="#666666" text-anchor="middle" font-weight="400">B</text>
+<path d="M327.0,204.0 V100.0 Q327.0,96.0 331.0,96.0 H347.0 Q351.0,96.0 351.0,100.0 V204.0 Z" fill="#257de0"/>
+<text x="339.0" y="88.0" font-size="15" fill="#191919" text-anchor="middle" font-weight="400">0.70</text>
+<text x="339.0" y="286.0" font-size="15" fill="#666666" text-anchor="middle" font-weight="400">B</text>
+<text x="142.0" y="196.0" font-size="15" fill="#191919" text-anchor="middle" font-weight="400">0</text>
+<text x="142.0" y="286.0" font-size="15" fill="#666666" text-anchor="middle" font-weight="400">C</text>
+<path d="M376.0,204.0 V202.6 Q376.0,198.6 380.0,198.6 H396.0 Q400.0,198.6 400.0,202.6 V204.0 Z" fill="#257de0"/>
+<text x="388.0" y="190.6" font-size="15" fill="#191919" text-anchor="middle" font-weight="400">0.03</text>
+<text x="388.0" y="286.0" font-size="15" fill="#666666" text-anchor="middle" font-weight="400">C</text>
+<path d="M179.0,204.0 V236.0 Q179.0,240.0 183.0,240.0 H199.0 Q203.0,240.0 203.0,236.0 V204.0 Z" fill="#9c9c9c"/>
+<text x="191.0" y="258.0" font-size="15" fill="#191919" text-anchor="middle" font-weight="400">−1</text>
+<text x="191.0" y="286.0" font-size="15" fill="#666666" text-anchor="middle" font-weight="400">D</text>
+<rect x="425.0" y="202.0" width="24" height="2.0" fill="#257de0"/>
+<text x="437.0" y="194.0" font-size="15" fill="#191919" text-anchor="middle" font-weight="400">0.01</text>
+<text x="437.0" y="286.0" font-size="15" fill="#666666" text-anchor="middle" font-weight="400">D</text>
+</svg>
