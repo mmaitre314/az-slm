@@ -6,15 +6,15 @@
 import json
 import re
 import sys
-import urllib.request
+
+import check
 
 
 def pages(url):
     while url:
-        req = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "advisory-triage"})
-        with urllib.request.urlopen(req, timeout=60) as r:
-            yield from json.load(r)
-            m = re.search(r'<([^>]+)>;\s*rel="next"', r.headers.get("Link") or "")
+        data, headers = check.get(url, {"Accept": "application/vnd.github+json"})
+        yield from json.loads(data)
+        m = re.search(r'<([^>]+)>;\s*rel="next"', headers.get("Link") or "")
         url = m.group(1) if m else None
 
 

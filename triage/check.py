@@ -9,6 +9,7 @@ import ast
 import concurrent.futures as cf
 import datetime
 import functools
+import http.client
 import importlib
 import importlib.machinery
 import importlib.util
@@ -21,6 +22,7 @@ import re
 import subprocess
 import sys
 import tarfile
+import time
 import urllib.error
 import urllib.request
 import zipfile
@@ -57,12 +59,21 @@ def scan(names, picklescan_src):
     return json.loads(p.stdout)
 
 
-def _get(url, headers=None, limit=60_000_000):
-    with urllib.request.urlopen(urllib.request.Request(url, headers={**UA, **(headers or {})}), timeout=60) as r:
-        data = r.read(limit + 1)
-        if len(data) > limit:
-            raise ValueError("download too large")
-        return data, r.headers
+def get(url, headers=None, limit=60_000_000, method="GET"):
+    """(content, headers). Tries again for a while if the network or the site has a problem. 404 isn't a problem but an answer."""
+    for pause in (2, 10, 30, None):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={**UA, **(headers or {})}, method=method), timeout=60) as r:
+                data = r.read(limit + 1)
+                if len(data) > limit:
+                    raise ValueError("download too large")
+                if method == "GET" and len(data) < int(r.headers.get("Content-Length") or 0):
+                    raise http.client.IncompleteRead(data)
+                return data, r.headers
+        except (OSError, http.client.HTTPException) as e:
+            if pause is None or (isinstance(e, urllib.error.HTTPError) and e.code < 500 and e.code not in (403, 408, 429)):  # GitHub says 403 for "too many requests"
+                raise
+            time.sleep(pause)
 
 
 def as_written(text, module, name):
@@ -81,16 +92,16 @@ def picklescan_release(version, cache):
     """Directory with the given released version of picklescan (wheel unpacked, not installed)."""
     d = f"{cache}/picklescan-{version}"
     if not os.path.isdir(d + "/picklescan"):
-        meta = json.loads(_get(f"https://pypi.org/pypi/picklescan/{version}/json")[0])
+        meta = json.loads(get(f"https://pypi.org/pypi/picklescan/{version}/json")[0])
         url = next(f["url"] for f in meta["urls"] if f["packagetype"] == "bdist_wheel")
-        with zipfile.ZipFile(io.BytesIO(_get(url)[0])) as z:
+        with zipfile.ZipFile(io.BytesIO(get(url)[0])) as z:
             z.extractall(d)
     return d
 
 
 def picklescan_versions():
     """{version: time of release}, oldest first"""
-    rel = json.loads(_get("https://pypi.org/pypi/picklescan/json")[0])["releases"]
+    rel = json.loads(get("https://pypi.org/pypi/picklescan/json")[0])["releases"]
     ok = {v: min(f["upload_time"] for f in files) for v, files in rel.items() if any(f["packagetype"] == "bdist_wheel" for f in files) and re.fullmatch(r"[\d.]+", v)}
     return dict(sorted(ok.items(), key=lambda x: tuple(map(int, x[0].split(".")))))
 
@@ -107,9 +118,7 @@ class RangeFile(io.RawIOBase):
 
     def __init__(self, url, budget=80_000_000):
         self.url, self.pos, self.blocks, self.left = url, 0, {}, budget
-        req = urllib.request.Request(url, headers=UA, method="HEAD")
-        with urllib.request.urlopen(req, timeout=60) as r:
-            self.size = int(r.headers["Content-Length"])
+        self.size = int(get(url, method="HEAD")[1]["Content-Length"])
 
     def seekable(self):
         return True
@@ -143,7 +152,7 @@ class RangeFile(io.RawIOBase):
             self.left -= hi - lo + 1
             if self.left < 0:
                 raise ValueError("wheel needs too much data")
-            data, _ = _get(self.url, {"Range": f"bytes={lo}-{hi}"})
+            data, _ = get(self.url, {"Range": f"bytes={lo}-{hi}"})
             for k, b in enumerate(run):
                 self.blocks[b] = data[k * self.BLOCK:(k + 1) * self.BLOCK]
         data = b"".join(self.blocks[b] for b in range(first, last + 1))
@@ -174,7 +183,7 @@ def stdlib_tree(version, cache):
     """CPython's Lib/ for a release such as 3.11.9, from GitHub's source archive."""
     path = f"{cache}/python-lib-{version}.zip"
     if not os.path.exists(path):
-        data, _ = _get(f"https://codeload.github.com/python/cpython/tar.gz/refs/tags/v{version}", limit=80_000_000)
+        data, _ = get(f"https://codeload.github.com/python/cpython/tar.gz/refs/tags/v{version}", limit=80_000_000)
         with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as t, zipfile.ZipFile(path + ".tmp", "w", zipfile.ZIP_DEFLATED) as z:
             for m in t:
                 name = m.name.split("/", 1)[-1]
@@ -200,33 +209,46 @@ class Sources:
     """Not for use by several threads on the same package; different packages are fine."""
 
     def __init__(self, cache, stdlib=("3.11.9", "3.14.0", "3.9.21")):
-        self.trees, self.meta = {}, {}
+        self.known = {}
         os.makedirs(cache, exist_ok=True)
         with cf.ThreadPoolExecutor(3) as ex:
             self.stdlib = list(ex.map(lambda v: stdlib_tree(v, cache), stdlib))
 
+    def once(self, key, work):
+        """The result or the error of work(), remembered because many reports name the same package."""
+        if key not in self.known:
+            try:
+                self.known[key] = work(), None
+            except Exception as e:
+                self.known[key] = None, e
+        result, error = self.known[key]
+        if error:
+            raise error
+        return result
+
     def package(self, name, before):
-        """The newest release of a PyPI package that existed on the day the report was written."""
+        """The newest release of a PyPI package that existed on the day the report was written, or None if there is no such
+        package. An error means that it couldn't be read, which doesn't say anything about the report."""
         name = pypi_name(name)
-        try:
-            if name not in self.meta:
-                self.meta[name] = None
-                self.meta[name] = json.loads(_get(f"https://pypi.org/pypi/{name}/json")[0])
-            meta = self.meta[name]
-            if meta is None:
-                return None
-            rel = {v: [f for f in files if not f.get("yanked")] for v, files in meta["releases"].items()}
-            first = min((f["upload_time"] for files in rel.values() for f in files), default=None)
-            old = [(max(f["upload_time"] for f in files), v) for v, files in rel.items() if files and re.fullmatch(r"[\d.]+(?:post\d+)?", v)
-                   and (not before or min(f["upload_time"] for f in files) <= before)]
-            version = max(old)[1] if old else meta["info"]["version"]
-            if (name, version) not in self.trees:
-                self.trees[name, version] = None
-                self.trees[name, version] = self._open(name, version, rel.get(version) or meta["urls"], {"first_upload": first, "dist": name})
-                self.trees[name, version].others = self.stdlib
-            return self.trees[name, version]
-        except (urllib.error.HTTPError, urllib.error.URLError, ValueError, KeyError, zipfile.BadZipFile, OSError):
+        meta = self.once(name, lambda: self._about(name))
+        if meta is None:
             return None
+        rel = {v: [f for f in files if not f.get("yanked")] for v, files in meta["releases"].items()}
+        first = min((f["upload_time"] for files in rel.values() for f in files), default=None)
+        old = [(max(f["upload_time"] for f in files), v) for v, files in rel.items() if files and re.fullmatch(r"[\d.]+(?:post\d+)?", v)
+               and (not before or min(f["upload_time"] for f in files) <= before)]
+        version = max(old)[1] if old else meta["info"]["version"]
+        tree = self.once((name, version), lambda: self._open(name, version, rel.get(version) or meta["urls"], {"first_upload": first, "dist": name}))
+        tree.others = self.stdlib
+        return tree
+
+    @staticmethod
+    def _about(name):
+        try:
+            return json.loads(get(f"https://pypi.org/pypi/{name}/json")[0])
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                raise
 
     @staticmethod
     def _open(name, version, files, facts):
@@ -241,7 +263,7 @@ class Sources:
     def find(self, module, name, package="", created=None):
         """Where module.name is defined: {"status", "where", "source", "facts"}. status is
         found; compiled (it exists, but there is no source or documentation to show); unclear (the module exists and may
-        create the name while it runs); no_such_name, no_such_module, no_package."""
+        create the name while it runs); no_such_name, no_such_module, no_package. An error means that it couldn't be looked up."""
         dotted = module.split(".") + name.split(".")
         top = dotted[0]
         in_stdlib = [t for t in self.stdlib if t.module_file([top])]
@@ -252,19 +274,24 @@ class Sources:
         if in_stdlib or top in sys.stdlib_module_names or top == "__builtin__":
             hit = documented(["builtins", *dotted[1:]] if top == "__builtin__" else dotted)
             return hit or nothing(in_stdlib, dotted, "Python standard library")
-        worst = {"status": "no_package", "where": None, "source": None, "facts": {}}
+        worst, failed = {"status": "no_package", "where": None, "source": None, "facts": {}}, None
         day = (created or "")[:19] or datetime.datetime.now(datetime.timezone.utc).isoformat()[:19]
         earlier = (datetime.datetime.fromisoformat(day) - datetime.timedelta(days=540)).isoformat()
         for candidate in dict.fromkeys(c for c in (PYPI_NAMES.get(top), package if package not in ("", "python") else None, top) if c):
-            for before in (day, earlier):  # the function may be gone from the newest release
-                tree = self.package(candidate, before)
-                if tree is None:
-                    break
-                hit = lookup(tree, dotted)
-                if hit:
-                    return hit
-                if before == day or worst["status"] in ("no_such_module", "no_package"):
-                    worst = nothing([tree], dotted, tree.label, tree.facts)
+            try:
+                for before in (day, earlier):  # the function may be gone from the newest release
+                    tree = self.package(candidate, before)
+                    if tree is None:
+                        break
+                    hit = lookup(tree, dotted)
+                    if hit:
+                        return hit
+                    if before == day or worst["status"] in ("no_such_module", "no_package"):
+                        worst = nothing([tree], dotted, tree.label, tree.facts)
+            except Exception as e:
+                failed = e
+        if failed:  # it may be in the package that couldn't be read
+            raise failed
         return worst
 
 

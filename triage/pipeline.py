@@ -17,6 +17,7 @@ import os
 import re
 import sys
 import time
+import urllib.error
 
 import check
 import clean
@@ -233,13 +234,13 @@ def run(a, queue, model):
         dropped += len(r["functions"]) - len(real)
         names = dict.fromkeys(w for f in real for w in check.as_written(r["text"], f["module"], f["name"]))
         r["functions"] = [{"module": n.rsplit(".", 1)[0], "name": n.rsplit(".", 1)[1]} for n in names]
+    releases = check.picklescan_versions()  # before the many look-ups, so that it's quickly clear if there is no network
     found = look_up({(f["module"], f["name"], r["package"], (r.get("created") or "")[:19]) for r in rows for f in r["functions"]}, f"{a.cache}/sources")
     say(f"looked up {len(found)} functions; dropped {dropped} names that aren't in the report")
     versions = {}
     if a.versions:
         with open(a.versions) as f:
             versions = json.load(f)
-    releases = check.picklescan_versions()
     latest = list(releases)[-1]
     by_version = collections.defaultdict(list)
     for r in rows:
@@ -258,6 +259,8 @@ def run(a, queue, model):
             f[field] = verdict
     fs = [f for r in rows for f in r["functions"]]
     say(f"functions: {dict(collections.Counter(f['status'] for f in fs))}; picklescan: {dict(collections.Counter(f['verdict'] for f in fs))}")
+    if any(f["status"] == "lookup_failed" for f in fs):
+        say("Some functions couldn't be looked up (`lookup_failed`), so they weren't judged. If the network was the reason, run the same command again: it keeps the model's answers")
 
     # judge: from the source code, not from the report. One question per function that isn't caught yet
     need = {(f["module"], f["name"], f["where"]): f for f in fs if f["verdict"] != "dangerous" and f["_source"]}
@@ -290,7 +293,8 @@ def quietly(main):
         while tb:
             where.append(f"{os.path.basename(tb.tb_frame.f_code.co_filename)}:{tb.tb_lineno}")
             tb = tb.tb_next
-        sys.exit(f"failed: {type(e).__name__} at {' > '.join(where)}")
+        code = f" {int(e.code)}" if isinstance(e, urllib.error.HTTPError) else ""
+        sys.exit(f"failed: {type(e).__name__}{code} at {' > '.join(where)}")
 
 
 if __name__ == "__main__":

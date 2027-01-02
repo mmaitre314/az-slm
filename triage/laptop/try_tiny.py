@@ -37,8 +37,8 @@ def main(folder, program):
             fetch_public.fetch(laptop.REPO, str(pathlib.Path(folder, "published.json")))
         except urllib.error.HTTPError as e:
             print(f"`setup` didn't get the published advisories: HTTP {e.code}")
-        else:
-            raise
+        else:  # GitHub answers again, or it wasn't the reason
+            step("setup", "--model", "tiny", "--effort", "off")
     (data / "real").mkdir(exist_ok=True)
     (data / "real/advisories.json").write_text(json.dumps([{"ghsa_id": f"TEST-tiny-0000-{i:04d}", "state": "triage", "summary": title, "description": text, "created_at": "2026-06-01T00:00:00Z"}
                                                            for i, (title, text) in enumerate(REPORTS)]))

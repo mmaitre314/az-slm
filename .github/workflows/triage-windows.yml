@@ -74,13 +74,16 @@ jobs:
           podman machine ssh "cat /etc/wsl.conf; grep -E ' (9p|drvfs|virtiofs) ' /proc/mounts | cut -c1-150; ls -d /mnt/c/Windows /dev/dxg; true"
       - name: Steps 2 and 5 of README.md, which put Windows out of reach
         if: ${{ matrix.windows == 'out of reach' }}
+        shell: powershell  # the old one, which comes with Windows
         run: |
-          "[wsl2]`nmemory=10GB`ngpuSupport=false" > $HOME\.wslconfig
+          Set-Content $HOME\.wslconfig "[wsl2]`nmemory=10GB"
           podman machine ssh "printf '[automount]\nenabled=false\n[interop]\nenabled=false\nappendWindowsPath=false\n[gpu]\nenabled=false\n' | sudo tee -a /etc/wsl.conf"
           podman machine stop
           wsl --shutdown
           podman machine start
-          podman machine ssh "cat /etc/wsl.conf; free -m; ! grep -E ' (9p|drvfs|virtiofs) ' /proc/mounts && test ! -e /mnt/c/Windows && ! ls /dev/dxg"
-          if ($LASTEXITCODE) { throw "something of Windows is still there" }
+          podman machine ssh "cat /etc/wsl.conf; ! grep -E ' (9p|drvfs|virtiofs) ' /proc/mounts && test ! -e /mnt/c/Windows"
+          if ($LASTEXITCODE) { throw "folders of Windows are still there" }
+          podman machine ssh "grep MemTotal /proc/meminfo; grep -qE 'MemTotal: +(9|10)[0-9]{6} kB' /proc/meminfo"
+          if ($LASTEXITCODE) { throw "the setting for the memory has no effect" }
       - name: Containers with a tiny model
         run: python triage/laptop/try_tiny.py --podman

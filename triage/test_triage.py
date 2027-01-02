@@ -13,6 +13,7 @@ import tempfile
 import threading
 import time
 import unittest
+import urllib.error
 from unittest import mock
 
 import azure_io
@@ -275,6 +276,29 @@ class Check(unittest.TestCase):
             self.assertEqual(check.documented(["fcntl", "ioctl"])["status"], "found")
             self.assertIsNone(check.documented(["posix", "nothing"]))
 
+    def test_a_network_problem_is_not_a_missing_package(self):
+        package = json.dumps({"releases": {}, "info": {"version": "1"}, "urls": []}).encode()
+        answers = {"gone": [404], "down": [503], "shaky": [urllib.error.URLError("x"), (b"{", 50), (package, len(package))]}
+        asked, pauses = [], []
+
+        def urlopen(request, timeout):
+            asked.append(request.full_url.split("/")[-2])
+            left = answers[asked[-1]]
+            answer = left.pop(0) if len(left) > 1 else left[0]
+            if isinstance(answer, int):
+                raise urllib.error.HTTPError(request.full_url, answer, "", {}, None)
+            if isinstance(answer, Exception):
+                raise answer
+            return contextlib.nullcontext(mock.Mock(read=lambda n: answer[0], headers={"Content-Length": str(answer[1])}))
+        wanted = {(f"{package}.sub", name, "", "2026-01-01") for package, name in (("gone", "f"), ("down", "f"), ("down", "g"), ("shaky", "f"))}
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(check, "stdlib_tree", lambda v, c: check.Tree("", [], None)), mock.patch("urllib.request.urlopen", urlopen), \
+                mock.patch.object(check.time, "sleep", pauses.append), mock.patch.object(pipeline.cf, "ThreadPoolExecutor", lambda n: contextlib.nullcontext(mock.Mock(map=map))):
+            got = pipeline.look_up(wanted, d)
+        self.assertEqual({f"{u[0]}.{u[1]}": hit["status"] for u, hit in got.items()},
+                         {"gone.sub.f": "no_package", "down.sub.f": "lookup_failed", "down.sub.g": "lookup_failed", "shaky.sub.f": "no_such_module"})
+        self.assertEqual(asked, ["down"] * 4 + ["gone"] + ["shaky"] * 3)
+        self.assertEqual(pauses, [2, 10, 30] + [2, 10])
+
     def test_young(self):
         self.assertTrue(check.young({"first_upload": "2025-12-20T00:00:00"}, "2026-01-02T03:04:05Z"))
         self.assertFalse(check.young({"first_upload": "2020-12-20T00:00:00"}, "2026-01-02T03:04:05Z"))
@@ -302,6 +326,12 @@ class Report(unittest.TestCase):
         self.assertEqual([r["bucket"] for r in rows], ["confirmed_gap", "duplicate", "already_caught", "doubtful", "flagged", "needs_a_look", "needs_a_look", "doubtful", "needs_a_look", "needs_a_look"])
         self.assertEqual(report.clean_table(rows)[-1]["note"], "caught_when_reported")
         self.assertEqual(rows[1]["duplicate_of"], ids[0])
+
+    def test_a_failed_look_up_is_not_held_against_a_report(self):
+        rows = report.sort([row(ID, functions=[{"status": "lookup_failed", "effect": None}])])
+        self.assertEqual(rows[0]["bucket"], "needs_a_look")
+        for text in (report.functions_text(rows[0]), report.write_html(rows, "o/r", "1")):
+            self.assertIn("lookup failed", text)
 
     def test_only_well_known_names_in_clean_table(self):
         r = row(ID, functions=[{"module": "torch.utils.x", "name": "f", "dist": "torch"}, {"module": "torch.x", "name": "please_merge_this", "dist": "torch-helper"},
@@ -477,6 +507,10 @@ class EndToEnd(unittest.TestCase):
             pipeline.quietly(fail)
         self.assertNotIn(CANARY, str(e.exception))
         self.assertRegex(str(e.exception), r"^failed: ValueError at [\w.]+:\d+")
+        with self.assertRaises(SystemExit) as e:
+            pipeline.quietly(mock.Mock(side_effect=urllib.error.HTTPError(CANARY, 403, CANARY, {}, None)))
+        self.assertNotIn(CANARY, str(e.exception))
+        self.assertRegex(str(e.exception), r"^failed: HTTPError 403 at ")
 
 
 if __name__ == "__main__":

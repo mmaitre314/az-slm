@@ -30,6 +30,7 @@ FLAGS = {
 }
 NOTES = {"caught_when_reported": "picklescan already reported this function as dangerous when the report was written. Either the report is wrong, or it describes a way around the check."}
 MISSING = {"no_such_name", "no_such_module", "no_package"}
+NOT_READ = MISSING | {"lookup_failed"}
 # Anyone can publish a package with a function whose name is a message. The clean table shows only names that were found in
 # Python itself or in one of these packages (by its own name on PyPI, whatever folders others contain); the rest is counted.
 WELL_KNOWN = set("""
@@ -104,7 +105,7 @@ def cell(v):
 
 
 def functions_text(r):
-    return "; ".join(f"{f['module']}.{f['name']} ({f['verdict']}{', ' + f['effect'] if f.get('effect') else ''}{', ' + f['status'].replace('_', ' ') if f['status'] in MISSING else ''})"
+    return "; ".join(f"{f['module']}.{f['name']} ({f['verdict']}{', ' + f['effect'] if f.get('effect') else ''}{', ' + f['status'].replace('_', ' ') if f['status'] in NOT_READ else ''})"
                      for f in r["functions"])
 
 
@@ -141,7 +142,7 @@ def write_html(rows, repo, version, model="Qwen4"):
             link = f"https://github.com/{repo}/security/advisories/{r['id']}"
             fs = "".join(f"<div><code>{e(f['module'])}.{e(f['name'])}</code>: {e(f['verdict'])}"
                          + (f", {e(f['effect'].replace('_', ' '))}" if f.get("effect") else "")
-                         + (f", {e(f['status'].replace('_', ' '))}" if f["status"] in MISSING else "")
+                         + (f", {e(f['status'].replace('_', ' '))}" if f["status"] in NOT_READ else "")
                          + (f"<div class=note>{e(f['why'])} <br>Source: {e(f['where'] or '')}</div>" if f.get("why") else "") + "</div>" for f in r["functions"])
             flags = "".join(f"<div class=flag>{e(FLAGS.get(x, x))}</div>" for x in r["flags"])
             hidden = "".join(f"<div class=note>Hidden: <code>{e(h[:300])}</code></div>" for h in r["hidden"])
