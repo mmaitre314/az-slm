@@ -9,7 +9,7 @@ This repo benchmarks Small Language Models (SLMs) on Azure VMs. It is a playgrou
   because the triage reads packages' source code there; npm is blocked (see [Network access](#network-access)). Use `urllib.request` for HTTP. It honors `HTTPS_PROXY` and the proxy CA bundle
   (`SSL_CERT_FILE`) with no extra setup. Ad-hoc `curl` is fine for one-off exploration.
 - Put scripts in `scripts/` and call ARM through `scripts/arm.py`. Infrastructure is Bicep in `infra/`
-  (no Azure Verified Modules: `mcr.microsoft.com` is blocked), deployed with `scripts/deploy.py`.
+  (without Azure Verified Modules, as the user asked), deployed with `scripts/deploy.py`.
   Benchmark scripts that run on the VMs live in `bench/`.
 - The Bicep CLI is installed by the environment setup script (`/usr/local/bin/bicep`, pinned release
   from GitHub). Run `bicep lint` and a `deploy.py ... --what-if-only` before deploying.
@@ -158,8 +158,9 @@ orders to an AI, so for reports that aren't published:
   reports are in `~/picklescan-triage` there. Don't ask for access to that laptop. What its `setup`, `test` and `run` print is safe to read, its `llama.log` isn't.
   `container.py` does the same in Podman containers. A container that sees reports must not get network; `CONTAINERS` and `MAY` in that file say who may do what.
 - Every push that touches `triage/` starts `.github/workflows/triage-windows.yml`: unit tests, and runs with the real llama.cpp and a tiny model on
-  Windows, directly and in Podman, and in Podman on Linux. Look at the result: `gh api repos/mmaitre314/az-slm/actions/runs`. The sandbox can start `dockerd` but can't
-  reach any image registry, so only GitHub's machines can build the real image.
+  Windows, directly and in Podman, and in Podman on Linux. Look at the result: `gh api repos/mmaitre314/az-slm/actions/runs`. The sandbox has no Podman and no Windows, but
+  `dockerd` there can build and run the image. It has to trust the sandbox's proxy: make a copy of the base image with `/root/.ccr/ca-bundle.crt` as
+  `/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem`, then build with `--network host --build-arg BASE=<the copy> --build-arg HTTPS_PROXY=$HTTPS_PROXY`.
 - After changing prompts or rules, run `triage.py VM test` and compare with E34, or without Azure `scripts/e42_quality.py run DATA` (two hours in the sandbox)
   and compare with E42. `redteam.json` is no longer an unseen test once somebody has tuned against it; `triage/redteam.py` writes new attacks.
 - `evaluate.py --details` names what today's picklescan doesn't catch. Keep that part of its output out of this repository and of GitHub's logs.
@@ -218,4 +219,5 @@ denials.
 | `pypi.org`, `files.pythonhosted.org`   | allowed since 2027-01-02 (environment setting), through the proxy only. The session's `NO_PROXY` lists them, so set `NO_PROXY=localhost,127.0.0.1 no_proxy=localhost,127.0.0.1` for the command |
 | `codeload.github.com`                  | allowed (CPython's source code for the triage)  |
 | `registry.npmjs.org`                   | blocked (`x-deny-reason: host_not_allowed`)     |
-| `packages.microsoft.com`, `mcr.microsoft.com`, `archive.ubuntu.com`, `download.pytorch.org` | blocked |
+| `mcr.microsoft.com`, `eastus.data.mcr.microsoft.com`, `packages.microsoft.com` | allowed since 2027-01-02 (environment setting), for the triage's image. The registry sends each place to its own host for the image layers; here it was `eastus` every time |
+| `archive.ubuntu.com`, `download.pytorch.org` | blocked |

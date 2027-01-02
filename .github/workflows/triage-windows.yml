@@ -49,7 +49,7 @@ jobs:
           # Some of these machines send api.github.com to a relay of their own at 127.0.0.2, where a container finds only itself. Public name servers don't
           mkdir -p ~/.config/containers/containers.conf.d
           printf '[containers]\ndns_servers = ["1.1.1.1", "8.8.8.8"]\n' > ~/.config/containers/containers.conf.d/dns.conf
-          skopeo inspect --format '{{.Digest}} {{.Created}}' docker://docker.io/library/python:3.14-slim
+          skopeo inspect --format '{{.Digest}} {{.Created}}' docker://mcr.microsoft.com/azurelinux/core:4
           python triage/laptop/try_tiny.py --podman
 
   podman-windows:

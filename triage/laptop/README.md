@@ -63,6 +63,8 @@ has network, and none sees your files:
 | `triage-lookup` | fetches packages for the checks, from PyPI and GitHub only. It gets addresses like `https://pypi.org/pypi/NAME/json`, never a report | yes | its socket file |
 | `triage-download` | downloads the model, only during `setup` | yes | the model |
 
+All four use one image, which `container.py` builds on your computer from Microsoft's
+[Azure Linux 4](https://learn.microsoft.com/en-us/azure/azure-linux/container-images-overview), its Python, and llama.cpp's official program.
 Everything in them runs as an ordinary user without any of root's rights, and the programs can't be changed from inside. `setup` checks all this from inside each container and
 stops if one of them can do more than it should. Reports go in through a pipe, and only data comes out: `report.html` and the other results are written outside, with everything escaped. `export` runs on
 Windows itself, so that no container sees your GitHub login.
