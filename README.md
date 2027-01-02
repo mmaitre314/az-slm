@@ -111,7 +111,7 @@ Nothing connects to the VMs over SSH. Everything goes through Azure Resource Man
 | --- | --- |
 | Environment variables | `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_RESOURCE_GROUP`. Scripts exit if any is unset. |
 | ARM access | Owner on `$AZURE_RESOURCE_GROUP`. The scripts never log in or request tokens; they rely on the egress proxy that injects one for `management.azure.com`. |
-| Python | Python 3, standard library only (3.11 in the sandbox). PyPI is blocked there. |
+| Python | Python 3, standard library only (3.11 in the sandbox). |
 | Tools | Bicep CLI on `PATH` (`/usr/local/bin/bicep` in the sandbox) and `openssl` (throwaway SSH key). |
 | Subscription limits | Visual Studio (MSDN) offer: Spot VMs fail with a misleading `SkuNotAvailable` error, so always pass `-p priority=Regular` (the template default is `Spot`). Regional vCPU quota is 20 total and 20 per VM family, so one 16-vCPU VM per region. A spending limit caps total cost. |
 

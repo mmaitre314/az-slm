@@ -320,6 +320,13 @@ class Report(unittest.TestCase):
         self.assertNotIn("<img", page)
         self.assertIn("'=HYPERLINK", report.write_csv([r]))
 
+    def test_file_that_is_open_in_excel(self):
+        r = row(ID)
+        report.sort([r])
+        with tempfile.TemporaryDirectory() as d, mock.patch("builtins.open", side_effect=PermissionError("locked")), self.assertRaises(SystemExit) as e:
+            report.write_all([r], d, "o/r", "1")
+        self.assertIn("close it there", str(e.exception))
+
 
 class Load(unittest.TestCase):
     def test_pages_states_and_encodings(self):

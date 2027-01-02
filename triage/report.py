@@ -154,5 +154,8 @@ def write_html(rows, repo, version, model="Qwen4"):
 
 def write_all(rows, folder, repo, version, model="Qwen4"):
     for name, text in (("report.html", write_html(rows, repo, version, model)), ("report.csv", write_csv(rows)), ("clean.json", json.dumps(clean_table(rows), indent=1))):
-        with open(f"{folder}/{name}", "w", encoding="utf-8-sig" if name.endswith(".csv") else "utf-8", newline="") as f:  # Excel needs the mark
-            f.write(text)
+        try:
+            with open(f"{folder}/{name}", "w", encoding="utf-8-sig" if name.endswith(".csv") else "utf-8", newline="") as f:  # Excel needs the mark
+                f.write(text)
+        except PermissionError:
+            raise SystemExit(f"Can't write {name}. If it's open in Excel, close it there and run the same command again. All answers are kept.") from None

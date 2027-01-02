@@ -35,8 +35,9 @@ QWEN4 = {"off": {"chat_template_kwargs": {"enable_thinking": False}}, "low": {"c
 MODELS = {
     "qwen4": llama.Model(
         "Qwen4-35B-A3B, 3 bits", "unsloth/Qwen4-35B-A3B-GGUF", "e1bd2361e113c6445bcacb4f1f9c8b99e46a2dda",
-        [("UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf", 17_301_864_544, "0a55bfdb706aef740d138c4d1c4c0ac19ca4d715eaf5c37523bb0a028edc20e4"),
-         ("UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00002-of-00002.gguf", 11_520_258_240, "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4")],
+        [("UD-IQ2_M/Qwen4-35B-A3B-UD-IQ2_M-00001-of-00002.gguf", 15_092_736_096, "8d1e8959bfc6d8311ddb67caf71b3334fccff0d74550abccf89b92babd1327cd"),
+         # a table of which the model needs a few lines per word; llama.cpp reads them from the disk
+         ("UD-IQ2_M/Qwen4-35B-A3B-UD-IQ2_M-00002-of-00002.gguf", 11_520_258_240, "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4")],
         QWEN4, ("--load-mode", "none", "--lazy-mode", "on")),
 }
 
@@ -179,6 +180,7 @@ def main(args=None):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(errors="replace")  # an unusual letter in a path must not end the script when the output goes to a file
     try:
         pipeline.quietly(main)
     except KeyboardInterrupt:

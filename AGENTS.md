@@ -5,9 +5,8 @@ This repo benchmarks Small Language Models (SLMs) on Azure VMs. It is a playgrou
 ## Workflow
 
 - Commit and push directly to `main`. Do not open pull requests or create feature branches.
-- Write scripts in Python 3 (3.11 in the sandbox) using **only the standard library**. PyPI and npm
-  are blocked in the agent sandbox (see [Network access](#network-access)), so third-party packages
-  can't be installed. Use `urllib.request` for HTTP. It honors `HTTPS_PROXY` and the proxy CA bundle
+- Write scripts in Python 3 (3.11 in the sandbox) using **only the standard library**. PyPI can be reached since 2027-01-02, but only
+  because the triage reads packages' source code there; npm is blocked (see [Network access](#network-access)). Use `urllib.request` for HTTP. It honors `HTTPS_PROXY` and the proxy CA bundle
   (`SSL_CERT_FILE`) with no extra setup. Ad-hoc `curl` is fine for one-off exploration.
 - Put scripts in `scripts/` and call ARM through `scripts/arm.py`. Infrastructure is Bicep in `infra/`
   (no Azure Verified Modules: `mcr.microsoft.com` is blocked), deployed with `scripts/deploy.py`.
@@ -155,6 +154,10 @@ orders to an AI, so for reports that aren't published:
   `triage.py VM table` (fixed words, IDs, checked function names), and save the table outside this repository.
 - Don't add the picklescan repository to a session with credentials: they would give access to the reports.
 - Any change to the code must keep its output free of report text. `triage/test_triage.py` checks this with a stand-in model.
+- `triage/laptop/` runs the same code on the user's Windows laptop, without Azure (E42). The reports are in `~/picklescan-triage` there. Don't ask for
+  access to that laptop. What its `setup`, `test` and `run` print is safe to read, its `llama.log` isn't.
+- Every push that touches `triage/` starts `.github/workflows/triage-windows.yml`: unit tests, and a run with the real llama.cpp and a tiny model on
+  Windows. Look at the result: `gh api repos/mmaitre314/az-slm/actions/runs`.
 - After changing prompts or rules, run `triage.py VM test` and compare with E34. `redteam.json` is no longer an unseen test
   once somebody has tuned against it; `triage/redteam.py` writes new attacks.
 
@@ -206,9 +209,10 @@ denials.
 | `aka.ms`                               | blocked                                         |
 | `raw.githubusercontent.com`            | blocked                                         |
 | `huggingface.co`                       | allowed since 2026-12-22 (environment setting): model cards, `api/models`, small files under `raw/main/`; anonymous requests get HTTP 429 at times, retry after ~20 s |
-| `cdn-lfs.huggingface.co`               | blocked (weights: the VMs download them)        |
+| `us.aws.cdn.hf.co`                     | allowed since 2027-01-02 (environment setting): weights, which `huggingface.co` redirects to. The sandbox has about 30 GB of disk and 16 GB of memory |
 | `ollama.com`                           | blocked                                         |
 | `docs.vllm.ai`, `recipes.vllm.ai`, `hub.docker.com` | blocked                            |
-| `pypi.org`, `files.pythonhosted.org`   | blocked (`x-deny-reason: host_not_allowed`)     |
+| `pypi.org`, `files.pythonhosted.org`   | allowed since 2027-01-02 (environment setting), through the proxy only. The session's `NO_PROXY` lists them, so set `NO_PROXY=localhost,127.0.0.1 no_proxy=localhost,127.0.0.1` for the command |
+| `codeload.github.com`                  | allowed (CPython's source code for the triage)  |
 | `registry.npmjs.org`                   | blocked (`x-deny-reason: host_not_allowed`)     |
 | `packages.microsoft.com`, `mcr.microsoft.com`, `archive.ubuntu.com`, `download.pytorch.org` | blocked |

@@ -17,11 +17,17 @@ jobs:
           git fetch -q --depth 1 "https://github.com/$env:GITHUB_REPOSITORY" $env:GITHUB_SHA
           git checkout -q FETCH_HEAD
           python --version
-      - name: Unit tests of the triage
-        run: python triage/test_triage.py
-      - name: Unit tests of the laptop setup
-        if: ${{ !cancelled() }}
-        run: python triage/laptop/test_laptop.py
+      - name: Unit tests with every Python from 3.11 on that is installed
+        run: |
+          $failed = @()
+          foreach ($python in Get-ChildItem "$env:RUNNER_TOOL_CACHE\Python\3.1[1-9].*\x64\python.exe") {
+            & $python --version
+            foreach ($tests in "triage/test_triage.py", "triage/laptop/test_laptop.py") {
+              & $python $tests
+              if ($LASTEXITCODE) { $failed += "$python $tests" }
+            }
+          }
+          if ($failed) { throw "failed: $failed" }
       - name: The real llama.cpp with a tiny model
         if: ${{ !cancelled() }}
         run: python triage/laptop/try_tiny.py
