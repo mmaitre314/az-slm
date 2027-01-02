@@ -67,19 +67,25 @@ def open_storage(group):
     return account
 
 
-def upload(repo, group):
+def fetch(repo):
+    """All advisories of a repository with the maintainer's own GitHub login, and how many there are of each kind."""
     data = run("gh", "api", "--paginate", f"repos/{repo}/security-advisories?per_page=100").stdout
     text, dec, pos, states = data.decode("utf-8"), json.JSONDecoder(), 0, collections.Counter()
     while text[pos:].strip():  # one list per page
         pos += len(text[pos:]) - len(text[pos:].lstrip())
         page, pos = dec.raw_decode(text, pos)
         states.update(a["state"] for a in page)
+    return data, f"{sum(states.values())} advisories: {', '.join(f'{n} {s}' for s, n in states.most_common())}"
+
+
+def upload(repo, group):
+    data, what = fetch(repo)
     account = open_storage(group)
     with tempfile.TemporaryDirectory() as d:
         path = pathlib.Path(d, "advisories.json")
         path.write_bytes(data)
         blob("upload", account, "--name", "advisories.json", "--file", str(path), "--overwrite", "--no-progress", "--output", "none")
-    print(f"Uploaded {sum(states.values())} advisories: {', '.join(f'{n} {s}' for s, n in states.most_common())}. The triage reads the ones in triage and draft.")
+    print(f"Uploaded {what}. The triage reads the ones in triage and draft.")
 
 
 def report(group, folder="."):

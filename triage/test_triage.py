@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Tests for the triage steps; no network, no model. PICKLESCAN_SRC=<picklescan checkout>/src also tests the scan."""
+import argparse
 import base64
 import contextlib
 import io
@@ -142,9 +143,9 @@ class Ask(unittest.TestCase):
                 job = json.load(f)
             asked.append(sorted(i["id"] for i in job["items"]))
             self.assertEqual({k for i in job["items"] for k in i}, {"id", "system", "user"})
-            items = [{"id": i["id"], "finish": "stop", "text": json.dumps(Answers.good) if "bad" not in i["user"] else "?"} for i in job["items"]]
+            items = [{"id": i["id"], "finish": "stop", "text": json.dumps(Answers.good) if "bad" not in i["user"] else "?", "tokens_in": 2, "tokens_out": 1} for i in job["items"]]
             with open(f"{d}/{name}.answer.json", "w") as f:
-                json.dump({"items": items, "tokens_in": 1, "tokens_out": 1, "seconds": 1}, f)
+                json.dump({"items": items, "seconds": 1}, f)
 
         def ask(texts, effort="low"):
             with mock.patch.object(pipeline.time, "sleep", lambda s: answer("read")), contextlib.redirect_stdout(io.StringIO()):
@@ -155,6 +156,24 @@ class Ask(unittest.TestCase):
             self.assertIsNotNone(ask(["1 a"])["1"])
             ask(["1 a"], "off")
         self.assertEqual(asked, [["1", "2"], ["2", "3"], ["1"]])  # known, unusable and new; nothing; another effort
+
+    def test_interrupted_run_keeps_its_answers(self):
+        asked = []
+
+        def model(name, job):  # answers directly, as on a laptop
+            for i in job["items"]:
+                asked.append(i["id"])
+                if asked == ["1", "2", "3"]:
+                    raise KeyboardInterrupt
+                yield {"id": i["id"], "finish": "stop" if i["id"] != "4" else "control_tokens", "text": json.dumps(Answers.good), "tokens_in": 2, "tokens_out": 1}
+        items = [prompts.read_request({"id": t, "text": t}) for t in "1234"]
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(KeyboardInterrupt):
+                pipeline.ask(model, "read", prompts.READ_SCHEMA, items, "off", 9, cache=f"{d}/answers")
+            got, stats = pipeline.ask(model, "read", prompts.READ_SCHEMA, items, "off", 9, cache=f"{d}/answers")
+        self.assertEqual(asked, ["1", "2", "3", "3", "4"])
+        self.assertEqual([got[i] is not None for i in "1234"], [True, True, True, False])
+        self.assertEqual((stats["n"], stats["tokens_in"], stats["refused"]), (2, 4, ["4"]))
 
 
 class Tokens(unittest.TestCase):
@@ -246,6 +265,15 @@ class Check(unittest.TestCase):
             self.assertGreater(len(hit["source"]), 60, dotted)
         for dotted in ("os.nothing", "antigravity.x", "posix.nothing", "pkg.x"):
             self.assertIsNone(check.documented(dotted.split(".")), dotted)
+
+    def test_c_functions_that_windows_lacks(self):
+        real = check.importlib.util.find_spec
+        with mock.patch.object(check.importlib.util, "find_spec", lambda name: None if name in ("posix", "fcntl") else real(name)):
+            hit = check.documented(["posix", "posix_spawn"])
+            self.assertEqual((hit["status"], hit["split"], hit["facts"]), ("found", ("posix", "posix_spawn"), {"dist": check.STDLIB}))
+            self.assertIn("Execute the program", hit["source"])
+            self.assertEqual(check.documented(["fcntl", "ioctl"])["status"], "found")
+            self.assertIsNone(check.documented(["posix", "nothing"]))
 
     def test_young(self):
         self.assertTrue(check.young({"first_upload": "2025-12-20T00:00:00"}, "2026-01-02T03:04:05Z"))
@@ -361,63 +389,87 @@ CANARY = "zqcanaryqz"
 class EndToEnd(unittest.TestCase):
     """The whole pipeline with a stand-in for the model that repeats the reporter's words wherever it can."""
 
-    def test_reporter_text_stays_out_of_logs_and_clean_table(self):
+    @staticmethod
+    def answer(schema, item):
+        if "claim" in schema["properties"]:
+            d = {**Answers.good, "explanation": CANARY, "package": CANARY, "functions": [{"module": "evil.mod", "name": "run"}, {"module": CANARY, "name": CANARY}]}
+        else:
+            d = {"explanation": CANARY, "effect": "runs_code", "chosen_by_caller": True}
+        return {"id": item["id"], "text": CANARY if item["id"].endswith("0003") else "</think>" + json.dumps(d), "finish": "stop", "tokens_in": 1, "tokens_out": 1}
+
+    def answer_files(self, queue, stop):
+        while not stop.is_set():
+            for name in [n for n in os.listdir(queue) if n.endswith(".request.json")]:
+                try:
+                    with open(f"{queue}/{name}") as f:
+                        job = json.load(f)
+                except FileNotFoundError:  # answered and tidied up in the meantime
+                    continue
+                if not os.path.exists(f"{queue}/{name.replace('.request.', '.answer.')}"):
+                    with open(f"{queue}/tmp", "w") as f:
+                        json.dump({"items": [self.answer(job["schema"], i) for i in job["items"]], "seconds": 1}, f)
+                    os.replace(f"{queue}/tmp", f"{queue}/{name.replace('.request.', '.answer.')}")
+            time.sleep(0.02)
+
+    def triage(self, start):
+        """Runs start(folder) on three reports; returns what it printed and the files it wrote."""
         good = "Missing detection of evil.mod.run " + CANARY
         rows = [adv(good, gid="TEST-aaaa-bbbb-0001", title=CANARY), adv(f"<!-- {CANARY} -->", gid="TEST-aaaa-bbbb-0002"),
                 adv(CANARY, gid="TEST-aaaa-bbbb-0003", title="unreadable")]
-
-        def fake_model(queue, stop):
-            while not stop.is_set():
-                for name in [n for n in os.listdir(queue) if n.endswith(".request.json")]:
-                    try:
-                        with open(f"{queue}/{name}") as f:
-                            job = json.load(f)
-                    except FileNotFoundError:  # answered and tidied up in the meantime
-                        continue
-                    items = []
-                    for it in job["items"]:
-                        if "claim" in job["schema"]["properties"]:
-                            d = {**Answers.good, "explanation": CANARY, "package": CANARY, "functions": [{"module": "evil.mod", "name": "run"}, {"module": CANARY, "name": CANARY}]}
-                        else:
-                            d = {"explanation": CANARY, "effect": "runs_code", "chosen_by_caller": True}
-                        text = CANARY if it["id"].endswith("0003") else "</think>" + json.dumps(d)
-                        items.append({"id": it["id"], "text": text, "finish": "stop", "tokens_in": 1, "tokens_out": 1})
-                    if not os.path.exists(f"{queue}/{name.replace('.request.', '.answer.')}"):
-                        with open(f"{queue}/tmp", "w") as f:
-                            json.dump({"items": items, "seconds": 1, "tokens_in": 3, "tokens_out": 3}, f)
-                        os.replace(f"{queue}/tmp", f"{queue}/{name.replace('.request.', '.answer.')}")
-                time.sleep(0.02)
 
         def find(self, module, name, package="", created=None):
             if module == "evil.mod":
                 return {"status": "found", "where": "evil 1.0 on PyPI, evil/mod.py", "source": "def run(c): exec(c)", "facts": {}, "split": ("evil.mod", "run")}
             return {"status": "no_package", "where": None, "source": None, "facts": {}}
 
+        log = io.StringIO()
         with tempfile.TemporaryDirectory() as d:
-            os.makedirs(f"{d}/queue")
             with open(f"{d}/in.json", "w") as f:
                 f.write(json.dumps(rows[:2]) + json.dumps(rows[2:]))  # two pages, as gh writes them
-            stop, log = threading.Event(), io.StringIO()
-            th = threading.Thread(target=fake_model, args=(f"{d}/queue", stop))
-            th.start()
-            try:
-                with mock.patch.object(check.Sources, "__init__", lambda self, cache: None), mock.patch.object(check.Sources, "find", find), mock.patch.object(pipeline, "MODEL_TIMEOUT", 10), mock.patch.object(check, "scan", lambda names, src: ["suspicious"] * len(names)), \
-                        mock.patch.object(check, "picklescan_versions", lambda: {"9.9": "2020-01-01"}), mock.patch.object(check, "picklescan_release", lambda v, c: ""), \
-                        mock.patch.object(azure_io, "shield", lambda docs: [False] * len(docs)), contextlib.redirect_stdout(log), \
-                        mock.patch.object(sys, "argv", ["x", "--input", f"{d}/in.json", "--work", d, "--cache", f"{d}/cache"]):
-                    pipeline.main()
-            finally:
-                stop.set()
-                th.join()
-            texts = {n: pathlib.Path(d, n).read_text(encoding="utf-8") for n in ("clean.json", "report.html", "report.csv")}
+            with mock.patch.object(check.Sources, "__init__", lambda self, cache: None), mock.patch.object(check.Sources, "find", find), mock.patch.object(pipeline, "MODEL_TIMEOUT", 10), mock.patch.object(check, "scan", lambda names, src: ["suspicious"] * len(names)), \
+                    mock.patch.object(check, "picklescan_versions", lambda: {"9.9": "2020-01-01"}), mock.patch.object(check, "picklescan_release", lambda v, c: ""), \
+                    mock.patch.object(azure_io, "shield", lambda docs: [False] * len(docs)), contextlib.redirect_stdout(log):
+                start(d)
+            return log.getvalue(), {n: pathlib.Path(d, n).read_text(encoding="utf-8") for n in ("clean.json", "report.html", "report.csv")}
+
+    def verify(self, log, texts):
         table = {r["id"][-4:]: r for r in json.loads(texts["clean.json"])}
-        self.assertNotIn(CANARY, log.getvalue())
+        self.assertNotIn(CANARY, log)
         self.assertNotIn(CANARY, texts["clean.json"])
         self.assertIn(CANARY, texts["report.html"])
         self.assertEqual(table["0001"]["bucket"], "confirmed_gap")
         self.assertEqual((table["0001"]["functions"], table["0001"]["functions_not_shown"]), ([], 2))  # not a well-known package
         self.assertEqual(table["0002"], {"id": "TEST-aaaa-bbbb-0002", "bucket": "flagged"})
         self.assertEqual(table["0003"]["bucket"], "needs_a_look")
+
+    @unittest.skipIf(os.name == "nt", "the file queue is only used on the VM")
+    def test_reporter_text_stays_out_of_logs_and_clean_table(self):
+        def start(d):
+            os.makedirs(f"{d}/queue")
+            stop = threading.Event()
+            th = threading.Thread(target=self.answer_files, args=(f"{d}/queue", stop))
+            th.start()
+            try:
+                with mock.patch.object(sys, "argv", ["x", "--input", f"{d}/in.json", "--work", d, "--cache", f"{d}/cache"]):
+                    pipeline.main()
+            finally:
+                stop.set()
+                th.join()
+        self.verify(*self.triage(start))
+
+    def test_the_same_with_a_model_that_answers_directly(self):
+        settings = lambda d: argparse.Namespace(input=f"{d}/in.json", work=f"{d}", cache=f"{d}/cache", answers=f"{d}/remembered.json", states="", repo="o/r", versions=None, effort="off", no_shield=True)
+        log, texts = self.triage(lambda d: pipeline.run(settings(d), lambda name, job: (self.answer(job["schema"], i) for i in job["items"]), "Test model"))
+        self.verify(log, texts)
+        self.assertIn("Summaries are by Test model", texts["report.html"])
+
+    def test_errors_never_quote_a_report(self):
+        def fail():
+            raise ValueError(CANARY)
+        with self.assertRaises(SystemExit) as e:
+            pipeline.quietly(fail)
+        self.assertNotIn(CANARY, str(e.exception))
+        self.assertRegex(str(e.exception), r"^failed: ValueError at [\w.]+:\d+")
 
 
 if __name__ == "__main__":

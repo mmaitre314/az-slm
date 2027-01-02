@@ -8,6 +8,7 @@ installed or run.
 import ast
 import concurrent.futures as cf
 import datetime
+import functools
 import importlib
 import importlib.machinery
 import importlib.util
@@ -15,6 +16,7 @@ import inspect
 import io
 import json
 import os
+import pathlib
 import re
 import subprocess
 import sys
@@ -294,7 +296,11 @@ def opaque(tree, module, hops=4):
 
 def documented(dotted):
     """Documentation of a function that Python itself implements in C, for example posix.system. Only modules that are
-    compiled into the interpreter or shipped with it as compiled extensions are loaded; no Python file is run."""
+    compiled into the interpreter or shipped with it as compiled extensions are loaded; no Python file is run. What only
+    Linux has comes from unix_docs.json, so that Windows gives the same answers."""
+    def hit(module, name, doc):
+        return {"status": "found", "where": f"Python standard library, compiled module {module}", "facts": {"dist": STDLIB}, "split": (module, name),
+                "source": f"# {module}.{name} is implemented in C. Its documentation:\n{(doc or '(none)')[:3000]}"}
     for k in range(len(dotted) - 1, 0, -1):
         module = ".".join(dotted[:k])
         if k > 1 or module not in sys.stdlib_module_names:
@@ -308,10 +314,16 @@ def documented(dotted):
                 obj = getattr(obj, part)
         except (ImportError, AttributeError, ValueError):
             continue
-        name = ".".join(dotted)
-        return {"status": "found", "where": f"Python standard library, compiled module {module}", "facts": {"dist": STDLIB}, "split": (module, ".".join(dotted[k:])),
-                "source": f"# {name} is implemented in C. Its documentation:\n{(inspect.getdoc(obj) or '(none)')[:3000]}"}
-    return None
+        return hit(module, ".".join(dotted[k:]), inspect.getdoc(obj))
+    name = ".".join(dotted[1:])
+    return hit(dotted[0], name, unix_docs()[dotted[0]][name]) if name in unix_docs().get(dotted[0], {}) else None
+
+
+@functools.cache
+def unix_docs():
+    """{module: {name: documentation}}, written by unix_docs.py"""
+    with open(pathlib.Path(__file__).with_name("unix_docs.json"), encoding="utf-8") as f:
+        return json.load(f)["modules"]
 
 
 def young(facts, created, days=180):

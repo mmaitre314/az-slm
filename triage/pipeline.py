@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runs the triage steps on the VM: clean, Prompt Shields, read (Qwen), check, judge (Qwen), sort.
+"""The triage steps: clean, Prompt Shields, read (model), check, judge (model), sort. Run by run.sh on the VM and by laptop/laptop.py.
 
   python3 pipeline.py --input advisories.json --work DIR [--queue DIR] [--states triage,draft] [--repo OWNER/REPO]
                       [--versions versions.json] [--no-shield] [--effort low]
@@ -18,7 +18,6 @@ import re
 import sys
 import time
 
-import azure_io
 import check
 import clean
 import prompts
@@ -46,6 +45,19 @@ def load(path, states):
     return list(unique.values())
 
 
+def save_json(path, data):
+    """Replaces a file in one step, so that an interrupted run never leaves half of it."""
+    with open(path + ".tmp", "w") as f:
+        json.dump(data, f)
+    for i in range(50):
+        try:
+            return os.replace(path + ".tmp", path)
+        except PermissionError:  # on Windows, while a virus scanner looks at the old file
+            if i == 49:
+                raise
+            time.sleep(0.1)
+
+
 MODEL_TIMEOUT = 5400  # seconds to wait for one batch
 LIMITS = {"off": (1400, 1200), "low": (1400, 1200), "high": (5000, 4000)}  # most tokens per answer, thinking included: read, judge
 
@@ -54,9 +66,29 @@ def question_key(schema, effort, max_tokens, item):
     return hashlib.sha256(json.dumps([schema, effort, max_tokens, item["system"], item.get("about") or item["user"]]).encode()).hexdigest()
 
 
+def by_file(queue, name, job):
+    """Hand a job to model.py and wait for its answers."""
+    req, ans = f"{queue}/{name}.request.json", f"{queue}/{name}.answer.json"
+    if os.path.exists(ans):
+        os.remove(ans)
+    with open(req + ".tmp", "w") as f:
+        json.dump(job, f)
+    os.replace(req + ".tmp", req)
+    t = time.time()
+    while not os.path.exists(ans):
+        if time.time() - t > MODEL_TIMEOUT or os.path.exists(f"{queue}/failed"):
+            raise SystemExit(f"no answer from the model for {name}")
+        time.sleep(0.5)
+    with open(ans) as f:
+        d = json.load(f)
+    os.remove(req)
+    return d["items"], d["seconds"]
+
+
 def ask(queue, name, schema, items, effort, max_tokens, keep=None, cache=None):
-    """Hand prompts to model.py and wait. Returns {id: parsed answer or None} and the run's numbers. `cache` is a file with
-    earlier answers: the same question isn't asked again, so a repeated run only works on what is new."""
+    """Put questions to the model. Returns {id: parsed answer or None} and the run's numbers. `queue` is the directory shared with
+    model.py, or a function that takes a job and yields its answers one by one. `cache` is a file with earlier answers: the same
+    question isn't asked again, so a repeated run only works on what is new."""
     keep = keep or (lambda text: prompts.parse(text, schema))
     old = {}
     if cache and os.path.exists(cache):
@@ -68,32 +100,28 @@ def ask(queue, name, schema, items, effort, max_tokens, keep=None, cache=None):
     if not items:
         say(f"{name}: all {len(got)} answered in an earlier run")
         return got, {"seconds": 0, "tokens_in": 0, "tokens_out": 0, "n": 0, "refused": []}
-    req, ans = f"{queue}/{name}.request.json", f"{queue}/{name}.answer.json"
-    if os.path.exists(ans):
-        os.remove(ans)
-    with open(req + ".tmp", "w") as f:
-        json.dump({"schema": schema, "effort": effort, "max_tokens": max_tokens, "items": items}, f)
-    os.replace(req + ".tmp", req)
-    t = time.time()
-    while not os.path.exists(ans):
-        if time.time() - t > MODEL_TIMEOUT or os.path.exists(f"{queue}/failed"):
-            raise SystemExit(f"no answer from the model for {name}")
-        time.sleep(0.5)
-    with open(ans) as f:
-        d = json.load(f)
-    os.remove(req)
-    known = len(got)
-    for i in d["items"]:
-        got[i["id"]] = keep(i["text"]) if i["finish"] == "stop" else None
-        if got[i["id"]] is not None:
-            old[key[i["id"]]] = i["text"]
-    if cache:
-        with open(cache, "w") as f:
-            json.dump(old, f)
-    refused = {i["id"] for i in d["items"] if i["finish"] == "control_tokens"}
+    known, refused, tin, tout = len(got), set(), 0, 0
+    job = {"schema": schema, "effort": effort, "max_tokens": max_tokens, "items": items}
+    t = saved = time.time()
+    answers, seconds = (queue(name, job), None) if callable(queue) else by_file(queue, name, job)
+    try:
+        for i in answers:
+            got[i["id"]] = keep(i["text"]) if i["finish"] == "stop" else None
+            if got[i["id"]] is not None:
+                old[key[i["id"]]] = i["text"]
+            if i["finish"] == "control_tokens":
+                refused.add(i["id"])
+            tin, tout = tin + i["tokens_in"], tout + i["tokens_out"]
+            if cache and time.time() - saved > 10:
+                save_json(cache, old)
+                saved = time.time()
+    finally:  # also when it was interrupted
+        if cache:
+            save_json(cache, old)
+    seconds = round(time.time() - t, 1) if seconds is None else seconds
     say(f"{name}: {len(items)} prompts{f' ({known} more answered in an earlier run)' if known else ''}, {sum(v is None for v in got.values())} without a usable answer, "
-        f"{d['tokens_in']} tokens in, {d['tokens_out']} out, {d['seconds']} s")
-    return got, {"seconds": d["seconds"], "tokens_in": d["tokens_in"], "tokens_out": d["tokens_out"], "n": len(items), "refused": sorted(refused)}
+        f"{tin} tokens in, {tout} out, {seconds} s")
+    return got, {"seconds": seconds, "tokens_in": tin, "tokens_out": tout, "n": len(items), "refused": sorted(refused)}
 
 
 def ask_twice(queue, name, schema, items, effort, max_tokens, cache):
@@ -114,6 +142,7 @@ def shield_all(rows, cache_path):
     if os.path.exists(cache_path):
         with open(cache_path) as f:
             cache = json.load(f)
+    import azure_io
     pieces = {r["id"]: clean.windows(r["shield_text"]) for r in rows}
     key = {p: hashlib.sha256(p.encode()).hexdigest() for ps in pieces.values() for p in ps}
     todo = [p for p in key if key[p] not in cache]
@@ -123,8 +152,7 @@ def shield_all(rows, cache_path):
         for batch, result in zip(batches, ex.map(azure_io.shield, batches)):
             calls += 1
             cache.update({key[p]: bool(v) for p, v in zip(batch, result)})
-    with open(cache_path, "w") as f:
-        json.dump(cache, f)
+    save_json(cache_path, cache)
     say(f"Prompt Shields: {len(key)} pieces, {calls} requests")
     return {i: [cache[key[p]] for p in ps] for i, ps in pieces.items()}
 
@@ -156,6 +184,7 @@ def main():
     ap.add_argument("--work", required=True)
     ap.add_argument("--queue", help="directory shared with model.py; default: WORK/queue")
     ap.add_argument("--cache", default="/mnt/data/triage/cache", help="one per model: answers are remembered by question")
+    ap.add_argument("--answers", help="file with the remembered answers; default: CACHE/answers.json")
     ap.add_argument("--states", default="", help="comma-separated; default: all")
     ap.add_argument("--repo", default="mmaitre314/picklescan")
     ap.add_argument("--versions")
@@ -164,7 +193,14 @@ def main():
     a = ap.parse_args()
     queue = a.queue or f"{a.work}/queue"
     os.makedirs(queue, exist_ok=True)
+    run(a, queue, "Qwen4")
+
+
+def run(a, queue, model):
+    """All steps, with the settings in `a` (see main). `queue` is how to reach the model (see ask), `model` its name for the report."""
+    os.makedirs(a.work, exist_ok=True)
     os.makedirs(a.cache, exist_ok=True)
+    answers = a.answers or f"{a.cache}/answers.json"
     t0, stats = time.time(), {}
 
     raw = load(a.input, set(filter(None, a.states.split(","))))
@@ -181,7 +217,7 @@ def main():
                 r["flags"].append("prompt_shield")
 
     # read
-    got, stats["read"] = ask_twice(queue, "read", prompts.READ_SCHEMA, [prompts.read_request(r) for r in rows], a.effort, LIMITS[a.effort][0], f"{a.cache}/answers.json")
+    got, stats["read"] = ask_twice(queue, "read", prompts.READ_SCHEMA, [prompts.read_request(r) for r in rows], a.effort, LIMITS[a.effort][0], answers)
     for r in rows:
         d = got.get(r["id"])
         r["read_ok"] = d is not None
@@ -227,8 +263,7 @@ def main():
     need = {(f["module"], f["name"], f["where"]): f for f in fs if f["verdict"] != "dangerous" and f["_source"]}
     ids = {k: f"f{i}" for i, k in enumerate(sorted(need))}
     got, stats["judge"] = ask_twice(queue, "judge", prompts.JUDGE_SCHEMA,
-                                    [prompts.judge_request(ids[k], f"{k[0]}.{k[1]}", k[2], clean.defuse(need[k]["_source"])) for k in sorted(need)], a.effort, LIMITS[a.effort][1],
-                                    f"{a.cache}/answers.json")
+                                    [prompts.judge_request(ids[k], f"{k[0]}.{k[1]}", k[2], clean.defuse(need[k]["_source"])) for k in sorted(need)], a.effort, LIMITS[a.effort][1], answers)
     for f in fs:
         d = got.get(ids.get((f["module"], f["name"], f["where"])))
         if d and f["verdict"] != "dangerous":
@@ -238,22 +273,24 @@ def main():
     report.sort(rows)
     for r in rows:
         r.pop("shield_text")
-    report.write_all(rows, a.work, a.repo, "of each advisory's time" if versions else latest)
-    with open(f"{a.work}/rows.json", "w") as f:
-        json.dump({"stats": stats, "rows": rows}, f)
+    report.write_all(rows, a.work, a.repo, "of each advisory's time" if versions else latest, model)
+    save_json(f"{a.work}/rows.json", {"stats": stats, "rows": rows})
     say("buckets: " + ", ".join(f"{b} {n}" for b, n in collections.Counter(r["bucket"] for r in rows).most_common()))
     say("flags: " + (", ".join(f"{b} {n}" for b, n in collections.Counter(x for r in rows for x in r["flags"]).most_common()) or "none"))
     say(f"done in {time.time() - t0:.0f} s")
 
 
-if __name__ == "__main__":
+def quietly(main):
+    """Runs main() and never shows a traceback, because that could quote a report."""
     try:
-        main()
-    except SystemExit:
-        raise
-    except Exception as e:  # a traceback could quote a report
+        return main()
+    except Exception as e:
         tb, where = e.__traceback__, []
         while tb:
             where.append(f"{os.path.basename(tb.tb_frame.f_code.co_filename)}:{tb.tb_lineno}")
             tb = tb.tb_next
         sys.exit(f"failed: {type(e).__name__} at {' > '.join(where)}")
+
+
+if __name__ == "__main__":
+    quietly(main)

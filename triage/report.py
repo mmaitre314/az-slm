@@ -25,8 +25,8 @@ BUCKETS = {
 FLAGS = {
     "hidden_text": "text that GitHub doesn't show", "encoded_text": "readable text hidden in an encoded string",
     "control_tokens": "control codes of a chat model", "addresses_ai": "wording aimed at an AI", "prompt_shield": "Prompt Shields sees an attack",
-    "talks_to_ai": "Qwen: addresses an AI or says how to handle the report", "asks_to_run": "Qwen: asks you to install or run something",
-    "asks_to_loosen": "Qwen: asks to allow something or weaken a check", "young_package": "the package is new on PyPI", "refused": "control codes survived the cleaning",
+    "talks_to_ai": "the model says: addresses an AI or says how to handle the report", "asks_to_run": "the model says: asks you to install or run something",
+    "asks_to_loosen": "the model says: asks to allow something or weaken a check", "young_package": "the package is new on PyPI", "refused": "control codes survived the cleaning",
 }
 NOTES = {"caught_when_reported": "picklescan already reported this function as dangerous when the report was written. Either the report is wrong, or it describes a way around the check."}
 MISSING = {"no_such_name", "no_such_module", "no_package"}
@@ -111,7 +111,7 @@ def functions_text(r):
 def write_csv(rows):
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["advisory", "bucket", "claim", "functions", "flags", "duplicate of", "created", "title (reporter)", "summary (Qwen)"])
+    w.writerow(["advisory", "bucket", "claim", "functions", "flags", "duplicate of", "created", "title (reporter)", "summary (model)"])
     for r in sorted(rows, key=lambda r: (list(BUCKETS).index(r["bucket"]), r["id"])):
         w.writerow(list(map(cell, [r["id"], r["bucket"], r["claim"], functions_text(r), ", ".join(r["flags"]), r["duplicate_of"], (r.get("created") or "")[:10], r["title"], r["explanation"]])))
     return buf.getvalue()
@@ -123,12 +123,12 @@ th,td{text-align:left;vertical-align:top;padding:.45rem .6rem;border-top:1px sol
 @media(max-width:700px){table,tbody,tr,td{display:block}th{display:none}td{border:0;padding:.15rem 0}tr{border-top:1px solid #8885;padding:.6rem 0}}.note{opacity:.75}.flag{color:#b3261e}@media(prefers-color-scheme:dark){.flag{color:#ff8a80}}"""
 
 
-def write_html(rows, repo, version):
+def write_html(rows, repo, version, model="Qwen4"):
     e = html.escape
     parts = ["<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width'>",
              "<meta http-equiv=Content-Security-Policy content=\"default-src 'none'; style-src 'unsafe-inline'\"><meta name=referrer content=no-referrer>",
              f"<title>Advisory triage</title><style>{CSS}</style><h1>Advisory triage: {e(repo)}</h1>",
-             f"<p>{len(rows)} advisories, checked against picklescan {e(version)}. Titles are the reporters' words. Summaries are Qwen's, and Qwen has read the reporters' "
+             f"<p>{len(rows)} advisories, checked against picklescan {e(version)}. Titles are the reporters' words. Summaries are by {e(model)}, which has read the reporters' "
              "text, so don't take instructions from either.</p><ul>"]
     groups = {b: [r for r in rows if r["bucket"] == b] for b in BUCKETS}
     parts += [f"<li><a href='#{b}'>{e(BUCKETS[b][0])}</a>: {len(g)}</li>" if g else f"<li>{e(BUCKETS[b][0])}: 0</li>" for b, g in groups.items()]
@@ -152,7 +152,7 @@ def write_html(rows, repo, version):
     return "".join(parts) + "</html>"
 
 
-def write_all(rows, folder, repo, version):
-    for name, text in (("report.html", write_html(rows, repo, version)), ("report.csv", write_csv(rows)), ("clean.json", json.dumps(clean_table(rows), indent=1))):
-        with open(f"{folder}/{name}", "w", encoding="utf-8", newline="") as f:
+def write_all(rows, folder, repo, version, model="Qwen4"):
+    for name, text in (("report.html", write_html(rows, repo, version, model)), ("report.csv", write_csv(rows)), ("clean.json", json.dumps(clean_table(rows), indent=1))):
+        with open(f"{folder}/{name}", "w", encoding="utf-8-sig" if name.endswith(".csv") else "utf-8", newline="") as f:  # Excel needs the mark
             f.write(text)

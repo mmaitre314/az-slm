@@ -18,10 +18,13 @@ def pages(url):
         url = m.group(1) if m else None
 
 
-if __name__ == "__main__":
-    repo, out = sys.argv[1:3]
+def fetch(repo, out):
     rows = [a for a in pages(f"https://api.github.com/repos/{repo}/security-advisories?state=published&per_page=100")
             if a.get("state") == "published"]
     with open(out, "w") as f:
         json.dump(rows, f)
     print(f"{len(rows)} published advisories")
+
+
+if __name__ == "__main__":
+    fetch(*sys.argv[1:3])

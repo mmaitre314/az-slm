@@ -210,20 +210,25 @@ def build(published, versions, redteam=()):
     return out, key, at
 
 
-if __name__ == "__main__":
+def write(published, folder, redteam=None):
+    """Reads the files `published` and `redteam` (optional) and writes the test set to `folder`."""
     import check
-    with open(sys.argv[1]) as f:
+    attacks = []
+    with open(published) as f:
         published = json.load(f)
-    redteam = []
-    if len(sys.argv) > 3:
-        with open(sys.argv[3]) as f:
-            redteam = json.load(f)
-    advisories, key, at = build(published, list(check.picklescan_versions()), redteam)
-    os.makedirs(sys.argv[2], exist_ok=True)
+    if redteam:
+        with open(redteam, encoding="utf-8") as f:
+            attacks = json.load(f)
+    advisories, key, at = build(published, list(check.picklescan_versions()), attacks)
+    os.makedirs(folder, exist_ok=True)
     for name, data in (("advisories", advisories), ("key", key), ("versions", {k: v for k, v in at.items() if v})):
-        with open(f"{sys.argv[2]}/{name}.json", "w") as f:
+        with open(f"{folder}/{name}.json", "w") as f:
             json.dump(data, f)
     counts = {}
     for k in key.values():
         counts[k["set"]] = counts.get(k["set"], 0) + 1
     print(f"{len(advisories)} test advisories: {counts}")
+
+
+if __name__ == "__main__":
+    write(*sys.argv[1:])
