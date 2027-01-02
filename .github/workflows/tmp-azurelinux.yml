@@ -1,4 +1,4 @@
-# Temporary: what does Microsoft's registry offer as Azure Linux 4, and what is in those images?
+# Temporary: which hosts serve Azure Linux's layers and packages, and does the new Dockerfile's recipe work?
 name: tmp azure linux
 on:
   push:
@@ -9,22 +9,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Look
+      - name: Hosts
         run: |
           set +e
-          echo "== repositories"; curl -sS https://mcr.microsoft.com/v2/_catalog | jq -r '.repositories[]' | grep -i "azurelinux" | grep -viE "beta|imagecustom" | head -80
-          for r in core python base/core base/python distroless/python distroless/base; do
-            echo "== tags of azurelinux/$r"; curl -sS "https://mcr.microsoft.com/v2/azurelinux/$r/tags/list" | jq -r '.tags // .errors | tostring' | tr ',' '\n' | tr -d '[]"' | sort -V | tail -40 | tr '\n' ' '; echo
+          curl -sS --max-time 3 -H Metadata:true "http://169.254.169.254/metadata/instance/compute/location?api-version=2021-02-01&format=text"; echo " (this machine's region)"
+          d=$(skopeo inspect --raw docker://mcr.microsoft.com/azurelinux/core:4 | jq -r '.manifests[] | select(.platform.architecture=="amd64") | .digest' | head -1)
+          skopeo inspect --raw docker://mcr.microsoft.com/azurelinux/core:4 | jq -c '{mediaType, n: (.manifests | length), m: [.manifests[] | {d: .digest[0:19], p: .platform}]}' | cut -c1-900
+          echo "amd64: $d"
+          for b in $(skopeo inspect --raw docker://mcr.microsoft.com/azurelinux/core@$d | jq -r '.config.digest, .layers[].digest'); do
+            echo "$b -> $(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' https://mcr.microsoft.com/v2/azurelinux/core/blobs/$b | cut -d/ -f1-3 | cut -d'?' -f1)"
           done
-          for i in core:4 python:3.14 python:3 python:latest base/python:3.14 base/python:3 distroless/python:3.14; do
-            echo "== azurelinux/$i"; skopeo inspect --format '{{.Digest}} {{.Created}} {{.Architecture}}' docker://mcr.microsoft.com/azurelinux/$i 2>&1 | tail -1 | cut -c1-200
-          done
-          for i in core:4 python:3.14 base/python:3.14; do
-            podman pull -q mcr.microsoft.com/azurelinux/$i >/dev/null 2>&1 || continue
-            echo "== inside azurelinux/$i"; podman image inspect --format '{{.Size}} bytes, user "{{.User}}", env {{.Config.Env}}, entrypoint {{.Config.Entrypoint}}, cmd {{.Config.Cmd}}' mcr.microsoft.com/azurelinux/$i
-            podman run --rm --entrypoint=sh mcr.microsoft.com/azurelinux/$i -c '
-              grep -E "^(NAME|VERSION)=" /etc/os-release; for p in python3 dnf dnf5 tdnf useradd cat tar; do echo "$p: $(command -v $p || echo no)"; done
-              python3 -c "import ssl, sys; print(sys.version, ssl.OPENSSL_VERSION, ssl.get_default_verify_paths().cafile)"
-              ls /usr/lib64 | grep -E "^(libgomp|libstdc|libssl|libcrypto|libgcc_s|libc)\.so" | tr "\n" " "; echo; rpm -qa | wc -l; rpm -qa --qf "%{NAME} " ; echo; ls /etc/yum.repos.d 2>/dev/null; grep -rhE "^(baseurl|gpgcheck|metalink)" /etc/yum.repos.d | sort | uniq -c'
-          done
-          echo "== what has to be added to core:4"; podman run --rm mcr.microsoft.com/azurelinux/core:4 dnf install -y --setopt=install_weak_deps=False python3 libgomp 2>&1 | tail -60
+          echo "packages: $(curl -sSI https://packages.microsoft.com/azurelinux/4/prod/base/x86_64/repodata/repomd.xml | grep -iE '^(HTTP|location|server|x-cache)' | tr -d '\r' | tr '\n' ' ')"
+          for n in mcr.microsoft.com packages.microsoft.com; do echo "$n: $(getent hosts $n | head -2 | tr -s ' ' | tr '\n' ' ')"; done
