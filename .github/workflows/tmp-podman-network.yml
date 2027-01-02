@@ -34,5 +34,5 @@ jobs:
           python3 probe.py "machine"
           look "container before"
           mkdir -p ~/.config/containers/containers.conf.d
-          printf '[containers]\ndns_servers = ["168.63.129.16"]\n' > ~/.config/containers/containers.conf.d/dns.conf
-          look "container after"
+          printf '[containers]\ndns_servers = ["1.1.1.1", "8.8.8.8"]\n' > ~/.config/containers/containers.conf.d/dns.conf
+          for i in 1 2 3; do look "container after"; done
