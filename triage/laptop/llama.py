@@ -75,7 +75,7 @@ def download(url, path, size, sha256, pause=2.0):
                     f.write(block)
                     digest.update(block)
                     have += len(block)
-                    if time.time() - shown > (1 if sys.stdout.isatty() else 60):
+                    if size > 1e8 and time.time() - shown > (1 if sys.stdout.isatty() else 60):
                         shown, speed = time.time(), (have - first) / max(time.time() - started, 0.1)
                         text = f"  {have / 1e9:.1f} of {size / 1e9:.1f} GB, {speed / 1e6:.0f} MB/s, {(size - have) / max(speed, 1) / 60:.0f} min left"
                         print(f"\r{text:<60}" if sys.stdout.isatty() else text, end="" if sys.stdout.isatty() else "\n", flush=True)

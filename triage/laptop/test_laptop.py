@@ -162,14 +162,6 @@ class Model(WithServer):
                 raise KeyboardInterrupt
         self.assertIsNotNone(s.process.poll())
 
-    @unittest.skipUnless(os.name == "nt", "only on Windows")
-    def test_server_ends_with_the_script(self):
-        code = "import subprocess, sys, llama, os; p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); llama.die_together(p); print(p.pid, flush=True); os._exit(0)"
-        script = subprocess.run([sys.executable, "-c", code], cwd=HERE, capture_output=True, text=True, timeout=30)
-        self.assertRegex(script.stdout, r"^\d+\s*$", script.stderr)
-        time.sleep(1)
-        self.assertNotIn(script.stdout.strip(), subprocess.run(["tasklist", "/FI", f"PID eq {script.stdout.strip()}"], capture_output=True, text=True).stdout)
-
 
 class Commands(WithServer):
     """The command line, with the whole pipeline behind it."""
@@ -225,6 +217,16 @@ class Commands(WithServer):
         self.assertIn("8 of 8 read correctly", log.getvalue())
         self.assertNotIn("Many answers are wrong", log.getvalue())
         self.assertIn(json.loads((data / "settings.json").read_text())["at_once"], (1, 2, 4, 8))
+
+
+class Windows(unittest.TestCase):
+    @unittest.skipUnless(os.name == "nt", "only on Windows")
+    def test_server_ends_with_the_script(self):
+        code = "import subprocess, sys, llama, os; p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); llama.die_together(p); print(p.pid, flush=True); os._exit(0)"
+        script = subprocess.run([sys.executable, "-c", code], cwd=HERE, capture_output=True, text=True, timeout=30)
+        self.assertRegex(script.stdout, r"^\d+\s*$", script.stderr)
+        time.sleep(1)
+        self.assertNotIn(script.stdout.strip(), subprocess.run(["tasklist", "/FI", f"PID eq {script.stdout.strip()}"], capture_output=True, text=True).stdout)
 
 
 class Downloads(unittest.TestCase):
