@@ -323,7 +323,7 @@ class Podman(unittest.TestCase):
     def podman(self, command, stdin=None, **_):
         step = command[command.index(container.IMAGE) + 1] if command[1] == "run" else command[1]
         self.calls.append((step, command, stdin and stdin.read()))
-        answer = self.answers.get(step, b"")
+        answer = self.answers.get(step, b"{}")
         return subprocess.CompletedProcess(command, answer if isinstance(answer, int) else 0, b"" if isinstance(answer, int) else answer, b"")
 
     def main(self, *args):
@@ -338,7 +338,7 @@ class Podman(unittest.TestCase):
             self.assertTrue(volumes and all(v[0].startswith("triage-") for v in volumes), name)  # no folder of this computer
             self.assertEqual(container.MAY[name][0], "--network=none" not in options)
             self.assertEqual(container.MAY[name][1], [v[1] for v in volumes if v[2:] != ["ro"]])
-            if {"triage-data", "triage-ask"} & {v[0] for v in volumes}:
+            if {"triage-data", "triage-real", "triage-ask"} & {v[0] for v in volumes}:
                 self.assertIn("--network=none", options)
 
     def test_run(self):
@@ -351,10 +351,10 @@ class Podman(unittest.TestCase):
                 info = tarfile.TarInfo(name)
                 info.size = 3
                 t.addfile(info, io.BytesIO(b"abc"))
-        self.answers["send"] = tar.getvalue()
+        self.answers["results"] = tar.getvalue()
         out = self.main("run", "--at-once", "2")
         self.assertIn("2 GB of memory", out)
-        self.assertEqual([c[0] for c in self.calls], ["info", "build", "rm", "receive", "volume", "lookup", "serve", "sort", "rm", "send"])
+        self.assertEqual([c[0] for c in self.calls], ["info", "build", "rm", "receive", "volume", "lookup", "serve", "sort", "rm", "results"])
         self.assertEqual(self.calls[3][2], CANARY.encode())
         self.assertNotIn(CANARY, out + str([c[1] for c in self.calls]))
         self.assertEqual(self.calls[6][1][-4:], ["--model", "tiny", "--threads", "5"])
@@ -372,9 +372,19 @@ class Podman(unittest.TestCase):
             self.main("run")
         self.assertEqual((e.exception.code, self.calls[-1][0]), (3, "rm"))  # the other containers are removed
         self.answers["info"] = 125
-        with self.assertRaises(SystemExit) as e:
-            self.main("run")
-        self.assertIn("podman machine start", str(e.exception))
+        for step in ("run", "delete"):
+            with self.assertRaises(SystemExit) as e:
+                self.main(step)
+            self.assertIn("podman machine start", str(e.exception))
+        self.assertTrue((self.data / "real").exists())
+        del self.answers["info"]
+        self.answers["volume"] = 2
+        with self.assertRaises(SystemExit):
+            self.main("delete")  # says "deleted" only if that's true
+        del self.answers["volume"]
+        self.assertIn("Deleted the reports", self.main("delete"))
+        self.assertIn("triage-real", self.calls[-1][1])
+        self.assertFalse((self.data / "real").exists())
 
     def test_open_walls_stop_the_setup(self):
         good = {"is root": False, "has rights": False, "folders of Windows": [], "network": True, "writes to": ["/data/models"]}

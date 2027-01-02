@@ -43,10 +43,11 @@ CLOSED = ("--read-only", "--cap-drop=all", "--security-opt=no-new-privileges", "
 CONTAINERS = {
     "triage-download": (*CLOSED, "--volume=triage-models:/data/models"),  # the only one that can change the model's files
     "triage-model": (*CLOSED, "--network=none", "--volume=triage-models:/data/models:ro", "--volume=triage-ask:/ask"),
-    "triage-reports": (*CLOSED, "--network=none", "--volume=triage-models:/data/models:ro", "--volume=triage-data:/data", "--volume=triage-ask:/ask:ro", "--volume=triage-look:/look:ro"),
+    "triage-reports": (*CLOSED, "--network=none", "--volume=triage-models:/data/models:ro", "--volume=triage-data:/data", "--volume=triage-real:/data/real",
+                       "--volume=triage-ask:/ask:ro", "--volume=triage-look:/look:ro"),
     "triage-lookup": (*CLOSED, "--volume=triage-look:/look"),
 }
-MAY = {"triage-download": (True, ["/data/models"]), "triage-model": (False, ["/ask"]), "triage-reports": (False, ["/data"]), "triage-lookup": (True, ["/look"])}  # network, writes to
+MAY = {"triage-download": (True, ["/data/models"]), "triage-model": (False, ["/ask"]), "triage-reports": (False, ["/data", "/data/real"]), "triage-lookup": (True, ["/look"])}  # network, writes to
 RESULTS = ("report.html", "report.csv", "clean.json")
 
 
@@ -80,13 +81,18 @@ def remembered(a, **new):
     return known
 
 
-def ready(a):
-    """Stops early if Podman can't work, and builds the image if something changed."""
+def info():
     p = podman("info", "--format", "json", check=False, capture_output=True)
     if p.returncode:
         sys.exit("Podman's virtual machine isn't running. Create it once with `podman machine init`. Start it with `podman machine start`, also after a restart of Windows.")
+    return json.loads(p.stdout)
+
+
+def ready(a):
+    """Stops early if something is missing, and builds the image if something changed."""
+    have = info()["host"]["memTotal"]
     a.model = a.model or remembered(a).get("model") or next(iter(laptop.MODELS))
-    have, need = json.loads(p.stdout)["host"]["memTotal"], laptop.MODELS[a.model].files[0][1] + 3e9
+    need = laptop.MODELS[a.model].files[0][1] + 3e9
     if have < need:
         print(f"Containers can use only {have / 1e9:.0f} GB of memory here. The model wants {need / 1e9:.0f} GB, so it will be slow. README.md says how to change that (.wslconfig).")
     print("Building the image, which takes a few minutes the first time ...", flush=True)
@@ -112,9 +118,9 @@ def work(a, step):
         stop()
 
 
-def send(name, step, path):
+def send(name, path):
     with open(path, "rb") as f:
-        container(name, step, path.name, options=["--interactive"], stdin=f)
+        container(name, "receive", path.name, options=["--interactive"], stdin=f)
 
 
 def fetch_model(a):
@@ -127,7 +133,7 @@ def fetch_model(a):
     for path, size in files.items():
         if path.name in missing and path.exists():
             print(f"Copying what laptop.py has downloaded ({size / 1e9:.1f} GB) ...", flush=True)
-            send("triage-download", "receive", path)
+            send("triage-download", path)
     container("triage-download", "download", "--model", a.model)
 
 
@@ -170,23 +176,22 @@ def test(a):
 def run(a):
     export = laptop.export_file(a)
     ready(a)
-    send("triage-reports", "receive", export)
+    send("triage-reports", export)
     work(a, "sort")
-    with tarfile.open(fileobj=io.BytesIO(container("triage-reports", "send", stdout=subprocess.PIPE).stdout)) as t:
+    with tarfile.open(fileobj=io.BytesIO(container("triage-reports", "results", stdout=subprocess.PIPE).stdout)) as t:
         for name in RESULTS:
             (export.parent / name).write_bytes(t.extractfile(name).read())
     laptop.where(export.parent)
 
 
 def delete(a):
-    laptop.delete(a)
+    info()
     stop()
-    podman("volume", "rm", "--force", "triage-ask", "triage-look", *(("triage-data", "triage-models") if a.everything else ()), stdout=subprocess.DEVNULL)
+    podman("volume", "rm", "--force", "triage-real", "triage-ask", "triage-look", *(("triage-data", "triage-models") if a.everything else ()), stdout=subprocess.DEVNULL)
     if a.everything:
         podman("rmi", "--force", "--ignore", IMAGE, stdout=subprocess.DEVNULL)
         (a.data / "container.json").unlink(missing_ok=True)
-    else:
-        container("triage-reports", "forget", stdout=subprocess.DEVNULL)
+    laptop.delete(a)
 
 
 # ---- in the containers ----
@@ -205,7 +210,7 @@ def walls(a):
     print(json.dumps({"is root": os.getuid() == 0, "has rights": any(int(status[k], 16) for k in ("CapInh", "CapPrm", "CapEff", "CapBnd", "CapAmb")),
                       "can get rights": status["NoNewPrivs"].strip() != "1", "can use every system call": status["Seccomp"].strip() != "2",
                       "folders of Windows": [line.split()[1] for line in pathlib.Path("/proc/mounts").read_text().splitlines() if line.split()[2] in ("9p", "drvfs", "virtiofs")],
-                      "network": network, "writes to": [f for f in ("/", "/triage", "/data", "/data/models", "/ask", "/look") if writable(f)]}))
+                      "network": network, "writes to": [f for f in ("/", "/triage", "/data", "/data/models", "/data/real", "/ask", "/look") if writable(f)]}))
 
 
 def missing(a):
@@ -292,7 +297,7 @@ def results(a):
 
 def inside(args):
     steps = {"walls": walls, "missing": missing, "receive": receive, "download": lambda a: llama.fetch_model(a.data, laptop.MODELS[a.model]), "bench": bench, "serve": serve, "lookup": lookup,
-             "measure": laptop.measure, "test": laptop.test, "sort": laptop.sort, "send": results, "forget": laptop.delete}
+             "measure": laptop.measure, "test": laptop.test, "sort": laptop.sort, "results": results}
     ap = argparse.ArgumentParser()
     ap.add_argument("step", choices=steps)
     ap.add_argument("file", nargs="?")
@@ -300,7 +305,7 @@ def inside(args):
     ap.add_argument("--effort", default="low")
     ap.add_argument("--at-once", type=int)
     ap.add_argument("--threads", type=int)
-    ap.set_defaults(data=pathlib.Path("/data"), server=pathlib.Path("/ask"), cpu=True, everything=False)
+    ap.set_defaults(data=pathlib.Path("/data"), server=pathlib.Path("/ask"), cpu=True)
     a = ap.parse_args(args)
     if a.step in ("measure", "test", "sort"):
         urllib.request.install_opener(urllib.request.build_opener(urllib.request.ProxyHandler({}), ThroughLookup))

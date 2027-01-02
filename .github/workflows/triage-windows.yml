@@ -69,3 +69,13 @@ jobs:
           podman info
       - name: Containers with a tiny model
         run: python triage/laptop/try_tiny.py --podman
+      - name: The same after taking the Windows drives away from Podman's machine, as README.md describes
+        run: |
+          podman machine ssh "cat /etc/wsl.conf; ls -d /mnt/c/Windows"
+          if ($LASTEXITCODE) { throw "there were no drives to take away" }
+          podman machine ssh "printf '[automount]\nenabled=false\n[interop]\nenabled=false\n' | sudo tee -a /etc/wsl.conf"
+          podman machine stop
+          podman machine start
+          podman machine ssh "cat /etc/wsl.conf; ls -A /mnt; grep -cE ' (9p|drvfs|virtiofs) ' /proc/mounts; test ! -e /mnt/c/Windows"
+          if ($LASTEXITCODE) { throw "the drives are still there" }
+          python triage/laptop/try_tiny.py --podman

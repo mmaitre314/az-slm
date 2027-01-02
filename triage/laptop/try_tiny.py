@@ -57,8 +57,8 @@ def main(folder, program):
         named = {r["id"][-1]: [f["module"] + "." + f["name"] for f in r.get("functions", [])] for r in rows}
         assert named == {"0": [], "1": ["json.loads"], "2": []}  # names that aren't in the report are dropped
     else:
-        left = program.podman("run", "--rm", "--volume=triage-data:/data", "--entrypoint=ls", program.IMAGE, "/data", capture_output=True, text=True).stdout.split()
-        assert "test" in left and "real" not in left, left
+        left = program.podman("volume", "ls", capture_output=True, text=True).stdout
+        assert "triage-models" in left and "triage-real" not in left, left
         step("delete", "--everything")
         assert not any("triage" in program.podman(kind, "ls", capture_output=True, text=True).stdout for kind in ("volume", "image", "container"))
 
