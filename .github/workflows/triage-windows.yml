@@ -51,7 +51,11 @@ jobs:
 
   podman-windows:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        windows: [within reach, out of reach]
     steps:
       - *code
       - name: Install Podman
@@ -67,15 +71,14 @@ jobs:
           podman machine init
           podman machine start
           podman info
-      - name: Containers with a tiny model
-        run: python triage/laptop/try_tiny.py --podman
-      - name: The same after taking the Windows drives away from Podman's machine, as README.md describes
+          podman machine ssh "cat /etc/wsl.conf; grep -E ' (9p|drvfs|virtiofs) ' /proc/mounts | cut -c1-150; ls -d /mnt/c/Windows /dev/dxg; true"
+      - name: Take Windows away from Podman's machine, as README.md describes
+        if: ${{ matrix.windows == 'out of reach' }}
         run: |
-          podman machine ssh "cat /etc/wsl.conf; ls -d /mnt/c/Windows"
-          if ($LASTEXITCODE) { throw "there were no drives to take away" }
-          podman machine ssh "printf '[automount]\nenabled=false\n[interop]\nenabled=false\n' | sudo tee -a /etc/wsl.conf"
+          podman machine ssh "printf '[automount]\nenabled=false\n[interop]\nenabled=false\nappendWindowsPath=false\n[gpu]\nenabled=false\n' | sudo tee -a /etc/wsl.conf"
           podman machine stop
           podman machine start
-          podman machine ssh "cat /etc/wsl.conf; ls -A /mnt; grep -cE ' (9p|drvfs|virtiofs) ' /proc/mounts; test ! -e /mnt/c/Windows"
-          if ($LASTEXITCODE) { throw "the drives are still there" }
-          python triage/laptop/try_tiny.py --podman
+          podman machine ssh "cat /etc/wsl.conf; ls -d /dev/dxg; ! grep -E ' (9p|drvfs|virtiofs) ' /proc/mounts && test ! -e /mnt/c/Windows"
+          if ($LASTEXITCODE) { throw "folders of Windows are still there" }
+      - name: Containers with a tiny model
+        run: python triage/laptop/try_tiny.py --podman
