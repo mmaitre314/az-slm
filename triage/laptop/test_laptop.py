@@ -165,9 +165,10 @@ class Model(WithServer):
     @unittest.skipUnless(os.name == "nt", "only on Windows")
     def test_server_ends_with_the_script(self):
         code = "import subprocess, sys, llama, os; p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); llama.die_together(p); print(p.pid, flush=True); os._exit(0)"
-        pid = int(subprocess.run([sys.executable, "-c", code], cwd=HERE, capture_output=True, text=True, timeout=30).stdout)
+        script = subprocess.run([sys.executable, "-c", code], cwd=HERE, capture_output=True, text=True, timeout=30)
+        self.assertRegex(script.stdout, r"^\d+\s*$", script.stderr)
         time.sleep(1)
-        self.assertNotIn(str(pid), subprocess.run(["tasklist", "/FI", f"PID eq {pid}"], capture_output=True, text=True).stdout)
+        self.assertNotIn(script.stdout.strip(), subprocess.run(["tasklist", "/FI", f"PID eq {script.stdout.strip()}"], capture_output=True, text=True).stdout)
 
 
 class Commands(WithServer):

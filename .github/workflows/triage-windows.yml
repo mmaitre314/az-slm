@@ -20,6 +20,8 @@ jobs:
       - name: Unit tests of the triage
         run: python triage/test_triage.py
       - name: Unit tests of the laptop setup
+        if: ${{ !cancelled() }}
         run: python triage/laptop/test_laptop.py
       - name: The real llama.cpp with a tiny model
+        if: ${{ !cancelled() }}
         run: python triage/laptop/try_tiny.py
