@@ -4,7 +4,7 @@ name: Triage on Windows
 on:
   push:
     branches: [main]
-    paths: ["triage/**", ".github/workflows/triage-windows.yml"]
+    paths: ["triage/**", "!**.md", ".github/workflows/triage-windows.yml"]
 permissions: {}
 jobs:
   test:

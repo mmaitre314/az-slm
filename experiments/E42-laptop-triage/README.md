@@ -38,7 +38,7 @@ Which answers a model gives hardly depends on the hardware, so quality can be me
 
 ## Results so far
 
-The test is still running. Of the first 25 published reports, the 3-bit file understood every claim and named all functions (23 of 23 reports that are about
+The test is still running. Of the first 36 published reports, the 3-bit file understood every claim and named all functions (34 of 34 reports that are about
 functions). It invented no name and flagged none of them.
 
 The program works on Windows: GitHub's machines ran `setup`, `run`, `table` and `delete` with the official llama.cpp, a tiny model and published or made-up reports
