@@ -46,6 +46,9 @@ jobs:
       - name: Containers with a tiny model
         run: |
           podman --version
+          # Some of these machines send api.github.com to a relay of their own at 127.0.0.2, where a container finds only itself. This is Azure's name server
+          mkdir -p ~/.config/containers/containers.conf.d
+          printf '[containers]\ndns_servers = ["168.63.129.16"]\n' > ~/.config/containers/containers.conf.d/dns.conf
           skopeo inspect --format '{{.Digest}} {{.Created}}' docker://docker.io/library/python:3.14-slim
           python triage/laptop/try_tiny.py --podman
 

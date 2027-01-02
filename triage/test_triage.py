@@ -511,6 +511,9 @@ class EndToEnd(unittest.TestCase):
             pipeline.quietly(mock.Mock(side_effect=urllib.error.HTTPError(CANARY, 403, CANARY, {}, None)))
         self.assertNotIn(CANARY, str(e.exception))
         self.assertRegex(str(e.exception), r"^failed: HTTPError 403 at ")
+        with self.assertRaises(SystemExit) as e:
+            pipeline.quietly(mock.Mock(side_effect=urllib.error.HTTPError("", 502, "ConnectionRefusedError 111", {}, None)))
+        self.assertRegex(str(e.exception), r"^failed: HTTPError 502 \(ConnectionRefusedError 111\) at ")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-# Temporary: why does a detached Podman container sometimes have no connection on GitHub's Linux machines?
+# Temporary: does another name server help where api.github.com leads to a relay at 127.0.0.2? (see podman-linux in triage-windows.yml)
 name: tmp podman network
 on:
   push:
@@ -11,38 +11,28 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        n: [1, 2, 3, 4, 5, 6]
+        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - name: Look
         run: |
           cat > probe.py <<'E'
-          import json, socket, time, urllib.error, urllib.request
-          PAGES = {"api.github.com": "https://api.github.com/repos/mmaitre314/picklescan/security-advisories?state=published&per_page=100", "pypi.org": "https://pypi.org/pypi/picklescan/json"}
-          for pause in (0, 2, 10, 15):
-              time.sleep(pause)
-              for host, page in PAGES.items():
-                  t = time.time()
-                  try:
-                      name = " ".join(sorted({x[4][0] for x in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)}))
-                  except OSError as e:
-                      name = f"{type(e).__name__} {e}"
-                  try:
-                      with urllib.request.urlopen(urllib.request.Request(page, headers={"User-Agent": "advisory-triage", "Accept": "application/vnd.github+json"}), timeout=20) as r:
-                          got = f"HTTP {r.status}, {len(r.read())} bytes"
-                  except urllib.error.HTTPError as e:
-                      got = f"HTTP {e.code} {e.reason}; " + "; ".join(f"{k}: {e.headers[k]}" for k in ("Server", "Retry-After", "X-RateLimit-Remaining", "X-GitHub-Request-Id") if k in e.headers) + f"; {e.read()[:200]!r}"
-                  except OSError as e:
-                      got = f"{type(e).__name__} {e}"
-                  print(f"after {pause} s | {host} = {name} | {got} | {time.time() - t:.1f} s", flush=True)
+          import socket, sys, urllib.error, urllib.request
+          for host, page in (("api.github.com", "https://api.github.com/repos/mmaitre314/picklescan"), ("pypi.org", "https://pypi.org/pypi/picklescan/json")):
+              name = " ".join(sorted({x[4][0] for x in socket.getaddrinfo(host, 443, family=socket.AF_INET, type=socket.SOCK_STREAM)}))
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(page, headers={"User-Agent": "advisory-triage"}), timeout=20) as r:
+                      got = f"HTTP {r.status}"
+              except urllib.error.HTTPError as e:
+                  got = f"HTTP {e.code}"
+              except OSError as e:
+                  got = f"{type(e).__name__} {e}"
+              print(f"RESULT {sys.argv[1]}: {host} = {name}: {got}")
           E
           chmod a+r probe.py
-          podman --version; pasta --version | head -1; cat /etc/resolv.conf | grep -v "^#"; ip -brief addr; ip route
+          look() { podman run --rm --read-only --cap-drop=all --volume=$PWD/probe.py:/probe.py:ro docker.io/library/python:3.14-slim python /probe.py "$1"; }
           podman pull -q docker.io/library/python:3.14-slim
-          for i in 1 2; do
-            podman run --detach --name detached$i --read-only --cap-drop=all --security-opt=no-new-privileges --volume=$PWD/probe.py:/probe.py:ro docker.io/library/python:3.14-slim python /probe.py
-            podman run --rm --network=none docker.io/library/python:3.14-slim true
-          done
-          echo "== on the machine itself"; python3 probe.py
-          echo "== in the foreground"; podman run --rm --read-only --cap-drop=all --volume=$PWD/probe.py:/probe.py:ro docker.io/library/python:3.14-slim python /probe.py
-          pgrep -a pasta || echo "no pasta"
-          for i in 1 2; do echo "== detached $i"; podman logs detached$i; done
+          python3 probe.py "machine"
+          look "container before"
+          mkdir -p ~/.config/containers/containers.conf.d
+          printf '[containers]\ndns_servers = ["168.63.129.16"]\n' > ~/.config/containers/containers.conf.d/dns.conf
+          look "container after"

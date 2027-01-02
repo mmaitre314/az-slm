@@ -293,7 +293,9 @@ def quietly(main):
         while tb:
             where.append(f"{os.path.basename(tb.tb_frame.f_code.co_filename)}:{tb.tb_lineno}")
             tb = tb.tb_next
-        code = f" {int(e.code)}" if isinstance(e, urllib.error.HTTPError) else ""
+        code = ""
+        if isinstance(e, urllib.error.HTTPError):
+            code = f" {int(e.code)}" + (f" ({e.reason})" if re.fullmatch(r"\w+ \d+", str(e.reason)) else "")  # why triage-lookup has no connection, see container.py
         sys.exit(f"failed: {type(e).__name__}{code} at {' > '.join(where)}")
 
 

@@ -254,8 +254,9 @@ class Lookup(http.server.BaseHTTPRequestHandler):
             answer = self.opener.open(request, timeout=60)
         except urllib.error.HTTPError as e:
             answer = e
-        except OSError:
-            return self.send_error(502)
+        except OSError as e:
+            e = e.reason if isinstance(getattr(e, "reason", None), OSError) else e
+            return self.send_error(502, f"{type(e).__name__} {e.errno or 0}")
         with answer:
             self.send_response(answer.status)
             for k in ("Content-Type", "Content-Length", "Content-Range", "Link", "Location"):

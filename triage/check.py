@@ -222,7 +222,7 @@ class Sources:
             except Exception as e:
                 self.known[key] = None, e
         result, error = self.known[key]
-        if error:
+        if error is not None:
             raise error
         return result
 
@@ -290,7 +290,7 @@ class Sources:
                         worst = nothing([tree], dotted, tree.label, tree.facts)
             except Exception as e:
                 failed = e
-        if failed:  # it may be in the package that couldn't be read
+        if failed is not None:  # it may be in the package that couldn't be read
             raise failed
         return worst
 

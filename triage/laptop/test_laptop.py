@@ -277,7 +277,7 @@ class InContainers(WithServer):
                 asked.append((request.method, request.full_url, dict(request.header_items())))
                 name = request.full_url.rsplit("/", 1)[-1]
                 if name == "down":
-                    raise urllib.error.URLError("no network")
+                    raise urllib.error.URLError(ConnectionRefusedError(111, "no"))
                 headers = email.message_from_string("Content-Length: 5\nX-Other: 1\n" + ("Location: https://evil.example/\n" if name == "moved" else ""))
                 answer = urllib.response.addinfourl(io.BytesIO(b"" if request.method == "HEAD" else b"hello"), headers, request.full_url, {"moved": 301, "gone": 404}.get(name, 200))
                 if answer.status != 200:
@@ -297,13 +297,13 @@ class InContainers(WithServer):
                         return r.status, r.read(), r.headers["Content-Length"], r.headers["X-Other"]
                 except urllib.error.HTTPError as e:
                     e.close()
-                    return e.code
+                    return e.code if e.code != 502 else e.reason
             self.assertEqual(get("https://pypi.org/pypi/x/json"), (200, b"hello", "5", None))
             self.assertEqual(get("https://pypi.org/x.whl", method="HEAD"), (200, b"", "5", None))
             with contextlib.closing(llama.SocketFile(path, 9)) as c:
                 c.request("GET", "@evil.example/", headers={"Host": "pypi.org"})
                 self.assertEqual(c.getresponse().status, 403)
-            self.assertEqual([get(f"https://{x}") for x in ("pypi.org/gone", "pypi.org/down", "evil.example/", "pypi.org.evil.example/", "pypi.org/moved")], [404, 502, 403, 403, 403])
+            self.assertEqual([get(f"https://{x}") for x in ("pypi.org/gone", "pypi.org/down", "evil.example/", "pypi.org.evil.example/", "pypi.org/moved")], [404, "ConnectionRefusedError 111", 403, 403, 403])
         self.assertEqual([a[:2] for a in asked], [("GET", "https://pypi.org/pypi/x/json"), ("HEAD", "https://pypi.org/x.whl"), *(("GET", f"https://pypi.org/{x}") for x in ("gone", "down", "moved"))])
         self.assertIn(("Range", "bytes=0-4"), asked[0][2].items())
         self.assertNotIn(CANARY, str(asked))
