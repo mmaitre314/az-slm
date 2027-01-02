@@ -98,7 +98,7 @@ def ask(queue, name, schema, items, effort, max_tokens, keep=None, cache=None):
     got = {i: keep(old[k]) for i, k in key.items() if k in old}
     items = [{k: i[k] for k in ("id", "system", "user")} for i in items if got.get(i["id"]) is None]
     if not items:
-        say(f"{name}: all {len(got)} answered in an earlier run")
+        say(f"{name}: " + (f"all {len(got)} answered in an earlier run" if got else "nothing to ask"))
         return got, {"seconds": 0, "tokens_in": 0, "tokens_out": 0, "n": 0, "refused": []}
     known, refused, tin, tout = len(got), set(), 0, 0
     job = {"schema": schema, "effort": effort, "max_tokens": max_tokens, "items": items}

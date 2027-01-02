@@ -1,0 +1,25 @@
+# The laptop setup in triage/laptop is for Windows, and the agents that work on it have only Linux. This runs its tests on one of
+# GitHub's Windows machines, with published or made-up reports only. It needs no secrets and can't write to the repository.
+name: Triage on Windows
+on:
+  push:
+    branches: [main]
+    paths: ["triage/**", ".github/workflows/triage-windows.yml"]
+permissions: {}
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Get the code
+        run: |
+          git init -q .
+          git fetch -q --depth 1 "https://github.com/$env:GITHUB_REPOSITORY" $env:GITHUB_SHA
+          git checkout -q FETCH_HEAD
+          python --version
+      - name: Unit tests of the triage
+        run: python triage/test_triage.py
+      - name: Unit tests of the laptop setup
+        run: python triage/laptop/test_laptop.py
+      - name: The real llama.cpp with a tiny model
+        run: python triage/laptop/try_tiny.py

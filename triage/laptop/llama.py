@@ -182,7 +182,7 @@ class Server:
             self.port = s.getsockname()[1]
         command = [self.exe, "--model", self.path, "--host", "127.0.0.1", "--port", self.port, "--offline", "--no-ui", "--no-slots",
                    "--parallel", SLOTS, "--kv-unified", "--ctx-size", CONTEXT, "--kv-unified-per-slot", PER_REQUEST, "--cache-ram", 0, "--ctx-checkpoints", 4,
-                   "--sleep-idle-seconds", 600, "--prio", -1, "--log-colors", "off", *(("--device", "none") if self.cpu else ()), *self.model.options]
+                   "--sleep-idle-seconds", 600, "--prio", -1, "--log-colors", "off", "--log-verbosity", 4, *(("--device", "none") if self.cpu else ()), *self.model.options]
         # settings that the user made for other uses of llama.cpp, such as another address to listen on, don't apply here
         env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("LLAMA_", "GGML_"))}
         self.starts += 1
@@ -313,7 +313,8 @@ def devices(exe):
     return [(name.strip(), int(mib)) for name, mib in re.findall(r"^\s+Vulkan\d+:\s*(.+?)\s*\((\d+) MiB", out, re.M)]
 
 
-def on_gpu(log):
-    """Where the model's layers ended up, from llama-server's log: (on the graphics chip, all) or None."""
-    m = re.findall(r"offloaded (\d+)/(\d+) layers to GPU", pathlib.Path(log).read_text("utf-8", "replace"))
-    return tuple(map(int, m[-1])) if m else None
+def split(log):
+    """GB of the model that the graphics chip and the processor work on, from llama-server's log."""
+    found = re.findall(r"load_tensors:\s+(\S+) model buffer size =\s+([\d.]+) MiB", pathlib.Path(log).read_text("utf-8", "replace"))
+    gpu = sum(float(mib) for name, mib in found if name.startswith("Vulkan"))
+    return gpu * 2**20 / 1e9, (sum(float(mib) for _, mib in found) - gpu) * 2**20 / 1e9
