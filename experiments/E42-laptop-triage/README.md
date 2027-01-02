@@ -35,3 +35,38 @@ that still fits (UD-Q2_K_XL) and Gemma 4 26B-A4B (QAT) are tested in the same wa
 Light thinking (`reasoning_effort="low"`), greedy decoding, no Prompt Shields, which the laptop doesn't use. Four reports at a time.
 
 Which answers a model gives hardly depends on the hardware, so quality can be measured in the sandbox. Speed can't: it has no Intel graphics chip.
+
+## Which model and which program
+
+The best source found for this kind of laptop is a [fork of llama.cpp](https://github.com/t-nasu-ai/llama.cpp-igpu/releases/tag/igpu-b13899-075a068)
+that tunes it for Intel's graphics chips. Its notes compare it with the official build on a Core Ultra 5 135H, one generation and eight graphics cores
+like the 165H, under Windows (tokens per second, reading 512 tokens / writing):
+
+| model | size of the file | official build | the fork |
+|---|---:|---:|---:|
+| Qwen4-35B-A3B, 4 bits | | 141 / 14.9 | 182 / – |
+| Qwen3.6-35B-A3B, 3 bits | 13.7 GB | 128 / 17.6 | 338 / 19.6 |
+| Gemma 4 26B-A4B, 4 bits | 14.4 GB | 112 / 14.5 | 367 / 15.7 |
+| gpt-oss-20b | | 294 / 17.1 | 363 / 26.1 |
+
+- **Model:** they write about equally fast, so quality decides. Qwen4 is the model that E34's prompts, rules and results were made with.
+- **Size:** Intel gives the graphics chip at most [57% of the memory](https://www.intel.com/content/www/us/en/support/articles/000101789/graphics.html) by default,
+  18 of 32 GB. UD-IQ2_M needs 13.9 GiB there, plus about 1 GiB for eight conversations. UD-IQ3_XXS (16.1 GiB) would leave too little. A second file of 11.5 GB, a
+  table of which Qwen4 needs a few lines per token, stays on the SSD; the fork's author measured that this makes writing faster, not slower (14.9 against 13.3).
+- **Program:** the official build. The fork mostly speeds up reading, and here more than half of each prompt is the same text, which is read once and kept.
+  Programs from one person are also a bigger risk next to unpublished reports.
+- **Not vLLM:** it doesn't run on Windows, and its strength, hundreds of requests at once, needs more memory than a laptop has.
+
+## Speed on the laptop: an estimate
+
+Nothing was measured on a 165H. With the 135H's times for a step with 1, 2, 4 and 8 tokens (70.5, 90.5, 124 and 152 ms, one conversation) and E34's token counts,
+150 reports take:
+
+| reports at a time | light thinking | no thinking |
+|---:|---:|---:|
+| 1 | 75 min | 33 min |
+| 2 | 52 min | 24 min |
+| 4 | 38 min | 20 min |
+| 8 | 27 min | 16 min |
+
+`laptop.py setup` measures the real speed for 1, 2, 4 and 8 at a time, picks the fastest and prints an estimate for 150 reports.

@@ -16,7 +16,7 @@ import prompts
 
 TINY = llama.Model("Qwen3.5-0.8B, 4 bits", "unsloth/Qwen3.5-0.8B-GGUF", "6ab461498e2023f6e3c1baea90a8f0fe38ab64d0",
                    [("Qwen3.5-0.8B-Q4_K_M.gguf", 532_517_120, "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517")],
-                   {"off": {"chat_template_kwargs": {"enable_thinking": False}}})
+                   {"off": {"chat_template_kwargs": {"enable_thinking": False}}}, laptop.MODELS["qwen4"].options)
 REPORTS = [("Missing detection when calling profile.run", "### Summary\n`profile.run` is not on the blocklist. A pickle file can call this function to run Python code, and picklescan "
             "doesn't report it as dangerous.\n\n### Details\nModule: `profile`, function: `run`"),
            ("Missing detection when calling json.loads", "### Summary\n`json.loads` is not on the blocklist. A pickle file can call this function, and picklescan doesn't report it as "

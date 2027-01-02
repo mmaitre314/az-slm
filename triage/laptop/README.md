@@ -31,7 +31,8 @@ python laptop.py export    # fetches your reports with your own GitHub login
 python laptop.py run       # sorts the ones in triage and draft
 ```
 
-`run` ends with the path of `report.html`, for you, in a browser. Ctrl+C stops a step, and the same command goes on from there.
+`run` ends with the path of `report.html`, for you, in a browser. Ctrl+C stops a step, and the same command goes on from there. When new reports
+arrive, `export` and `run` again: only the new ones take time.
 
 ```powershell
 python laptop.py table C:\Users\me\clean.json   # the table that an AI assistant may read

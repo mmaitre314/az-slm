@@ -183,8 +183,9 @@ class Server:
         command = [self.exe, "--model", self.path, "--host", "127.0.0.1", "--port", self.port, "--offline", "--no-ui", "--no-slots",
                    "--parallel", SLOTS, "--kv-unified", "--ctx-size", CONTEXT, "--kv-unified-per-slot", PER_REQUEST, "--cache-ram", 0, "--ctx-checkpoints", 4,
                    "--sleep-idle-seconds", 600, "--prio", -1, "--log-colors", "off", "--log-verbosity", 4, *(("--device", "none") if self.cpu else ()), *self.model.options]
-        # settings that the user made for other uses of llama.cpp, such as another address to listen on, don't apply here
-        env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("LLAMA_", "GGML_"))}
+        # settings that the user made for other uses of llama.cpp, such as another address to listen on, don't apply here, except for
+        # those of the graphics driver: GGML_VK_DISABLE_COOPMAT=1, for example, helps with wrong answers on some newer Intel chips
+        env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("LLAMA_", "GGML_")) or k.upper().startswith("GGML_VK_")}
         self.starts += 1
         began = time.time()
         with open(self.log, "wb") as log:

@@ -93,7 +93,7 @@ class WithServer(unittest.TestCase):
         self.folder = pathlib.Path(d.name)
         gguf(self.folder / "model.gguf", {"the": 1, "<|im_start|>": 3, "<think>": 4, "<|new token|>": 4, "\n": 4})
         popen = subprocess.Popen
-        for patch in (mock.patch.dict(os.environ, {"FAKE_FOLDER": d.name, "LLAMA_ARG_HOST": "0.0.0.0"}),
+        for patch in (mock.patch.dict(os.environ, {"FAKE_FOLDER": d.name, "LLAMA_ARG_HOST": "0.0.0.0", "GGML_VK_DISABLE_COOPMAT": "1"}),
                       mock.patch.object(llama.subprocess, "Popen", lambda command, **k: popen([sys.executable, __file__, "llama-server", *command[1:]], **k))):
             patch.start()
             self.addCleanup(patch.stop)
@@ -124,7 +124,7 @@ class Model(WithServer):
         self.assertEqual(s.work["cache_n"], 36)
         start, asked = self.read("starts.jsonl"), self.read("requests.jsonl")[0]
         self.assertEqual(start[0]["args"][start[0]["args"].index("--host") + 1], "127.0.0.1")
-        self.assertEqual(start[0]["env"], ["LLAMA_API_KEY"])  # the user's own settings are left out
+        self.assertEqual(start[0]["env"], ["GGML_VK_DISABLE_COOPMAT", "LLAMA_API_KEY"])  # the user's own settings are left out, except for the driver's
         self.assertNotIn(s.key, " ".join(start[0]["args"]))  # other programs can see the arguments
         self.assertEqual((asked["temperature"], asked["chat_template_kwargs"], asked["reasoning_budget_tokens"]), (0, {"reasoning_effort": "low"}, 900))
         self.assertEqual(asked["response_format"]["json_schema"]["schema"], prompts.READ_SCHEMA)
