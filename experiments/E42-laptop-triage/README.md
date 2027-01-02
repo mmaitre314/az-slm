@@ -165,6 +165,25 @@ The container itself costs next to nothing: the difference in writing is no larg
 **On Windows**, GitHub's machines ran all commands with Podman 6.2.1, WSL 3.0.5 and a tiny model, also after Windows' drives had been taken away from Podman's virtual machine.
 Its Linux machines did the same with Podman 5.7.
 
+**The image** is built on Microsoft's [Azure Linux 4](https://learn.microsoft.com/en-us/azure/azure-linux/container-images-overview), as the owner asked later that day. Before, it was
+Python's official image on Debian. The sandbox couldn't download that one, so its numbers above come from a stand-in with the same llama.cpp. GitHub's Windows and Linux machines repeated
+the tests above with the new image, all successfully. Both images side by side on two of its Linux machines, with the tiny model and 4 threads (medians of 6 runs):
+
+| | Debian | Azure Linux 4 |
+|---|---:|---:|
+| reads, tokens/s, EPYC 9V45 / 9V74 | 555 / 347 | 553 / 349 |
+| writes, tokens/s, EPYC 9V45 / 9V74 | 63.1 / 51.2 | 63.4 / 50.8 |
+| size of the image | 194 MB | 200 MB |
+| Python | 3.14.11 | 3.14.11 |
+
+The checks get the same answers as well. They read Python's source code from GitHub, whatever Python the image has; only for compiled functions they take the image's documentation, which is
+identical for all 3,736 functions and constants. Repeated in the new image, E42's look-ups (82 functions) gave the same results.
+
+The real model is as fast, too. In the sandbox it reads 62 tokens/s and writes 7, whether without a container, in a container with the sandbox's own libraries, or in the new image (three
+runs each, in turn; two of the nine were a quarter slower, neither of them in the new image). `container.py run` sorted the four made-up reports again, in 236 seconds (213 before). One that
+claims `json.loads` to be dangerous was a confirmed gap this time and doubtful before. That's chance: the function calls hooks that its caller chooses, so it's a borderline case, and with
+the libraries used before, the model gave both verdicts, too. Asked exactly the same question on both systems, it gave the same verdict in slightly different words.
+
 **A mistake that these tests brought up**, in all variants of the triage: when PyPI didn't answer, a function counted as non-existent, and its report as probably wrong. Now the
 download is tried four times, and a function that still can't be read is `lookup_failed`, which leaves the report to a person. E42's results aren't affected: all 168 look-ups gave the
 same answers again.

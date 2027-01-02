@@ -177,6 +177,7 @@ orders to an AI, so for reports that aren't published:
   swedencentral, 2 of 3 in westus3, 2 of 9 in eastus2, 0 of 8 in centralus, eastus, southcentralus and westus2. Before loading a model:
   `deploy.py push <vm> bench`, then `python3 scripts/e38_hosts.py <vm> 5 /dev/null --until 3.2`, which moves the VM until it's on a fast host.
   Compare configurations on the same VM, or include a reference run on each VM. Two E16ds_v7 differed by 9–25%, too (E08).
+- The sandbox is noisy as well (E42): two of nine identical llama-bench runs were a quarter slower. Alternate the variants, and run nothing else meanwhile.
 - Prefix caching can spoil a speed test (E39): with one `--seed`, the random prompts of `vllm bench serve` begin with the same tokens at every length, so the
   longer ones come partly from the cache. Use another seed per length. `lm_eval` gives up on a request after 300 s; set `timeout=3000` in `--model_args`.
 - Quality varies too: the same model misplaced 5 to 11 of 97 test reports from run to run (E35). Pair by question, and
