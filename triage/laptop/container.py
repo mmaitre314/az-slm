@@ -142,7 +142,7 @@ def check_walls():
         wrong = {k: v for k, v in found.items() if v != {"network": network, "writes to": places}.get(k, [] if k == "folders of Windows" else False)}
         if wrong:
             sys.exit(f"The container {name} isn't closed as it should be: {wrong}")
-    print("Checked from inside: what reads reports has no network. No container has special rights or sees a folder of Windows.")
+    print("Checked from inside: what reads reports has no network. No container has special rights or sees a folder of Windows or the graphics chip.")
 
 
 def fastest(a):
@@ -208,7 +208,7 @@ def walls(a):
     print(json.dumps({"is root": os.getuid() == 0, "has rights": any(int(status[k], 16) for k in ("CapInh", "CapPrm", "CapEff", "CapBnd", "CapAmb")),
                       "can get rights": status["NoNewPrivs"].strip() != "1", "can use every system call": status["Seccomp"].strip() != "2",
                       "folders of Windows": [line.split()[1] for line in pathlib.Path("/proc/mounts").read_text().splitlines() if line.split()[2] in ("9p", "drvfs", "virtiofs")],
-                      "network": network, "writes to": [f for f in ("/", "/triage", "/data", "/data/models", "/data/real", "/ask", "/look") if writable(f)]}))
+                      "graphics chip": os.path.exists("/dev/dxg"), "network": network, "writes to": [f for f in ("/", "/triage", "/data", "/data/models", "/data/real", "/ask", "/look") if writable(f)]}))
 
 
 def missing(a):

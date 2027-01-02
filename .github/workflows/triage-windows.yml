@@ -72,13 +72,15 @@ jobs:
           podman machine start
           podman info
           podman machine ssh "cat /etc/wsl.conf; grep -E ' (9p|drvfs|virtiofs) ' /proc/mounts | cut -c1-150; ls -d /mnt/c/Windows /dev/dxg; true"
-      - name: Take Windows away from Podman's machine, as README.md describes
+      - name: Steps 2 and 5 of README.md, which put Windows out of reach
         if: ${{ matrix.windows == 'out of reach' }}
         run: |
+          "[wsl2]`nmemory=10GB`ngpuSupport=false" > $HOME\.wslconfig
           podman machine ssh "printf '[automount]\nenabled=false\n[interop]\nenabled=false\nappendWindowsPath=false\n[gpu]\nenabled=false\n' | sudo tee -a /etc/wsl.conf"
           podman machine stop
+          wsl --shutdown
           podman machine start
-          podman machine ssh "cat /etc/wsl.conf; ls -d /dev/dxg; ! grep -E ' (9p|drvfs|virtiofs) ' /proc/mounts && test ! -e /mnt/c/Windows"
-          if ($LASTEXITCODE) { throw "folders of Windows are still there" }
+          podman machine ssh "cat /etc/wsl.conf; free -m; ! grep -E ' (9p|drvfs|virtiofs) ' /proc/mounts && test ! -e /mnt/c/Windows && ! ls /dev/dxg"
+          if ($LASTEXITCODE) { throw "something of Windows is still there" }
       - name: Containers with a tiny model
         run: python triage/laptop/try_tiny.py --podman
