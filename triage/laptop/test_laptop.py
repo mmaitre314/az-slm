@@ -15,7 +15,6 @@ import socketserver
 import struct
 import subprocess
 import sys
-import tarfile
 import tempfile
 import threading
 import time
@@ -33,6 +32,7 @@ import llama  # noqa: E402
 import pipeline  # noqa: E402
 import prompts  # noqa: E402
 import test_triage  # noqa: E402
+from check import STDLIB  # noqa: E402
 from test_triage import CANARY, Answers, adv  # noqa: E402
 
 
@@ -345,13 +345,13 @@ class Podman(unittest.TestCase):
         (self.data / "real").mkdir()
         (self.data / "real/advisories.json").write_text(CANARY)
         pipeline.save_json(str(self.data / "container.json"), {"model": "tiny", "threads": {"tiny": 5}})
-        tar = io.BytesIO()
-        with tarfile.open(fileobj=tar, mode="w") as t:
-            for name in (*container.RESULTS, "../other"):
-                info = tarfile.TarInfo(name)
-                info.size = 3
-                t.addfile(info, io.BytesIO(b"abc"))
-        self.answers["results"] = tar.getvalue()
+        # the answer of a container that a report has taken over
+        script = f"<script>{CANARY}</script>"
+        function = {"module": "os", "name": "system", "status": "found", "dist": STDLIB, "verdict": "suspicious", "verdict_then": "suspicious", "effect": "runs_code", "chosen_by_caller": True,
+                    "why": script, "where": script}
+        row = {"created": None, "flags": [], "claim": "unlisted_function", "title": "=1+1", "explanation": script, "hidden": [script], "bucket": script, "duplicate_of": script, "note": script,
+               "functions": [function, {**function, "name": script}]}
+        self.answers["results"] = json.dumps({"picklescan": script, "rows": [{**row, "id": f"TEST-aaaa-bbbb-000{i}"} for i in range(2)]}).encode()
         out = self.main("run", "--at-once", "2")
         self.assertIn("2 GB of memory", out)
         self.assertEqual([c[0] for c in self.calls], ["info", "build", "rm", "receive", "volume", "lookup", "serve", "sort", "rm", "results"])
@@ -359,7 +359,15 @@ class Podman(unittest.TestCase):
         self.assertNotIn(CANARY, out + str([c[1] for c in self.calls]))
         self.assertEqual(self.calls[6][1][-4:], ["--model", "tiny", "--threads", "5"])
         self.assertEqual(self.calls[7][1][-6:], ["--model", "tiny", "--effort", "low", "--at-once", "2"])
-        self.assertEqual({p.name: p.read_text() for p in (self.data / "real").iterdir()}, {"advisories.json": CANARY, **dict.fromkeys(container.RESULTS, "abc")})
+        got = {p.name: p.read_text(encoding="utf-8") for p in (self.data / "real").iterdir()}
+        self.assertEqual(sorted(got), ["advisories.json", "clean.json", "report.csv", "report.html"])
+        self.assertIn("content=\"default-src 'none'; style-src 'unsafe-inline'\"", got["report.html"])
+        self.assertNotIn("<script", got["report.html"])
+        self.assertIn("&lt;script&gt;" + CANARY, got["report.html"])
+        self.assertIn(",'=1+1,", got["report.csv"])
+        self.assertNotIn(CANARY, got["clean.json"])
+        self.assertEqual([(r["bucket"], r.get("duplicate_of"), r["functions_not_shown"]) for r in json.loads(got["clean.json"])],
+                         [("confirmed_gap", None, 1), ("duplicate", "TEST-aaaa-bbbb-0000", 1)])
 
     def test_failures(self):
         with self.assertRaises(SystemExit) as e:

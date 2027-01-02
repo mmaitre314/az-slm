@@ -12,14 +12,13 @@
 * triage-reports: everything else that works with reports. No network either.
 * triage-lookup: has network, but sees no report. It fetches what the checks ask for, from the four sites in SITES only.
 
-None of them sees a folder of Windows: reports go in and results come out through a pipe. The graphics chip isn't used.
+None of them sees a folder of Windows: reports go in and answers come out through a pipe. The graphics chip isn't used.
 The first half of this file runs on Windows, the second half in the containers.
 """
 import argparse
 import collections
 import contextlib
 import http.server
-import io
 import json
 import os
 import pathlib
@@ -28,7 +27,6 @@ import socket
 import socketserver
 import subprocess
 import sys
-import tarfile
 import tempfile
 import time
 import urllib.error
@@ -37,6 +35,7 @@ import urllib.request
 import laptop
 import llama
 import pipeline
+import report
 
 IMAGE, SITES = "localhost/picklescan-triage", ("pypi.org", "files.pythonhosted.org", "codeload.github.com", "api.github.com")
 CLOSED = ("--read-only", "--cap-drop=all", "--security-opt=no-new-privileges", "--log-driver=none")
@@ -48,7 +47,6 @@ CONTAINERS = {
     "triage-lookup": (*CLOSED, "--volume=triage-look:/look"),
 }
 MAY = {"triage-download": (True, ["/data/models"]), "triage-model": (False, ["/ask"]), "triage-reports": (False, ["/data", "/data/real"]), "triage-lookup": (True, ["/look"])}  # network, writes to
-RESULTS = ("report.html", "report.csv", "clean.json")
 
 
 # ---- on Windows ----
@@ -94,7 +92,7 @@ def ready(a):
     a.model = a.model or remembered(a).get("model") or next(iter(laptop.MODELS))
     need = laptop.MODELS[a.model].files[0][1] + 3e9
     if have < need:
-        print(f"Containers can use only {have / 1e9:.0f} GB of memory here. The model wants {need / 1e9:.0f} GB, so it will be slow. README.md says how to change that (.wslconfig).")
+        print(f"Containers can use only {have / 1e9:.0f} GB of memory here. The model wants {need / 1e9:.0f} GB, so it may get slow. README.md says how to change that (.wslconfig).")
     print("Building the image, which takes a few minutes the first time ...", flush=True)
     p = podman("build", "--tag", IMAGE, "--file", laptop.HERE / "Dockerfile", laptop.HERE.parent, check=False, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     if p.returncode:
@@ -155,7 +153,7 @@ def fastest(a):
         d = json.loads(line)
         speed[d["n_threads"]]["read" if d["n_prompt"] else "write"] = d["avg_ts"]
     for n, v in speed.items():
-        print(f"  {n} threads: reads {v['read']:.0f} and writes {v['write']:.1f} tokens per second")
+        print(f"  {n} threads: reads {v['read']:.0f} and writes {v['write']:.1f} tokens per second", flush=True)
     return min(speed, key=lambda n: 500 / speed[n]["read"] + 150 / speed[n]["write"])  # about one report
 
 
@@ -178,9 +176,9 @@ def run(a):
     ready(a)
     send("triage-reports", export)
     work(a, "sort")
-    with tarfile.open(fileobj=io.BytesIO(container("triage-reports", "results", stdout=subprocess.PIPE).stdout)) as t:
-        for name in RESULTS:
-            (export.parent / name).write_bytes(t.extractfile(name).read())
+    got = json.loads(container("triage-reports", "results", stdout=subprocess.PIPE).stdout)
+    # Only data comes out. The files are written here, so that not even a report that took over its container could put a script or a message into them
+    report.write_all(report.sort(got["rows"]), export.parent, laptop.REPO, got["picklescan"], laptop.MODELS[a.model].title)
     laptop.where(export.parent)
 
 
@@ -290,9 +288,8 @@ class ThroughLookup(urllib.request.HTTPSHandler):
 
 
 def results(a):
-    with tarfile.open(fileobj=sys.stdout.buffer, mode="w|") as t:
-        for name in RESULTS:
-            t.add(a.data / "real" / name, name)
+    with open(a.data / "real/rows.json", "rb") as f:
+        shutil.copyfileobj(f, sys.stdout.buffer)
 
 
 def inside(args):

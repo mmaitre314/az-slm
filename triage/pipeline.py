@@ -273,8 +273,9 @@ def run(a, queue, model):
     report.sort(rows)
     for r in rows:
         r.pop("shield_text")
-    report.write_all(rows, a.work, a.repo, "of each advisory's time" if versions else latest, model)
-    save_json(f"{a.work}/rows.json", {"stats": stats, "rows": rows})
+    version = "of each advisory's time" if versions else latest
+    report.write_all(rows, a.work, a.repo, version, model)
+    save_json(f"{a.work}/rows.json", {"stats": stats, "picklescan": version, "rows": rows})
     say("buckets: " + ", ".join(f"{b} {n}" for b, n in collections.Counter(r["bucket"] for r in rows).most_common()))
     say("flags: " + (", ".join(f"{b} {n}" for b, n in collections.Counter(x for r in rows for x in r["flags"]).most_common()) or "none"))
     say(f"done in {time.time() - t0:.0f} s")
