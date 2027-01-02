@@ -87,7 +87,7 @@ def setup(a):
     some = [r for r in reports if key[r["ghsa_id"]]["set"] == "published"][:6] + [r for r in reports if key[r["ghsa_id"]]["set"] == "wrong"][:2]
     questions = [prompts.read_request(pipeline.clean.clean(r)) for r in some]
     with server(a, a.data / "test/llama.log") as s:
-        pipeline.say("ready; the graphics chip has {:.1f} GB of the model, the processor {:.1f} GB".format(*llama.split(s.log)))
+        pipeline.say("ready; of the model, {:.1f} GB are with the graphics chip, {:.1f} GB with the processor and {:.1f} GB stay on the disk".format(*llama.split(s.log)))
         ask = lambda: pipeline.ask(s.ask, "read", prompts.READ_SCHEMA, questions, a.effort, pipeline.LIMITS[a.effort][0])
         s.at_once = llama.SLOTS
         ask()  # warms up: the instructions, which are the same for every report, are read once and kept

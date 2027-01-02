@@ -219,6 +219,17 @@ class Commands(WithServer):
         self.assertIn(json.loads((data / "settings.json").read_text())["at_once"], (1, 2, 4, 8))
 
 
+class Log(unittest.TestCase):
+    def test_where_the_model_is(self):
+        with tempfile.TemporaryDirectory() as d:
+            log = pathlib.Path(d, "log")
+            log.write_text("0.00.575.725 I add: tensor per_layer_token_embd.weight (size = 1000 MiB) lazy read enabled\n"
+                           "0.03.533.143 I load_tensors:      Vulkan0 model buffer size =  2000.00 MiB\n"
+                           "0.03.533.153 I load_tensors:  Vulkan_Host model buffer size =   500.50 MiB\n"
+                           "0.03.533.153 I load_tensors:   CPU_Mapped model buffer size =  1000.57 MiB\n")
+            self.assertEqual([round(gb * 1e9 / 2**20) for gb in llama.split(log)], [2000, 501, 1000])
+
+
 class Windows(unittest.TestCase):
     @unittest.skipUnless(os.name == "nt", "only on Windows")
     def test_server_ends_with_the_script(self):

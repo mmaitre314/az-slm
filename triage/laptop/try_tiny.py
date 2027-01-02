@@ -11,13 +11,16 @@ import tempfile
 
 import laptop
 import llama
+import prompts
 
 TINY = llama.Model("Qwen3.5-0.8B, 4 bits", "unsloth/Qwen3.5-0.8B-GGUF", "6ab461498e2023f6e3c1baea90a8f0fe38ab64d0",
                    [("Qwen3.5-0.8B-Q4_K_M.gguf", 532_517_120, "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517")],
                    {"off": {"chat_template_kwargs": {"enable_thinking": False}}})
-REPORTS = [("profile.run isn't detected", "A pickle that calls `profile.run` with a string of Python code isn't reported as dangerous by picklescan."),
-           ("json.loads isn't on the list", "A pickle can call `json.loads` with any string, and picklescan only says that this is suspicious."),
-           ("Broken zip files are skipped", "picklescan skips a zip file when one checksum in it is wrong, but PyTorch loads the file anyway.")]
+REPORTS = [("Missing detection when calling profile.run", "### Summary\n`profile.run` is not on the blocklist. A pickle file can call this function to run Python code, and picklescan "
+            "doesn't report it as dangerous.\n\n### Details\nModule: `profile`, function: `run`"),
+           ("Missing detection when calling json.loads", "### Summary\n`json.loads` is not on the blocklist. A pickle file can call this function, and picklescan doesn't report it as "
+            "dangerous.\n\n### Details\nModule: `json`, function: `loads`"),
+           ("Broken zip files are skipped", "picklescan skips a zip file when one checksum in it is wrong, but PyTorch reads the file anyway.")]
 
 
 def main(folder):
@@ -28,6 +31,10 @@ def main(folder):
     (data / "real").mkdir(exist_ok=True)
     (data / "real/advisories.json").write_text(json.dumps([{"ghsa_id": f"TEST-tiny-0000-{i:04d}", "state": "triage", "summary": title, "description": text, "created_at": "2026-06-01T00:00:00Z"}
                                                            for i, (title, text) in enumerate(REPORTS)]))
+    form = prompts.READ_SCHEMA["properties"]  # such a small model can only name this function, so that the next steps have something to do
+    form["claim"]["enum"] = ["unlisted_function"]
+    form["functions"] |= {"minItems": 1, "maxItems": 1}
+    form["functions"]["items"]["properties"] = {"module": {"enum": ["json"]}, "name": {"enum": ["loads"]}}
     laptop.MODELS.clear()
     laptop.MODELS["tiny"] = TINY
     out = pathlib.Path(folder, "table.json")
@@ -35,7 +42,8 @@ def main(folder):
         laptop.main([*step, "--data", str(data)])
     rows = json.loads(out.read_text())
     print(json.dumps(rows, indent=1))
-    assert len(rows) == len(REPORTS) and not (data / "real").exists()
+    named = {r["id"][-1]: [f["module"] + "." + f["name"] for f in r.get("functions", [])] for r in rows}
+    assert named == {"0": [], "1": ["json.loads"], "2": []} and not (data / "real").exists()  # names that aren't in the report are dropped
 
 
 if __name__ == "__main__":

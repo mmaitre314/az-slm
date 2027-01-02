@@ -314,7 +314,9 @@ def devices(exe):
 
 
 def split(log):
-    """GB of the model that the graphics chip and the processor work on, from llama-server's log."""
-    found = re.findall(r"load_tensors:\s+(\S+) model buffer size =\s+([\d.]+) MiB", pathlib.Path(log).read_text("utf-8", "replace"))
-    gpu = sum(float(mib) for name, mib in found if name.startswith("Vulkan"))
-    return gpu * 2**20 / 1e9, (sum(float(mib) for _, mib in found) - gpu) * 2**20 / 1e9
+    """Where the model is, from llama-server's log: GB with the graphics chip, with the processor, and left on the disk until they're needed."""
+    text = pathlib.Path(log).read_text("utf-8", "replace")
+    found = re.findall(r"load_tensors:\s+(\S+) model buffer size =\s+([\d.]+) MiB", text)
+    gpu = sum(float(mib) for name, mib in found if re.fullmatch(r"Vulkan\d+", name))
+    disk = sum(float(mib) for mib in re.findall(r"\(size = (\d+) MiB\) lazy read enabled", text))
+    return [mib * 2**20 / 1e9 for mib in (gpu, max(0, sum(float(mib) for _, mib in found) - gpu - disk), disk)]
