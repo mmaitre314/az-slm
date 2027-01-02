@@ -1,11 +1,13 @@
 """llama.cpp on the maintainer's own computer: downloads it and a model, starts it and puts questions to it.
 
 * Only pinned files are used: every download has a SHA-256 checksum here, and one that differs is deleted.
-* llama-server listens on this computer only, wants a random key, has no tools and isn't allowed to download anything.
+* llama-server listens on this computer only, wants a random key, has no tools and isn't allowed to download anything. In a
+  container without network (see container.py) it listens on a socket file instead.
 * Its log can quote a report, so the log stays in the data folder, and only numbers are ever taken from it.
 """
 import collections
 import concurrent.futures as cf
+import contextlib
 import dataclasses
 import hashlib
 import http.client
@@ -49,6 +51,19 @@ class Model:
 
 class Lost(Exception):
     """llama-server went away while it was working on a request."""
+
+
+class SocketFile(http.client.HTTPConnection):
+    """A connection through a file instead of a network address."""
+
+    def __init__(self, path, timeout):
+        super().__init__("localhost", timeout=timeout)
+        self.path = str(path)
+
+    def connect(self):
+        self.sock = socket.socket(socket.AF_UNIX)
+        self.sock.settimeout(self.timeout)
+        self.sock.connect(self.path)
 
 
 # ---- downloads ----
@@ -125,7 +140,8 @@ def fetch_model(data, model):
     if need > 0 and shutil.disk_usage(data).free < need + 10e9:
         raise SystemExit(f"The model needs {need / 1e9:.0f} GB, and 10 GB should stay free. There are {shutil.disk_usage(data).free / 1e9:.0f} GB free.")
     for path, file, size, sha256 in todo:
-        print(f"Downloading {model.title}: {path.name} ({size / 1e9:.1f} GB) ...", flush=True)
+        part = path.with_name(path.name + ".part")
+        print(f"{'Checking' if part.exists() and part.stat().st_size == size else 'Downloading'} {model.title}: {path.name} ({size / 1e9:.1f} GB) ...", flush=True)
         download(f"https://huggingface.co/{model.repo}/resolve/{model.revision}/{file}", path, size, sha256)
     return model_files(data, model)[0]
 
@@ -162,10 +178,13 @@ def control_tokens(path):
 # ---- the server ----
 class Server:
     """A running llama-server, for use in a with statement. ask() has the form that pipeline.ask expects."""
+    hint = "try --cpu"
 
-    def __init__(self, exe, path, model, log, cpu=False, at_once=SLOTS, patience=900):
+    def __init__(self, exe, path, model, log, cpu=False, at_once=SLOTS, patience=900, file=None, threads=None):
         self.exe, self.path, self.model, self.log, self.cpu, self.at_once, self.patience = exe, path, model, pathlib.Path(log), cpu, at_once, patience
-        self.control, self.process, self.starts, self.key = control_tokens(path), None, 0, secrets.token_urlsafe(32)
+        self.file, self.threads = file, threads  # a socket file to listen on, instead of a port; threads for the processor
+        self.control, self.process, self.starts, self.key, self.code = control_tokens(path), None, 0, secrets.token_urlsafe(32), None
+        self.calls = set()  # open connections
         self.work = collections.Counter()  # tokens and milliseconds, as measured by llama-server
 
     def __enter__(self):
@@ -177,20 +196,28 @@ class Server:
         self.stop()
 
     def start(self):
-        with socket.socket() as s:
-            s.bind(("127.0.0.1", 0))
-            self.port = s.getsockname()[1]
-        command = [self.exe, "--model", self.path, "--host", "127.0.0.1", "--port", self.port, "--offline", "--no-ui", "--no-slots",
+        if self.file:
+            pathlib.Path(self.file).unlink(missing_ok=True)
+            address = ["--host", self.file]
+        else:
+            with socket.socket() as s:
+                s.bind(("127.0.0.1", 0))
+                self.port = s.getsockname()[1]
+            address = ["--host", "127.0.0.1", "--port", self.port]
+        command = [self.exe, "--model", self.path, *address, "--offline", "--no-ui", "--no-slots",
                    "--parallel", SLOTS, "--kv-unified", "--ctx-size", CONTEXT, "--kv-unified-per-slot", PER_REQUEST, "--cache-ram", 0, "--ctx-checkpoints", 4,
-                   "--sleep-idle-seconds", 600, "--prio", -1, "--log-colors", "off", "--log-verbosity", 4, *(("--device", "none") if self.cpu else ()), *self.model.options]
+                   "--sleep-idle-seconds", 600, "--prio", -1, "--log-colors", "off", "--log-verbosity", 4, *(("--device", "none") if self.cpu else ()),
+                   *(("--threads", self.threads) if self.threads else ()), *self.model.options]
         # settings that the user made for other uses of llama.cpp, such as another address to listen on, don't apply here, except for
         # those of the graphics driver: GGML_VK_DISABLE_COOPMAT=1, for example, helps with wrong answers on some newer Intel chips
         env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("LLAMA_", "GGML_")) or k.upper().startswith("GGML_VK_")}
+        if not self.file:  # other programs can't get at the socket file, but they can at a port
+            env["LLAMA_API_KEY"] = self.key
         self.starts += 1
         began = time.time()
         with open(self.log, "wb") as log:
             try:
-                self.process = subprocess.Popen(list(map(str, command)), env={**env, "LLAMA_API_KEY": self.key}, stdin=subprocess.DEVNULL, stdout=log,
+                self.process = subprocess.Popen(list(map(str, command)), env=env, stdin=subprocess.DEVNULL, stdout=log,
                                                 stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW if WINDOWS else 0)
             except OSError as e:
                 raise SystemExit(f"Windows didn't start llama-server (error {e.winerror}). A computer managed by a company may block programs without a signature."
@@ -198,9 +225,9 @@ class Server:
         die_together(self.process)
         while not self._healthy():
             if self.process.poll() is not None or time.time() - began > self.patience:
-                code = self.process.poll()
+                self.code = self.process.poll()
                 self.stop()
-                raise SystemExit(why(code, self.log))
+                raise SystemExit(why(self.code, self.log, self.hint))
             time.sleep(0.5)
 
     def _healthy(self):
@@ -220,7 +247,8 @@ class Server:
 
     def _call(self, method, path, body=None, timeout=3600):
         """Status and answer. Talks to this computer directly, whatever proxy is set up."""
-        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=timeout)
+        c = SocketFile(self.file, timeout) if self.file else http.client.HTTPConnection("127.0.0.1", self.port, timeout=timeout)
+        self.calls.add(c)
         try:
             c.request(method, path, json.dumps(body) if body else None, {"Authorization": f"Bearer {self.key}", "Content-Type": "application/json"})
             r = c.getresponse()
@@ -228,6 +256,7 @@ class Server:
         except (OSError, http.client.HTTPException, ValueError):
             raise Lost from None
         finally:
+            self.calls.discard(c)
             c.close()
 
     def _one(self, job, item):
@@ -263,7 +292,7 @@ class Server:
                         if start == self.starts:  # the first to notice
                             self.stop()
                             if self.starts > 5:
-                                raise SystemExit("llama-server keeps failing. Try the option --cpu, or close other programs.") from None
+                                raise SystemExit(f"llama-server keeps failing. Close other programs, or {self.hint}.") from None
                             print("  llama-server stopped; starting it again", flush=True)
                             self.start()
                         lost[item["id"]] += 1
@@ -283,6 +312,40 @@ class Server:
             pool.shutdown(cancel_futures=True)
 
 
+class Elsewhere(Server):
+    """llama-server in a container of its own, where keep_running() looks after it. Both containers see the folder with its socket file and log."""
+    hint = "give the containers more memory, as README.md describes"
+
+    def __init__(self, folder, path, model, at_once=SLOTS, patience=900):
+        super().__init__(None, path, model, folder / "llama.log", True, at_once, patience, folder / "llama.sock")
+
+    def start(self):
+        self.starts += 1
+        began, gave_up = time.time(), self.log.with_name("gave up")
+        while not self._healthy():
+            if gave_up.exists() or time.time() - began > self.patience:
+                raise SystemExit(why(int(gave_up.read_text()) if gave_up.exists() else None, self.log, self.hint))
+            time.sleep(0.5)
+
+    def stop(self):
+        for c in list(self.calls):  # llama-server drops a question when nobody waits for the answer
+            with contextlib.suppress(OSError, AttributeError):
+                c.sock.shutdown(socket.SHUT_RDWR)
+
+
+def keep_running(server):
+    """The other side of Elsewhere: starts llama-server, and starts it again whenever it ends."""
+    try:
+        while server.starts < 6:
+            server.start()
+            server.process.wait()
+    finally:
+        server.stop()
+        new = server.log.with_name("gave up.new")
+        new.write_text(str(server.code or server.process.poll() or 0))
+        new.replace(server.log.with_name("gave up"))
+
+
 def die_together(process):
     """On Windows, ends llama-server whenever this script ends, also when its window is closed."""
     if WINDOWS:
@@ -295,13 +358,13 @@ def die_together(process):
         k.AssignProcessToJobObject(job, pointer(int(process._handle)))
 
 
-def why(code, log):
+def why(code, log, hint):
     """A reason for a failed start, made of fixed words only."""
     text = pathlib.Path(log).read_text("utf-8", "replace")
     if WINDOWS and code in (0xC0000135, 0xC0000139):
         return ("llama-server needs Microsoft's Visual C++ runtime. Install it from https://aka.ms/vs/17/release/vc_redist.x64.exe and try again.")
-    if re.search(r"OutOfDeviceMemory|OutOfHostMemory|failed to allocate|unable to allocate|not enough memory|bad_alloc", text, re.I):
-        return "There isn't enough memory for the model. Close other programs, or try --cpu or a smaller --model."
+    if code == -9 or re.search(r"OutOfDeviceMemory|OutOfHostMemory|failed to allocate|unable to allocate|not enough memory|bad_alloc", text, re.I):  # -9: ended by Linux
+        return f"There isn't enough memory for the model. Close other programs, or {hint}."
     if "DeviceLost" in text:
         return "The graphics driver gave up. Update Intel's driver, or try --cpu."
     return f"llama-server didn't start ({'it took too long' if code is None else f'exit code {code & 0xFFFFFFFF:#x}'}). Its log: {log}"

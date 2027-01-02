@@ -1,20 +1,24 @@
-# The laptop setup in triage/laptop is for Windows, and the agents that work on it have only Linux. This runs its tests on one of
-# GitHub's Windows machines, with published or made-up reports only. It needs no secrets and can't write to the repository.
+# The laptop setup in triage/laptop is for Windows, and the agents that work on it have only Linux. This runs its tests on
+# GitHub's machines, with published or made-up reports only. It needs no secrets and can't write to the repository.
 name: Triage on Windows
 on:
   push:
     branches: [main]
     paths: ["triage/**", "!**.md", ".github/workflows/triage-windows.yml"]
 permissions: {}
+env:
+  PYTHONUTF8: 1
 jobs:
   test:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - name: Get the code
+      - &code
+        name: Get the code
+        shell: bash
         run: |
           git init -q .
-          git fetch -q --depth 1 "https://github.com/$env:GITHUB_REPOSITORY" $env:GITHUB_SHA
+          git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" $GITHUB_SHA
           git checkout -q FETCH_HEAD
           python --version
       - name: Unit tests with every Python from 3.11 on that is installed
@@ -31,3 +35,37 @@ jobs:
       - name: The real llama.cpp with a tiny model
         if: ${{ !cancelled() }}
         run: python triage/laptop/try_tiny.py
+
+  podman-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - *code
+      - name: Unit tests, also of what runs in the containers
+        run: python triage/laptop/test_laptop.py
+      - name: Containers with a tiny model
+        run: |
+          podman --version
+          skopeo inspect --format '{{.Digest}} {{.Created}}' docker://docker.io/library/python:3.14-slim
+          python triage/laptop/try_tiny.py --podman
+
+  podman-windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - *code
+      - name: Install Podman
+        run: |
+          wsl --version
+          curl.exe -sSfLo podman.msi https://github.com/containers/podman/releases/download/v6.2.1/podman-installer-windows-amd64.msi
+          (Get-FileHash podman.msi).Hash
+          Start-Process msiexec -Wait -ArgumentList "/i podman.msi /qn /norestart /l*v podman.log"
+          Get-ChildItem -Recurse -Filter podman.exe "$env:LOCALAPPDATA\Programs", "$env:ProgramFiles" -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName; $_.DirectoryName >> $env:GITHUB_PATH }
+      - name: Start Podman's machine
+        run: |
+          podman --version
+          podman machine init
+          podman machine start
+          podman info
+      - name: Containers with a tiny model
+        run: python triage/laptop/try_tiny.py --podman
