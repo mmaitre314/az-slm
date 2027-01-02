@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Runs everything once with the real llama.cpp, a tiny model (0.5 GB) and three made-up reports: download, questions, checks, report,
-table. It shows that the parts work together on a computer. The answers of such a small model are of no use.
+"""Runs every command once with the real llama.cpp and a tiny model (0.5 GB): `setup` with known reports, the others with three made-up ones.
+It shows that the parts work together on a computer. The answers of such a small model are of no use.
 
   python triage/laptop/try_tiny.py [FOLDER]     # FOLDER keeps the downloads for the next time
 """
@@ -8,6 +8,7 @@ import json
 import pathlib
 import sys
 import tempfile
+import urllib.error
 
 import laptop
 import llama
@@ -25,9 +26,12 @@ REPORTS = [("Missing detection when calling profile.run", "### Summary\n`profile
 
 def main(folder):
     data = pathlib.Path(folder, "data")
-    exe = llama.program(data)
-    print("graphics:", llama.devices(exe) or "none")
-    llama.fetch_model(data, TINY)
+    laptop.MODELS.clear()
+    laptop.MODELS["tiny"] = TINY
+    try:
+        laptop.main(["setup", "--effort", "off", "--data", str(data)])
+    except urllib.error.HTTPError as e:  # without a login, GitHub allows 60 requests per hour and address, and its test machines share theirs
+        print(f"`setup` didn't get the published advisories: HTTP {e.code}")
     (data / "real").mkdir(exist_ok=True)
     (data / "real/advisories.json").write_text(json.dumps([{"ghsa_id": f"TEST-tiny-0000-{i:04d}", "state": "triage", "summary": title, "description": text, "created_at": "2026-06-01T00:00:00Z"}
                                                            for i, (title, text) in enumerate(REPORTS)]))
@@ -35,8 +39,6 @@ def main(folder):
     form["claim"]["enum"] = ["unlisted_function"]
     form["functions"] |= {"minItems": 1, "maxItems": 1}
     form["functions"]["items"]["properties"] = {"module": {"enum": ["json"]}, "name": {"enum": ["loads"]}}
-    laptop.MODELS.clear()
-    laptop.MODELS["tiny"] = TINY
     out = pathlib.Path(folder, "table.json")
     for step in (["run", "--effort", "off", "--at-once", "3"], ["table", str(out)], ["delete"]):
         laptop.main([*step, "--data", str(data)])
