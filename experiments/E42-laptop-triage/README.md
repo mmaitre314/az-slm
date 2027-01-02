@@ -36,6 +36,14 @@ Light thinking (`reasoning_effort="low"`), greedy decoding, no Prompt Shields, w
 
 Which answers a model gives hardly depends on the hardware, so quality can be measured in the sandbox. Speed can't: it has no Intel graphics chip.
 
+## Results so far
+
+The test is still running. Of the first 25 published reports, the 3-bit file understood every claim and named all functions (23 of 23 reports that are about
+functions). It invented no name and flagged none of them.
+
+The program works on Windows: GitHub's machines ran `setup`, `run`, `table` and `delete` with the official llama.cpp, a tiny model and published or made-up reports
+(`.github/workflows/triage-windows.yml`). They have no graphics chip, so nothing has run on Arc graphics yet.
+
 ## Which model and which program
 
 The best source found for this kind of laptop is a [fork of llama.cpp](https://github.com/t-nasu-ai/llama.cpp-igpu/releases/tag/igpu-b13899-075a068)

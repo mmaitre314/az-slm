@@ -1,7 +1,8 @@
 # Triage on a Windows laptop
 
 Sorts vulnerability reports like the [triage on Azure](../README.md), but on your own computer. It costs nothing, and the reports never
-leave the laptop. Everything is Python's standard library, so there is nothing to `pip install`.
+leave the laptop; only the names of packages are looked up on PyPI. Everything is Python's standard library, so there is nothing to
+`pip install`.
 
 Made for a Core Ultra 7 165H with Arc graphics and 32 GB of memory. The model is Qwen4-35B-A3B as on Azure, in a smaller file (3 bits per weight
 instead of 8), run by [llama.cpp](https://github.com/ggml-org/llama.cpp) on the graphics chip. Measurements:
@@ -20,7 +21,7 @@ instead of 8), run by [llama.cpp](https://github.com/ggml-org/llama.cpp) on the 
 
 ## Use it
 
-Plug the laptop in and close what you don't need. Then, in PowerShell:
+Plug the laptop in and close what you don't need. Then, in a new PowerShell window (if it doesn't know `python`, write `py`):
 
 ```powershell
 git clone https://github.com/mmaitre314/az-slm
@@ -40,7 +41,8 @@ python laptop.py delete                          # when you're done: deletes the
 ```
 
 Everything is kept in the folder `picklescan-triage` in your home folder. **Don't let an AI assistant work in that folder**, and don't
-show it `report.html` or `report.csv`: they contain words from the reports. What `setup`, `test` and `run` print is safe to show.
+show it `report.html` or `report.csv`: they contain words from the reports. What `setup`, `test` and `run` print is safe to show: it has no
+words from unpublished reports.
 
 ## What is weaker than on Azure
 
@@ -62,8 +64,9 @@ show it `report.html` or `report.csv`: they contain words from the reports. What
 
 ## How it was tested
 
-On GitHub's Windows machines (`.github/workflows/triage-windows.yml`): the unit tests, and the whole chain with the real llama.cpp, a tiny
-model and made-up reports. Those machines have no graphics chip, so **the Arc graphics is first tested by your `setup`**.
+On GitHub's Windows machines (`.github/workflows/triage-windows.yml`): the unit tests with Python 3.11 to 3.15, and `setup`, `run`, `table` and
+`delete` with the real llama.cpp, a tiny model and published or made-up reports. Those machines have no graphics chip, so **the Arc graphics is
+first tested by your `setup`**. `export` was tested with made-up data only, because it needs your login.
 
 ## Why llama.cpp and not vLLM
 

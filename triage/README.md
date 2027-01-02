@@ -75,7 +75,7 @@ run only asks the model what is new. `python3 triage/test_triage.py` runs the un
 ## Without Azure: on a laptop
 
 [`laptop/`](laptop/README.md) does the same on a Windows computer with an Intel graphics chip and 32 GB of memory: the same form, checks and
-buckets, and the reports never leave the computer. It uses a more compressed Qwen4, and has no Prompt Shields and no sealed container.
+buckets, and the reports never leave the computer. It uses a more compressed Qwen4 and has no Prompt Shields and no sealed container.
 
 ## Limits
 
