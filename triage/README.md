@@ -76,7 +76,8 @@ run only asks the model what is new. `python3 triage/test_triage.py` runs the un
 
 [`laptop/`](laptop/README.md) does the same on a Windows computer with an Intel graphics chip and 32 GB of memory: the same form, checks and
 buckets, and the reports never leave the computer. It uses a more compressed Qwen4, which sorted the test reports as well as the one on Azure
-([E42](../experiments/E42-laptop-triage/README.md)). It has no Prompt Shields and no sealed container.
+([E42](../experiments/E42-laptop-triage/README.md)). It has no Prompt Shields. With Podman it can also run in
+[containers without network](laptop/README.md#in-containers-for-more-isolation), on the processor instead of the graphics chip.
 
 ## Limits
 

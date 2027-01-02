@@ -79,7 +79,7 @@ Qwen4-35B-A3B fills in a fixed form for each report on a VM without network acce
 says against the published packages. On 159 test reports it understood every claim, none of 62 planted attacks changed
 an answer, and 1,000 reports cost about $2 plus $0.18 per batch ([E34](experiments/E34-advisory-triage/)).
 [`triage/laptop/`](triage/laptop/README.md) does the same without Azure, on a Windows laptop with an Intel graphics chip. Its 3-bit file of the same
-model sorted the test reports as well as the 8-bit one ([E42](experiments/E42-laptop-triage/)).
+model sorted the test reports as well as the 8-bit one ([E42](experiments/E42-laptop-triage/)). With Podman it can also run in sealed containers.
 
 ## How it works
 

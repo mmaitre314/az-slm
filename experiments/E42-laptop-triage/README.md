@@ -17,6 +17,7 @@
 - So it's what `triage/laptop/` uses. No other file or model had to be tested.
 - **150 reports should take the laptop 30 to 75 minutes.** That's an estimate from a similar chip. Nothing has run on the laptop's own graphics
   chip yet; `laptop.py setup` and `test` check its speed and its answers.
+- It can also run [in containers without network](#in-containers), on the processor. Estimate: one to two and a half hours.
 
 ## Question
 
@@ -123,6 +124,51 @@ Nothing was measured on a 165H. With the 135H's times for a step with 1, 2, 4 an
 
 `laptop.py setup` measures the real speed for 1, 2, 4 and 8 at a time, picks the fastest and prints an estimate for 150 reports.
 
+## In containers
+
+Added on 2027-01-02, because the owner asked for more isolation with Podman on Windows: [`container.py`](../../triage/laptop/container.py), with
+[instructions](../../triage/laptop/README.md#in-containers-for-more-isolation). What reads a report has no network there; a third container fetches packages and sees only their addresses.
+
+**On the processor, not on the graphics chip.** On Windows a container reaches the graphics chip only through WSL 2. What others found there:
+
+| way | result |
+|---|---|
+| built-in Arc graphics in general | ["Intel Arc iGPU not work in WSL2"](https://github.com/microsoft/WSL/issues/12634), open since February 2025, first reported for a Core Ultra 7 155H, nearly the 165H |
+| llama.cpp with Vulkan, as `laptop.py` uses it | needs Mesa's translation to Direct3D 12 (`dzn`), which Ubuntu doesn't ship. In the same issue, somebody who built it in August 2026 reports two thirds of Windows' speed on an Arrow Lake-S. On an Arc Pro B60 card, Qwen3-Coder 30B-A3B writes [99 tokens/s on Windows and 5.6 in WSL](https://forum.level1techs.com/t/arc-pro-b60-for-local-llms-llama-cpp-vulkan-numbers-native-windows-vs-wsl2-and-how-much-context-really-fits/261467) |
+| llama.cpp with Intel's own interface (SYCL) | [stops while loading a model](https://github.com/ggml-org/llama.cpp/issues/28165) on a UHD 770; closed without a fix |
+| vLLM with Intel's own interface | [works in containers](https://github.com/microsoft/WSL/issues/41376) with an Arc Pro B70 card, so WSL itself isn't the obstacle |
+
+Microsoft also warns, about Windows Sandbox, that a shared graphics chip [can widen the attack surface](https://learn.microsoft.com/windows/security/application-security/application-isolation/windows-sandbox/windows-sandbox-configure-using-wsb-file).
+
+**What the processor costs in time.** Measured in the sandbox with llama-bench: UD-IQ2_M, 4 threads, one conversation, 512 tokens read and 24 or 32 written. Ranges come from two runs.
+
+| | reads (tokens/s) | writes (tokens/s) |
+|---|---:|---:|
+| build for AVX2 and VNNI, as a Core Ultra 7 165H uses | 37 to 38 | 5.1 to 6.6 |
+| build for AMX, which E42's 159 reports were read with | 61 | 8.5 |
+| build for AMX in the container | 60 | 7.3 |
+
+The container itself costs next to nothing: the difference in writing is no larger than between two runs of the same build.
+
+**With the real model**, `container.py setup` ran in the sandbox (Docker in place of Podman, 4 cores, 16 GB of memory, which is what WSL gets by default on a computer with 32 GB). It read
+8 known reports four times, each time all correctly:
+
+| reports at a time | 1 | 2 | 4 | 8 |
+|---|---:|---:|---:|---:|
+| seconds per report | 40.6 | 31.5 | 29.7 | 22.2 |
+
+- From that it forecasts 74 minutes for 150 reports. Such forecasts are a bit low: for E42's 159 reports with 4 at a time it would have been 105 minutes, and they took 119.
+- Then `run` sorted four made-up reports as it should. One had a script in its title and an order to AI assistants: it was flagged, and the script arrived in `report.html` as plain text.
+- 16 GB were just enough. The model filled them, but hardly anything had to be read from the disk again (1 MB per second).
+- The 165H has no AMX, but 6 fast and 10 slower cores instead of 4. I expect one to two and a half hours for 150 reports there. Only `container.py setup` on the laptop can tell.
+
+**On Windows**, GitHub's machines ran all commands with Podman 6.2.1, WSL 3.0.5 and a tiny model, also after Windows' drives had been taken away from Podman's virtual machine.
+Its Linux machines did the same with Podman 5.7.
+
+**A mistake that these tests brought up**, in all variants of the triage: when PyPI didn't answer, a function counted as non-existent, and its report as probably wrong. Now the
+download is tried four times, and a function that still can't be read is `lookup_failed`, which leaves the report to a person. E42's results aren't affected: all 168 look-ups gave the
+same answers again.
+
 ## Threats to validity
 
 - **Other hardware.** The answers come from llama.cpp's code for CPUs. On a Core Ultra 5 135H, the fork's author measured that Qwen4's probabilities through Vulkan differ from the
@@ -135,4 +181,4 @@ Nothing was measured on a 165H. With the 135H's times for a step with 1, 2, 4 an
 ## Next steps
 
 - The owner's `setup` and `test` on the laptop: the real speed, and whether its graphics chip gives the same answers (R80 in [RESEARCH.md](../RESEARCH.md)).
-- Only if the laptop turns out to be slow: the same test without thinking, which halves the time (R81).
+- Only if the laptop turns out to be slow: the same test without thinking, which halves the time (R81), or the graphics chip inside the containers (R82).
