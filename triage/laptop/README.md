@@ -143,6 +143,7 @@ The more compressed model isn't on this list: in E42 it did as well as the one o
 |---|---|
 | `Graphics: none that llama.cpp can use` | update the Intel driver, then run `setup` again. Without the graphics chip it works, but slowly |
 | not enough memory | close browsers and other large programs, or use `--at-once 4` |
+| you plugged the laptop in halfway through `setup`, or something else slowed it down | run `setup` again: it measures everything anew and keeps the model |
 | many wrong answers in `setup` | a driver problem. Update it, or use `setup --cpu` |
 | Windows blocks llama-server | it has no signature, and some companies block such programs. Use a private computer |
 | it takes too long | `--effort off` skips the thinking: about half the time, and more mistakes |

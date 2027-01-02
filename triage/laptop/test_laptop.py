@@ -223,6 +223,8 @@ class Commands(WithServer):
         self.assertIn("8 at a time", log.getvalue())
         self.assertIn("8 of 8 read correctly", log.getvalue())
         self.assertNotIn("Many answers are wrong", log.getvalue())
+        asked = [r["messages"][1]["content"] for r in self.read("requests.jsonl")]
+        self.assertEqual((len(asked), len(set(asked))), (40, 40))  # llama-server wouldn't read a question again that it knows already
         self.assertIn(json.loads((data / "settings.json").read_text())["at_once"], (1, 2, 4, 8))
 
 
