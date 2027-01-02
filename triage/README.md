@@ -75,7 +75,8 @@ run only asks the model what is new. `python3 triage/test_triage.py` runs the un
 ## Without Azure: on a laptop
 
 [`laptop/`](laptop/README.md) does the same on a Windows computer with an Intel graphics chip and 32 GB of memory: the same form, checks and
-buckets, and the reports never leave the computer. It uses a more compressed Qwen4 and has no Prompt Shields and no sealed container.
+buckets, and the reports never leave the computer. It uses a more compressed Qwen4, which sorted the test reports as well as the one on Azure
+([E42](../experiments/E42-laptop-triage/README.md)). It has no Prompt Shields and no sealed container.
 
 ## Limits
 
@@ -85,5 +86,7 @@ buckets, and the reports never leave the computer. It uses a more compressed Qwe
   ([E35](../experiments/E35-qwen4-bf16-high/README.md)).
 * A new trick may go unflagged. That is why the table for assistants has no free text, not because the filters are
   complete.
+* A report without a flag can still ask you to run something. One planted request of that kind, politely worded, went unflagged in two of
+  five runs. Try a proof of concept only on a machine that you can throw away.
 * `confirmed_gap` means "worth blocking", not "the proof of concept works": nothing is executed.
 * This repository is public: don't commit the export, the results or the clean table of unpublished reports.

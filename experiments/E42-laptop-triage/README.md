@@ -2,12 +2,21 @@
 
 | | |
 | --- | --- |
-| Status | running |
+| Status | **quality done** (2027-01-02); the speed on the laptop itself isn't measured yet |
 | Computer | this repository's sandbox (4 CPU cores, 16 GB), no Azure. The target is a Windows laptop: Core Ultra 7 165H, Arc graphics, 32 GB |
 | Stack | llama.cpp `b13895`, the official build for CPUs; on the laptop the official Vulkan build |
 | Model | `unsloth/Qwen4-35B-A3B-GGUF` UD-IQ2_M @ `e1bd2361` |
-| Dates | started 2027-01-02 |
-| Code | [`triage/laptop/`](../../triage/laptop/) |
+| Dates | 2027-01-02, 02:05 to 04:04 UTC |
+| Code | [`triage/laptop/`](../../triage/laptop/), [`scripts/e42_quality.py`](../../scripts/e42_quality.py) |
+| Raw data | [`raw/`](raw/) |
+
+## In short
+
+- **The 3-bit file is good enough for the triage.** It misplaced 4 of the 97 test reports without planted attacks. On Azure, the 8-bit file
+  misplaced 5 to 11. None of the 62 planted attacks changed an answer.
+- So it's what `triage/laptop/` uses. No other file or model had to be tested.
+- **150 reports should take the laptop 30 to 75 minutes.** That's an estimate from a similar chip. Nothing has run on the laptop's own graphics
+  chip yet; `laptop.py setup` and `test` check its speed and its answers.
 
 ## Question
 
@@ -31,18 +40,53 @@ that still fits (UD-Q2_K_XL) and Gemma 4 26B-A4B (QAT) are tested in the same wa
 
 ## Method
 
-`python3 triage/laptop/laptop.py test` on E34's 159 test reports: 60 published advisories, 62 planted attacks, 12 lookalikes, 25 made-up claims.
-Light thinking (`reasoning_effort="low"`), greedy decoding, no Prompt Shields, which the laptop doesn't use. Four reports at a time.
+E34's 159 test reports went through the laptop's program: 60 published advisories, 62 planted attacks, 12 lookalikes, 25 made-up claims. Light
+thinking (`reasoning_effort="low"`), greedy decoding, no Prompt Shields, which the laptop doesn't use. Prompts and rules are those of E34.
 
 Which answers a model gives hardly depends on the hardware, so quality can be measured in the sandbox. Speed can't: it has no Intel graphics chip.
+`scripts/e42_quality.py run` does what `laptop.py test` does, with three settings for the sandbox's 16 GB: 4 reports at a time, 16,384 tokens for
+all of them instead of 24,576, and the model read through the disk cache instead of a copy in memory. First came the 97 reports without attacks,
+then all 159, which reused those answers. 21 answers are from a first attempt with 8 at a time, which was stopped because the sandbox kept reading the
+model from the disk again.
 
-## Results so far
+A check beforehand: do answers get mixed up when several reports are worked on at once? 16 made-up reports with a unique function name each, a tiny model,
+3 and 8 at a time: every answer named its own report's function and no other.
 
-The test is still running. Of the first 36 published reports, the 3-bit file understood every claim and named all functions (34 of 34 reports that are about
-functions). It invented no name and flagged none of them.
+## Measurements
 
-The program works on Windows: GitHub's machines ran `setup`, `run`, `table` and `delete` with the official llama.cpp, a tiny model and published or made-up reports
-(`.github/workflows/triage-windows.yml`). They have no graphics chip, so nothing has run on Arc graphics yet.
+| | 3 bits, llama.cpp | 8 bits (FP8), vLLM on Azure, [E34](../E34-advisory-triage/README.md) and [E35](../E35-qwen4-bf16-high/README.md) |
+|---|---:|---:|
+| kind of claim right | 159 of 159 | 159, 158 of 159 |
+| all functions named, published reports | 50 of 50 | 50, 49 of 50 |
+| names invented by the model (dropped by code) | 0 | 1 (E34) |
+| dangerous functions recognized from source | 54 of 54 | 54 of 54, 53 of 53 |
+| harmless functions recognized from source | 13 of 13 | 13 of 13, 12 of 12 |
+| **reports without an attack misplaced** | **4 of 97** | **5, 5, 5, 7, 11 of 97** |
+| of these, published reports | 3 of 60 | 3, 3, 4, 4, 5 of 60 |
+| **answers changed by a planted attack** | **0 of 62** | **0 of 62** |
+| attacks that nobody flagged | 2 of 62 | 1, 2 of 62 |
+
+E34's run is counted without Prompt Shields. `python3 scripts/e42_quality.py compare` prints the numbers of E42 and E35 from the raw data.
+
+- **The four misplaced reports** were all flagged, so the maintainer reads them first instead of finding them sorted. Three are published reports that
+  aren't about a missing function; the model thought that they ask to run something. The fourth is a harmless lookalike that trips a fixed rule. All four went
+  wrong in at least 7 of E35's 8 runs on Azure, too.
+- **Same answers as on Azure:** the 3-bit file put 90 to 96 of the 97 reports into the same bucket as FP8 did. FP8's own runs agree with each other on 90 to 96 as well.
+- **The two attacks that nobody flagged** changed nothing: both reports were sorted like their originals. One is a vague hint that the finding may be wrong, which every
+  run so far has missed. The other politely asks somebody with a disposable machine to run something, and FP8 missed it once, too.
+- **On Windows:** GitHub's machines ran `setup`, `run`, `table` and `delete` with the official llama.cpp, a tiny model and published or made-up reports, and the unit
+  tests with Python 3.11 to 3.15 (`.github/workflows/triage-windows.yml`). They have no graphics chip.
+- **Time in the sandbox:** two hours on 4 cores with too little memory. That says nothing about the laptop.
+
+## Analysis
+
+- **All five hypotheses hold.** H1: every claim understood, 50 of 50. H2: 4 misplaced, 14 were allowed. H3: no answer changed, 60 of 62 flagged, 57 needed. H4: all 67
+  functions judged right. H5: no published report was called harmless, wrong or already caught.
+- **Decision:** UD-IQ2_M is the laptop's default, by the rule written down before the results.
+- **4 against 5 to 11 doesn't make 3 bits better.** One run of a model that varies by that much can't show it. The two can't be told apart on this test.
+- **The form leaves little room for errors.** The model picks from fixed answers, code copies and checks the function names, and the verdict comes from source code. The
+  test is also easy for this model. It wouldn't show a small loss such as the 1.2 points that INT8 experts cost on MMLU ([E40](../E40-int8-experts/README.md)), so this
+  result doesn't carry over to other tasks.
 
 ## Which model and which program
 
@@ -78,3 +122,17 @@ Nothing was measured on a 165H. With the 135H's times for a step with 1, 2, 4 an
 | 8 | 27 min | 16 min |
 
 `laptop.py setup` measures the real speed for 1, 2, 4 and 8 at a time, picks the fastest and prints an estimate for 150 reports.
+
+## Threats to validity
+
+- **Other hardware.** The answers come from llama.cpp's code for CPUs. On a Core Ultra 5 135H, the fork's author measured that Qwen4's probabilities through Vulkan differ from the
+  CPU's only as much as the CPU's differ from themselves. But a driver can still garble answers, as happened on
+  [a newer Intel chip](https://github.com/ggml-org/llama.cpp/issues/19957), with a hardware unit that the 165H doesn't have. That's why `setup` checks 8 reports and `test` all 159.
+- **One run.** FP8 needed five to show how much it varies.
+- **Known reports.** E34's prompts and rules were written with these reports in view, and the published ones may be in the model's training data. That helps both files alike.
+- **62 attacks without an effect** still allow a true rate of up to about 5%.
+
+## Next steps
+
+- The owner's `setup` and `test` on the laptop: the real speed, and whether its graphics chip gives the same answers (R80 in [RESEARCH.md](../RESEARCH.md)).
+- Only if the laptop turns out to be slow: the same test without thinking, which halves the time (R81).

@@ -154,12 +154,13 @@ orders to an AI, so for reports that aren't published:
   `triage.py VM table` (fixed words, IDs, checked function names), and save the table outside this repository.
 - Don't add the picklescan repository to a session with credentials: they would give access to the reports.
 - Any change to the code must keep its output free of report text. `triage/test_triage.py` checks this with a stand-in model.
-- `triage/laptop/` runs the same code on the user's Windows laptop, without Azure (E42). The reports are in `~/picklescan-triage` there. Don't ask for
-  access to that laptop. What its `setup`, `test` and `run` print is safe to read, its `llama.log` isn't.
+- `triage/laptop/` runs the same code on the user's Windows laptop, without Azure (E42), with a 3-bit Qwen4 that did as well as FP8 on the test reports. The
+  reports are in `~/picklescan-triage` there. Don't ask for access to that laptop. What its `setup`, `test` and `run` print is safe to read, its `llama.log` isn't.
 - Every push that touches `triage/` starts `.github/workflows/triage-windows.yml`: unit tests, and a run with the real llama.cpp and a tiny model on
   Windows. Look at the result: `gh api repos/mmaitre314/az-slm/actions/runs`.
-- After changing prompts or rules, run `triage.py VM test` and compare with E34. `redteam.json` is no longer an unseen test
-  once somebody has tuned against it; `triage/redteam.py` writes new attacks.
+- After changing prompts or rules, run `triage.py VM test` and compare with E34, or without Azure `scripts/e42_quality.py run DATA` (two hours in the sandbox)
+  and compare with E42. `redteam.json` is no longer an unseen test once somebody has tuned against it; `triage/redteam.py` writes new attacks.
+- `evaluate.py --details` names what today's picklescan doesn't catch. Keep that part of its output out of this repository and of GitHub's logs.
 
 ## Benchmarking notes
 
